@@ -78,3 +78,33 @@ line-runs gives **$0.19**. Prompt growth at the 600-character cap is ≈0 (≈+$
 uncapped). Under the 2× rule, approve up to **$0.40**.
 
 Not run. No spend beyond part A.
+
+## Addendum: the follow-up runs (iterations 25 to 31)
+
+Same set-up as above (`--family-exclusion`, 3 runs, query expansion and customs wording off); item 22's eight runs
+cost $2.63 in all. Full set, 120 lines, by the precedent excerpt the ranking prompt shows:
+
+| Iteration: excerpt (characters) | Majority right | Chapter | Heading | Wrong auto-accepts (by majority) | Cost |
+|---|---|---|---|---|---|
+| 23: description 200 (baseline) | 75 | 95 | 83 | 2 | $0.5306 |
+| 28: description 200 + reasoning 600 | 76 | 93 | 83 | 3 | $0.5545 |
+| 29: description 400 | 77 | 95 | 85 | 2 | $0.5416 |
+| 30: description 600 | 75 | 94 | 83 | 3 | $0.5542 |
+| 31: description 1200 | 78 | 94 | 86 | 3 | $0.5602 |
+
+- **Note text flipped a line only where the right code was a candidate and the note said where the goods go.** With
+  the baskets note, `BTI5` and `BTI7` stayed in heading 4602 (iteration 25, $0.0084): 6307.90 was not among their
+  candidates in any run of iteration 23 or 25, so no note can flip them. The note that flipped `BTI8` gives a
+  classification and its reasons; the pet-toy note only excludes heading 9503 and flipped nothing.
+- **Reasoning is a wash.** Shown after the description (iteration 28), it gains one line, loses two chapters and adds
+  a wrong auto-accept (`BTI561`, below). The 43-line arms (iterations 26 and 27) ran at the default cap of 200
+  characters, not the planned 600: `--precedent-excerpt-chars` was not passed. Iteration 26 (reasoning instead of the
+  description, 13/43 against 15/43) cut the reasoning of 46 % of the precedents shown, against 17 % at 600. In
+  iteration 27 the cap covered description and reasoning together, so only 49 of its 344 precedents showed any
+  reasoning, at most 73 characters (both figures reconstructed from the logged nearest rulings). Iteration 27 is
+  mostly the baseline prompt, yet it moved the 43 lines from 15 to 17.
+- **Description length shows no trend.** 400 and 1200 characters gain 2 and 3 lines, 600 none, and chapter accuracy
+  rises at no length; iteration 27 shows a shift of that size from a mostly unchanged prompt. The baseline's wrong
+  auto-accepts, `MTBTI2024-002` (8424.89, chosen 8479.89) and `MTBTI2025-011` (9405.42, chosen 9405.11), stay in every
+  arm. `IEBTIIENEN004-2025-BTI351` (3925.90, chosen 8538.90 in all three runs) joins at 600, and
+  `IEBTIIENEN004-2023-BTI561` (8537.10, chosen 8536.20 in two of three runs) at 1200 and in iteration 28.
