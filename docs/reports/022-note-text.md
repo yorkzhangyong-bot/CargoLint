@@ -95,7 +95,8 @@ cost $2.63 in all. Full set, 120 lines, by the precedent excerpt the ranking pro
 - **Note text flipped a line only where the right code was a candidate and the note said where the goods go.** With
   the baskets note, `BTI5` and `BTI7` stayed in heading 4602 (iteration 25, $0.0084): 6307.90 was not among their
   candidates in any run of iteration 23 or 25, so no note can flip them. The note that flipped `BTI8` gives a
-  classification and its reasons; the pet-toy note only excludes heading 9503 and flipped nothing.
+  classification and its reasons; the pet-toy note only excludes heading 9503 and did not flip either of its two
+  lines, so the notes fixed 1 of the 3 treatment lines of iteration 24.
 - **Reasoning is a wash.** Shown after the description (iteration 28), it gains one line, loses two chapters and adds
   a wrong auto-accept (`BTI561`, below). The 43-line arms (iterations 26 and 27) ran at the default cap of 200
   characters, not the planned 600: `--precedent-excerpt-chars` was not passed. Iteration 26 (reasoning instead of the
