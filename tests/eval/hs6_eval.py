@@ -270,11 +270,19 @@ def _proposal_in(original: Any) -> Any:
 
 
 def _precedent_excerpt_in(original: Any, excerpt_from: str, excerpt_chars: int) -> Any:
-    """Backlog item 22, eval only: precedent_codes with the ranking prompt's precedent excerpt taken from `excerpt_from`
-    ("description", "reasoning" or "description+reasoning") capped at `excerpt_chars`; the Source excerpt stays the
-    description (the product's), so with the defaults the two are equal and the output is byte-identical."""
-    def wrapper(*args: Any, **kwargs: Any) -> Any:
-        return original(*args, excerpt_from=excerpt_from, excerpt_chars=excerpt_chars, **kwargs)
+    """Backlog item 22, eval only: precedent_codes with each code's excerpt, the text the ranking prompt quotes, taken
+    from its best-ranked ruling's `excerpt_from`, whitespace flattened: "description" and "reasoning" capped at
+    `excerpt_chars`, "description+reasoning" as the description's first 200 characters, " | " and the reasoning capped
+    at `excerpt_chars`. The product never wraps it (its excerpt is the description's first 200 characters); in a run
+    with the switch the BTI Source cards carry the same text, and the eval records no Source excerpt."""
+    def wrapper(bti_vectors: Any, bti_store: Any, *args: Any, as_of: Any = None, **kwargs: Any) -> Any:
+        found = original(bti_vectors, bti_store, *args, as_of=as_of, **kwargs)
+        for entry in found:
+            rec = bti_store.get(f"bti:{entry['reference']}", as_of)   # the ruling precedent_codes took the entry from
+            text = {key: " ".join((rec.get(key) or "").split()) for key in ("description", "reasoning")}
+            entry["excerpt"] = (text["description"][:200] + " | " + text["reasoning"][:excerpt_chars]
+                                if excerpt_from == "description+reasoning" else text[excerpt_from][:excerpt_chars])
+        return found
     return wrapper
 
 
@@ -1245,7 +1253,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="backlog item 22, eval only: what the ranking prompt shows for each BTI precedent, instead of "
                          "the first 200 chars of its description (the product's, the default)")
     ap.add_argument("--precedent-excerpt-chars", type=int, default=200,
-                    help="backlog item 22, eval only: the length cap for --precedent-excerpt (default 200)")
+                    help="backlog item 22, eval only: the length cap for --precedent-excerpt (default 200); with "
+                         "description+reasoning it caps the reasoning, after the description's first 200 chars")
     args = ap.parse_args(argv)
     if args.replay and args.vote_scope != "candidates":
         ap.error("--vote-scope is for a run: a replay searches no rulings")

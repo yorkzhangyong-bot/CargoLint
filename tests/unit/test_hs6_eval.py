@@ -1182,3 +1182,51 @@ def test_precedent_reasoning_reaches_the_ranking_prompt(small_index, fake_embedd
     prompts = fake_llm.prompts_for("RankOut")
     assert any("GIR 1 and 6. Note 2 to chapter 39." in p for p in prompts)   # the reasoning is the precedent excerpt
     assert not any("Protective case for a smartphone" in p for p in prompts)  # the description is not (it is not in the chunk)
+
+
+EXCERPT_PROMPTS = ev.ROOT / "tests" / "fixtures" / "hs6_precedent_excerpt_prompts.json"
+
+
+def excerpt_prompt(small_index, fake_embeddings, rules, fake_llm, mode: str, chars: int) -> str:
+    """The ranking request of one fixture line under --precedent-excerpt `mode` --precedent-excerpt-chars `chars`: two
+    rulings for 3926.90, the shown one longer than every cap in description and reasoning, with line breaks, tabs and
+    runs of spaces, and one for 4202.21 with a short description and no reasoning."""
+    from agent.llm import get_client
+    from rag.loader import KnowledgeBase
+    from rag.retriever import BM25Index, HybridRetriever, InMemoryVectorSearch
+
+    shown = {"description": "\n".join(f"Protective case, part {i}:   moulded plastic shell,\tfitted lining."
+                                      for i in range(40)),
+             "reasoning": "\n".join(f"GIR 1 and 6;  Note {i} to chapter 39." for i in range(40))}
+    valid = {"valid_from": "2024-01-01", "valid_to": "2027-01-01"}
+    bti = BTIStore([{"reference": "NL-1", "code": "3926.90", "member_state": "NL", **valid, **shown},
+                    {"reference": "NL-2", "code": "3926.90", "member_state": "NL", **valid,
+                     "description": "Second case ruling", "reasoning": "GIR 1."},
+                    {"reference": "DE-1", "code": "4202.21", "member_state": "DE", **valid,
+                     "description": "Handbag,   outer surface\nof leather", "reasoning": ""}])
+    hits = [("bti:NL-1", 0.99), ("bti:NL-2", 0.98), ("bti:DE-1", 0.97)]
+    kb = KnowledgeBase(small_index, HybridRetriever(bm25=BM25Index([(c.id, c.text) for c in small_index.chunks]),
+                                                    vectors=InMemoryVectorSearch(
+                                                        [(c.id, c.text, c.metadata) for c in small_index.chunks],
+                                                        fake_embeddings),
+                                                    chunks=small_index), bti, rules,
+                       {"embedding_model": "fake", "built_at": "2026-11-18T00:00:00"}, fake_embeddings,
+                       bti_vectors=SimpleNamespace(search_by_vector=lambda *a, **k: hits))
+    before = len(fake_llm.prompts_for("RankOut"))
+    ev.run_once([{"reference": "LISTED", "chapter": "39", "cn8": "39269097", "language": "en",
+                  "description": "alpha goods line"}], kb, get_client(), date(2026, 11, 18), workers=1,
+                precedent_excerpt=mode, precedent_excerpt_chars=chars)
+    prompts = fake_llm.prompts_for("RankOut")[before:]
+    assert len(prompts) == 1
+    return prompts[0]
+
+
+@pytest.mark.parametrize("chars", [200, 400, 600, 1200])
+@pytest.mark.parametrize("mode", ["description", "reasoning", "description+reasoning"])
+def test_precedent_excerpt_prompts_match_the_old_implementation(small_index, fake_embeddings, rules, fake_llm, mode,
+                                                                 chars):
+    # the recorded prompts were built by the switch's first home, rag.retriever.precedent_codes (prompt_excerpt) at
+    # commit 830e63a, so the runs made with it keep their meaning: iteration 26 is reasoning/200, 28
+    # description+reasoning/600, 29-31 description/400, /600 and /1200 (27 ran e0ccd72's joined cap, which c72091c replaced)
+    recorded = json.loads(EXCERPT_PROMPTS.read_text(encoding="utf-8"))["prompts"]
+    assert excerpt_prompt(small_index, fake_embeddings, rules, fake_llm, mode, chars) == recorded[f"{mode}/{chars}"]
