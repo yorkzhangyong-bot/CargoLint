@@ -223,8 +223,8 @@ def get_chat_model(settings: Settings | None = None, **overrides: Any) -> Any:
     extra: dict[str, Any] = {}
     if settings.structured_method == "json_schema":
         extra["provider"] = {"require_parameters": True}
-    if settings.reasoning_off:
-        extra["reasoning"] = {"enabled": False}   # feature 006: no thinking tokens; {"effort": "minimal"} still thinks
+    if settings.reasoning_parameter is not None:
+        extra["reasoning"] = settings.reasoning_parameter   # agent/config.py: CARGOLINT_REASONING, low effort by default
     kwargs: dict[str, Any] = dict(
         model=settings.chat_model, base_url=OPENROUTER_BASE_URL, api_key=settings.api_key, default_headers=headers,
         stream_usage=True, use_responses_api=False, max_retries=3, temperature=0, extra_body=extra or None,

@@ -756,9 +756,12 @@ What to expect:
 - OCR on phone photos is the weakest input path (RapidOCR, PP-OCR models); quantities and values are
   not read from photos.
 - State lives in the Streamlit session: nothing persists across restarts; one user, one shipment.
-- The chat model, `google/gemini-2.5-flash` by default with thinking off (OpenRouter `reasoning: {enabled: false}`;
-  `CARGOLINT_CHAT_MODEL`, and `CARGOLINT_REASONING=model` for a model without that parameter), is reached through
-  OpenRouter; a 402 (credits) stops checks with a clear message.
+- The chat model, `google/gemini-3.8-flash` by default at its lowest reasoning effort with the reasoning left out of
+  the answer (OpenRouter `reasoning: {effort: "low", exclude: true}`; the model always reasons, and its reasoning
+  tokens are billed as output; `CARGOLINT_CHAT_MODEL`, and `CARGOLINT_REASONING` for another effort, `off` for
+  `reasoning: {enabled: false}` or `model` for a model without that parameter), is reached through OpenRouter; a 402
+  (credits) stops checks with a clear message. The recorded eval results were measured on `google/gemini-2.5-flash`
+  with thinking off.
 - TARIC snapshot: full temporary stops are not applied; the companies behind additional codes are not
   named; Meursing agricultural components and sugar and flour additional duties are not represented, so
   composite agricultural goods show the base duty only; and conditional duties, such as company-specific

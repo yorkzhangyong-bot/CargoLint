@@ -56,6 +56,10 @@ MAX_SCHEMA_RETRIES = 2
 MAX_TOOL_CALLS = 8
 PER_LINE_TIMEOUT_S = 60
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+DEFAULT_CHAT_MODEL = "google/gemini-3.8-flash"   # CARGOLINT_CHAT_MODEL overrides it
+DEFAULT_REASONING = "low"                        # the lowest effort Gemini 3.8 Flash accepts: it always reasons, at low,
+                                                 # medium or high (OpenRouter's model list, 2026-12-08)
+REASONING_EFFORTS = ("minimal", "low", "medium", "high", "xhigh", "max")   # OpenRouter's reasoning efforts
 
 # Retrieval
 RETRIEVAL_K = 6
@@ -97,8 +101,8 @@ class Settings:
     usd_eur: float
     workers: int
     ocr_min_score: float
-    reasoning_off: bool = True   # feature 006: send OpenRouter's reasoning {"enabled": false}; a model without the
-                                 # parameter needs False (CARGOLINT_REASONING other than "off"), as OpenRouter refuses it
+    reasoning: str = DEFAULT_REASONING   # CARGOLINT_REASONING: an effort of REASONING_EFFORTS, "off" or "model"; what the
+                                         # chat calls send is reasoning_parameter
     hs6_override: bool = True    # feature 008: the precedent override at the HS-6, on since the evals (T027);
                                  # CARGOLINT_HS6_OVERRIDE "off" or "false" turns it off
     query_expansion: bool = False   # feature 009: CARGOLINT_QUERY_EXPANSION "on" adds the model's English queries to
@@ -126,6 +130,16 @@ class Settings:
     @property
     def has_key(self) -> bool:
         return bool(self.api_key)
+
+    @property
+    def reasoning_parameter(self) -> dict | None:
+        """OpenRouter's reasoning parameter on every chat call. An effort sends {"effort": <it>, "exclude": true}: the
+        model reasons, the answer carries no reasoning text, and the reasoning tokens are billed as output. "off" sends
+        {"enabled": false}, for a model that can turn thinking off (feature 006: Gemini 2.5 Flash). "model" sends none,
+        for a model without the parameter, which OpenRouter's require_parameters refuses."""
+        if self.reasoning == "model":
+            return None
+        return {"enabled": False} if self.reasoning == "off" else {"effort": self.reasoning, "exclude": True}
 
 
 def release_name_ok(name: str, kind: str | None = None) -> bool:
@@ -179,6 +193,10 @@ def load_settings(env: dict | None = None) -> Settings:
     rulings = (e.get("CARGOLINT_EBTI_RULINGS") or "5000").strip().lower()
     if rulings != "all" and not (re.fullmatch(r"[0-9]+", rulings) and int(rulings) > 0):
         raise ValueError(f"CARGOLINT_EBTI_RULINGS must be a positive integer or all, not {rulings!r}")
+    reasoning = (e.get("CARGOLINT_REASONING") or "").strip().lower() or DEFAULT_REASONING
+    if reasoning not in ("off", "model") + REASONING_EFFORTS:
+        raise ValueError(f"CARGOLINT_REASONING must be off, model or an effort ({', '.join(REASONING_EFFORTS)}), "
+                         f"not {reasoning!r}")
     wording = (e.get("CARGOLINT_CUSTOMS_WORDING") or "").strip().lower() or "off"
     if wording not in ("on", "off"):
         raise ValueError(f"CARGOLINT_CUSTOMS_WORDING must be on or off, not {wording!r}")
@@ -192,13 +210,13 @@ def load_settings(env: dict | None = None) -> Settings:
         api_key=e.get("OPENROUTER_API_KEY") or None,
         http_referer=e.get("OPENROUTER_HTTP_REFERER") or None,
         app_title=e.get("OPENROUTER_APP_TITLE") or "CargoLint",
-        chat_model=e.get("CARGOLINT_CHAT_MODEL") or "google/gemini-2.5-flash",
+        chat_model=e.get("CARGOLINT_CHAT_MODEL") or DEFAULT_CHAT_MODEL,
         embed_model=e.get("CARGOLINT_EMBED_MODEL") or "qwen/qwen3-embedding-8b",
         structured_method=e.get("CARGOLINT_STRUCTURED_METHOD") or "json_schema",
         usd_eur=float(e.get("CARGOLINT_USD_EUR") or 0.92),
         workers=int(e.get("CARGOLINT_WORKERS") or 6),
         ocr_min_score=float(e.get("CARGOLINT_OCR_MIN_SCORE") or 0.6),
-        reasoning_off=(e.get("CARGOLINT_REASONING") or "off") == "off",
+        reasoning=reasoning,
         hs6_override=(e.get("CARGOLINT_HS6_OVERRIDE") or "on").strip().lower() not in ("off", "false"),
         query_expansion=expansion == "on",
         app_password=e.get("CARGOLINT_APP_PASSWORD") or "",

@@ -92,8 +92,8 @@ set its file names, keeps its own results file and adds
 an entry marked `replay` to that set's history and report.
 
 --model names another OpenRouter chat model for this run only (the default is the configured CARGOLINT_CHAT_MODEL,
-Gemini 2.5 Flash since feature 006; the entry keeps the model and the reasoning sent next to its tag), through
-tests/eval/cn8_eval.run_settings: thinking stays off ({"enabled": false}; "minimal" still thinks) unless the model has no
+agent/config.py; the entry keeps the model and the reasoning sent next to its tag), through
+tests/eval/cn8_eval.run_settings: the configured reasoning (CARGOLINT_REASONING) stays unless the model has no
 reasoning parameter, and a model missing from the price table gets its OpenRouter list price for the cost tally.
 Structured output stays JSON-schema with require_parameters. The product retries an answer that is not valid JSON once and a wrong
 schema twice; a --model run retries a wrong schema once too. A call still invalid fails its line, not the run. Each run
@@ -1327,7 +1327,7 @@ def main(argv: list[str] | None = None) -> int:
     out, history_file, report_file = set_files(args.set_name)
     as_of = date.fromisoformat(data["built_on"])
     settings, found = run_settings(get_settings(), args.model)
-    reasoning = {"enabled": False} if settings.reasoning_off else None   # what the calls carry
+    reasoning = settings.reasoning_parameter   # what the calls carry
     usage = Usage()
     kb = open_knowledge_base(settings, usage_sink=usage.add)
     overrides = {k: v for k, v in (("temperature", args.temperature), ("seed", args.seed)) if v is not None}
