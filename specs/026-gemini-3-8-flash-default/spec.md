@@ -38,6 +38,17 @@ What the app does today, checked against `public/main` at 53b79af on 2026-12-08:
   95 / 97 and heading 83 / 86 by majority; family metric 59.7167 / 61.7167 of 97 units; wrong auto-accepts counted per
   line by majority 2 / 2 (`MTBTI2024-002`, `MTBTI2025-011`), per run 1 / 2 / 2; $0.5306, 455 s, 1,166,365 tokens over
   1,077 calls.
+- **The coolant and outside baselines** (feature 017's after-runs, tag `017-after`, 2026-11-23: Gemini 2.5 Flash with
+  reasoning off, three runs, query expansion off, customs wording off, threshold 85, floor 0.40). The coolant set,
+  iteration 10 of `tests/eval/hs6_eval_coolant.md`: 9 of 9 right by majority (the original eight and coolant-9), no
+  wrong auto-accept; coolant-1, coolant-2 and coolant-8 (冷却液) flagged vague and routed to the shipper in every run,
+  the six others flagged OK in every run. The outside set, iteration 3 of `tests/eval/hs6_eval_outside.md`: 12 of 14
+  right by majority, one wrong auto-accept by majority per line (`FRBTIFR-BTI-2026-00308`, in every run). The
+  precedent override changes neither set's numbers.
+- **The first sign on Gemini 3.8 Flash.** In pull request #21's browser tests of 2026-12-08, the first run on the new
+  defaults, the plain coolant line 冷却液 was routed to review instead of the shipper: the vagueness judgement did not
+  flag it, against feature 014a's FR-019 and feature 017's SC-002 (issue #23). That was one run; the coolant set
+  measures it.
 - **The implementation** is on branch `feat/22-note-text-upper-bound`, commit 95cdb8a, in pull request #21, which
   names this specification's pull request.
 
@@ -88,24 +99,27 @@ error.
 
 ---
 
-### User Story 3 - The switch is measured against the 2.5 Flash baseline (Priority: P2)
+### User Story 3 - The switch is measured against the 2.5 Flash baselines (Priority: P2)
 
-Before relying on the switch, the author sees what it does to the HS-6 results: the 120-line set re-run on the new
-defaults and set against the Gemini 2.5 Flash baseline of item 21, its cost estimated from the single-line check and
-approved before any paid run.
+Before relying on the switch, the author sees what it does to the HS-6 results and to the vague flags: the 120-line,
+coolant and outside sets re-run on the new defaults and set against their Gemini 2.5 Flash baselines (item 21's
+iteration 23; feature 017's after-runs), the cost estimated from the single-line check and approved before any paid
+run.
 
 **Why this priority**: a model change is measured, never assumed (constitution Principle VII); the recorded results
 stay as history, measured on Gemini 2.5 Flash.
 
-**Independent Test**: the re-baseline's entry in the HS-6 evaluation history and report, compared with iteration 23.
+**Independent Test**: the re-baseline's entries in the HS-6 evaluation histories and reports of the three sets,
+compared with iteration 23 and feature 017's after-runs.
 
 **Acceptance Scenarios**:
 
 1. **Given** the author's approval of the estimate, **When** the 120-line set runs three times with family exclusion
-   on, **Then** the results meet SC-004 and the spend stays within the approval.
-2. **Given** the re-baseline misses SC-004, **When** its results are in, **Then** nothing more is run and the author
-   decides between another effort, another model and the numbers as the new baseline; the default does not go back to
-   a model OpenRouter no longer serves.
+   on and the coolant and outside sets three times each, **Then** the results meet SC-004 and SC-007 and the spend
+   stays within the approval.
+2. **Given** the re-baseline misses SC-004 or SC-007, **When** its results are in, **Then** nothing more is run and the
+   author decides between another effort, another model and the numbers as the new baseline; the default does not go
+   back to a model OpenRouter no longer serves.
 
 ---
 
@@ -129,6 +143,8 @@ stay as history, measured on Gemini 2.5 Flash.
   the model has no reasoning parameter; then they send none, as they do today with `{"enabled": false}`.
 - **Old evaluation entries** record `"reasoning": {"enabled": false}`; new entries record the parameter their calls
   carried.
+- **A vague flag that differs between runs.** SC-007 is judged on every run: a coolant line that loses its flag in one
+  run of three misses it, as feature 017's SC-002 was judged.
 
 ## Requirements *(mandatory)*
 
@@ -159,15 +175,19 @@ stay as history, measured on Gemini 2.5 Flash.
 - **FR-009**: One single-line check on the new defaults, approved separately with a cap of $0.05, MUST report whether
   the check finished, its latency, its prompt, completion and reasoning tokens and its cost. The re-baseline's estimate
   MUST be derived from it.
-- **FR-010**: The re-baseline MUST run the HS-6 evaluation on the 120-line set, three runs, family exclusion on, with
-  iteration 23's settings (query expansion off, customs wording off, threshold 85, floor 0.40, the precedent override
-  off and on as recorded) and the new defaults. It is paid: it MUST NOT start before the author approves its estimate,
-  separately from this specification, and its spend MUST be read from the key's usage and reported against the
-  approval.
-- **FR-011**: The re-baseline's report MUST set its results against iteration 23: per-line majority right, chapter and
-  heading accuracy, the family metric and the wrong auto-accepts counted per line by majority, each with the precedent
-  override off and on, with the per-run numbers next to them; and the cost, the time and the tokens (prompt, completion,
-  reasoning).
+- **FR-010**: The re-baseline MUST run the HS-6 evaluation three times on each of three sets with the new defaults: the
+  120-line set with family exclusion on and iteration 23's settings (query expansion off, customs wording off,
+  threshold 85, floor 0.40, the precedent override off and on as recorded); the coolant set and the outside set with
+  feature 017's settings (the same, without family exclusion). It is paid: it MUST NOT start before the author approves
+  its estimate, separately from this specification (approved on 2026-12-09 with a hard cap of $2.80 over the three
+  sets; the runs stop if the spend passes it), and its spend MUST be read from the key's usage and reported against
+  the approval.
+- **FR-011**: The re-baseline's report MUST set the 120-line set's results against iteration 23 (per-line majority
+  right, chapter and heading accuracy, the family metric and the wrong auto-accepts counted per line by majority), and
+  the coolant and outside sets' against feature 017's after-runs (coolant iteration 10, outside iteration 3: majority
+  right and the wrong auto-accepts counted per line by majority), each with the precedent override off and on and the
+  per-run numbers next to them; the vague flag and the route of every coolant line in every run; and the cost, the time
+  and the tokens (prompt, completion, reasoning). The coolant result MUST be linked to issue #23.
 
 ## Success Criteria *(mandatory)*
 
@@ -183,8 +203,11 @@ stay as history, measured on Gemini 2.5 Flash.
   auto-accepts counted per line by majority (a line auto-accepted with a wrong top-1 in at least 2 of its 3 runs) are at
   most iteration 23's 2. Pass or fail is judged with the precedent override off, against 75 and 2; the override-on
   numbers (78 and 2 in iteration 23) are computed the same way and reported alongside.
-- **SC-005**: The re-baseline's spend stays within the approved amount, and the approval precedes its first paid call.
+- **SC-005**: The re-baseline's spend stays within the approved amount ($2.80 over the three sets), and the approval
+  precedes its first paid call.
 - **SC-006**: The offline suite passes without an API key, with the tests of FR-008 in it.
+- **SC-007**: In the re-baseline's coolant runs, 冷却液 (coolant-8), coolant-1 and coolant-2 are flagged vague and routed
+  to the shipper in every one of the three runs, as feature 017's SC-002 required on Gemini 2.5 Flash.
 
 ## Assumptions
 
@@ -196,14 +219,15 @@ stay as history, measured on Gemini 2.5 Flash.
 - **The acceptance bar.** The input names the re-baseline as the acceptance without a bar. The default here is no
   regression against the 2.5 Flash baseline (SC-004), set the way feature 017's SC-003 set its own; on a miss the
   author decides, since the old model cannot come back.
-- **The re-baseline is the HS-6 evaluation on the 120-line set.** The CN-8 and end-to-end evaluations, the coolant and
-  outside sets and the 30 Chinese renderings are not re-run here; their recorded numbers stay Gemini 2.5 Flash history.
-  Feature 001's SC-010 (the 12-line sample shipment and two follow-up questions under €0.10) is measured by the live
-  budget test, which is not run here either.
+- **The re-baseline is the HS-6 evaluation on the 120-line, coolant and outside sets.** The author added the coolant and
+  outside sets and SC-007 on 2026-12-09, after issue #23. The CN-8 and end-to-end evaluations and the 30 Chinese
+  renderings are not re-run here; their recorded numbers stay Gemini 2.5 Flash history. Feature 001's SC-010 (the
+  12-line sample shipment and two follow-up questions under €0.10) is measured by the live budget test, which is not
+  run here either.
 - **Cost.** At list prices Gemini 3.8 Flash costs 2.75 times Gemini 2.5 Flash per input token and 1.65 times per output
   token, and its reasoning tokens are output tokens that Gemini 2.5 Flash, with reasoning off, did not produce.
 - **The constitution needs no amendment.** No principle names the chat model or its reasoning; Gemini 2.5 Flash appears
   only in the 1.5.0 entry of the amendment log, which records why the default moved then.
 - **Out of scope**: checking an effort against the model's own list (it would need the model list at start-up); passing
   the reasoning back between the agent's steps; the customs-wording cap; backlog item 16's error messages; re-running
-  the other sets.
+  the CN-8 and end-to-end evaluations.

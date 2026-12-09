@@ -39,3 +39,7 @@
   off, as feature 017's SC-003 judged its own). `/speckit-clarify` can put it to the author.
 - `scripts/check_spec.py specs/026-gemini-3-8-flash-default` passes: eleven FR and six SC identifiers, each defined
   once, none malformed.
+- Updated on 2026-12-09 at the author's request, after issue #23: SC-007 (coolant-8, coolant-1 and coolant-2 flagged
+  vague and sent to the shipper in every run), and the coolant and outside sets in the re-baseline (User Story 3,
+  FR-010, FR-011, the scope assumption), with the approved cap of $2.80. The checklist still passes;
+  `scripts/check_spec.py` now counts eleven FR and seven SC identifiers.
