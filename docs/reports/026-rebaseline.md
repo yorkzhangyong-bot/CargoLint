@@ -27,6 +27,10 @@ The precedent override (feature 008) is computed within each run, so the figures
 Under the spec (User Story 3, scenario 2) nothing more was run; the author decides between another effort, another
 model and these numbers as the new baseline.
 
+Update of 2026-12-09: the author's three follow-up steps are in the section "Follow-up: the floor, the vagueness fixes
+and the acceptance runs" at the end. It includes the check of every criterion of spec 026: SC-010 fails, the others
+pass.
+
 ## 120-line set
 
 | Metric | 2.5 Flash (iteration 23) | 3.8 Flash (iteration 32) |
@@ -155,3 +159,141 @@ things get worse, and each fails a criterion of the spec:
   issue #23), and on the 120-line set it flags two of the three lines 2.5 Flash flagged.
 
 The outside set holds at 12 of 14 and loses its one wrong auto-accept.
+
+## Follow-up: the floor, the vagueness fixes and the acceptance runs
+
+The author's three steps after the miss, all of 2026-12-09, are recorded in spec 026 (PR #22) and in constitution
+1.12.0. Every run used Gemini 3.8 Flash at reasoning low (except iteration 12, at medium), with query expansion and
+customs wording off.
+
+### The confidence floor (constitution 1.12.0)
+
+- **Why the threshold did nothing.** Every line of iteration 32 had an eligible ruling vote, so the threshold of 85
+  routed no line.
+- **Why a floor can work now.** On 3.8 Flash the confidence separates right from wrong auto-accepts: 7 of the 15
+  wrong auto-accepted rows sat below 85, against 9 of the 196 right ones. On 2.5 Flash every auto-accept sat at 95
+  or 98.
+- **The rule.** An auto-accept by the vote or the override now needs the decided candidate's confidence at or above
+  the floor (`CARGOLINT_AUTO_ACCEPT_FLOOR`, default 92). With no ruling vote, the line needs the higher of the
+  threshold and the floor.
+
+Replays at the floor of 92 (`--replay FILE --auto-accept-floor 92`, no model call):
+
+| Set (replay of) | Wrong auto-accepts by majority, off / on (per run, off) | Right auto-accepts by majority | Review per run, off |
+|---|---|---|---|
+| 120-line, iteration 33 (of 32) | 5 / 6 → 1 / 1 (1 / 1 / 2) | 66 → 55 | 49 / 48 / 47 → 62 / 63 / 62 |
+| Coolant, iteration 13 (of 11) | 0 / 0 → 0 / 0 | 1 → 0 | 8 / 8 / 8 → 9 / 9 / 8 |
+| Outside, iteration 5 (of 4) | 0 / 0 → 0 / 0 (1 / 0 / 0 → 0 / 0 / 0) | 7 → 7 | 6 / 7 / 7 → 7 / 7 / 7 |
+
+The bound on the fallback (step 1b) changes no stored route, as every stored line had a vote.
+
+### The vagueness fixes (coolant set)
+
+| Iteration | What changed | coolant-8 vague | coolant-2 vague | coolant-1 | Majority right | Cost |
+|---|---|---|---|---|---|---|
+| 11 | the re-baseline | 0 of 3 runs | 0 of 3 | OK, 2710.19 | 7 / 9 | $0.0874 |
+| 12 | reasoning medium | 0 of 3 | 0 of 3 | OK, 2710.19 | 7 / 9 | $0.1387 |
+| 14 | the paint and vitamin example pairs; the floor | 3 of 3 | 0 of 3 | OK, 2710.19 | 8 / 9 | $0.0877 |
+| 15 | an alcohol-free spray pair; the fallback bound | 2 of 3 | 0 of 3 | OK, 2710.19 | 8 / 9 | $0.0929 |
+| 16 | the spray pair reverted; the generic-noun rule (冷却液) | 3 of 3, by the rule | 0 of 3 | OK, 2710.19 | 8 / 9 | $0.0826 |
+
+- **SC-007 now covers coolant-8 only.** The rule (FR-019) flags a line that is nothing but a listed generic noun,
+  before any model call: in iteration 16 the judgement ran 24 times, not 27.
+- **coolant-1 (冷却液 矿物油含量大于70%) is 2710.19 at HS-6 whatever its use.** Heading 3403 excludes preparations
+  with 70% or more petroleum oils as basic constituents. 3.8 Flash coded it 2710.19 and flagged it OK in all 15 runs.
+- **coolant-2 (没有矿物基础油的冷却液) is a known limitation.** It was OK and in review in all 15 runs and never
+  auto-accepted (issue #23, backlog item 4).
+
+### Step 2's runs (cap $1.15)
+
+The coolant and outside sets ran three times each and the 120-line set once, with family exclusion on and the floor
+at 92. Upstream rate limits stopped two coolant attempts: OpenRouter returned 429 "google/gemini-3.8-flash is
+temporarily rate-limited upstream", and 13 and 6 lines failed. Both attempts were discarded. The kept runs went one
+line at a time, and no line failed.
+
+**Coolant set, iteration 16** (flag, route and top-1; the same in all three runs unless shown):
+
+| Line | Text | Runs 1 / 2 / 3 |
+|---|---|---|
+| coolant-1 | 冷却液 矿物油含量大于70% | OK, review, 2710.19 |
+| coolant-2 | 没有矿物基础油的冷却液 | OK, review, 3820.00 |
+| coolant-3 | 金属加工用的冷却液，不含矿物油 | OK, review, 3403.99 |
+| coolant-4 | coolant without mineral base oil, for metal working | OK, review, 3403.99 |
+| coolant-5 | 金属加工冷却液，矿物油含量大于70% / Metal-working coolant, … | OK, auto-accept, 2710.19 (confidence 92) |
+| coolant-6 | 金属加工冷却液，不含矿物基础油 / Metal-working coolant, … | OK, review, 3403.99 |
+| coolant-7 | Kühlschmierstoff für die Metallbearbeitung, ohne Mineralöl | OK, review, 3403.99 |
+| coolant-8 | 冷却液 | **vague, ask the shipper**, 3820.00 |
+| coolant-9 | 金属加工冷却液，不含矿物基础油 | OK, review, 3403.99 |
+
+Majority right is 8 of 9 (8 / 8 / 8 per run), as in iterations 14 and 15, and no line is wrongly auto-accepted.
+
+**Outside set, iteration 6**, against iteration 5 (the floor replay of 4):
+
+- Majority right is 12 of 14 in both (12 / 12 / 12 per run).
+- Wrong auto-accepts are 0 by majority and 0 / 0 / 0 per run in both.
+- No line is flagged vague.
+- The same two lines miss, both in review: the bike U-lock (8301.40 or 8301.50 for 8301.10) and the watch (9102.12 for
+  9102.11).
+
+**120-line set, iteration 34** (one run, override off; on where shown), against iteration 32's runs:
+
+| Metric | Iteration 32, runs 1 / 2 / 3 | Iteration 34 |
+|---|---|---|
+| Right (override on) | 87 / 89 / 88 (87 / 89 / 88) | 88 (88) |
+| Chapter / heading | 100 / 102 / 101 and 91 / 93 / 92 | 100 and 92 |
+| Wrong auto-accepts, off / on | 5 / 5 / 5 and 6 / 6 / 6; at the floor (iteration 33) 1 / 1 / 2 both | **3 / 3** |
+| Auto-accepted | 70 / 70 / 71; at the floor 57 / 55 / 56 | 59 |
+| Right auto-accepts | 65 / 65 / 66; at the floor 56 / 54 / 54 | 56 |
+| Sent to review by the floor | at the floor 13 / 15 / 15 | 10 |
+| Lines flagged vague | 1 / 2 / 2 | 1 |
+
+- **Changed lines** against iteration 32's majority. Two are now right: `XIBTI505066180` (6307.90, right in 1 of 3
+  runs before) and `IEBTIIENEN004-2024-BTI352` (6404.19, wrong and auto-accepted in all 3 before). Two are now wrong:
+  `IEBTIIENEN004-2024-BTI315` (4202.32, now 3926.90; right in all 3 before) and `IEBTIIENEN004-2025-BTI301` (7325.99,
+  now 9026.90; right in 2 of 3 before).
+- **The three wrong auto-accepts**, the same with the override on:
+  - `MTBTI2025-011`: 9405.11 for 9405.42, confidence 95, as in every run.
+  - `IEBTIIENEN004-2025-BTI351`: 8538.90 for 3925.90, confidence 92; it was 90 in all three runs of iteration 32.
+  - `MTBTI2024-002`: 8479.89 for 8424.89, confidence 92; it was 88 / 75 / 92 before.
+
+  Two of the three sit exactly at the floor.
+
+### Spec 026 check
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| SC-001 the default model and reasoning | pass | offline tests |
+| SC-002 the reasoning values | pass | offline tests |
+| SC-003 the single-line check, at most $0.05 | pass | 2026-12-08: finished in 21 s, $0.0156 |
+| SC-004 at the floor (iteration 33): wrong auto-accepts by majority ≤ 2, majority right ≥ 75 | pass | 1 and 88, override off; 1 and 88, on |
+| SC-005 the re-baseline within $2.80 | pass | $1.3202 |
+| SC-006 the offline suite without a key | pass | 1873 passed, 4 deselected |
+| SC-007 coolant-8 vague and sent to the shipper in every run | pass | iteration 16: 3 of 3, by the rule |
+| SC-008 the floor and the fallback, offline | pass | `tests/unit/test_hs6_floor.py` |
+| SC-009 no example copies an evaluation line | pass | `tests/unit/test_judgement_examples.py` |
+| SC-010 one run: right within 84–92, wrong auto-accepts ≤ 2 | **fail** | right 88, but 3 wrong auto-accepts, override off and on |
+
+### Cost of the follow-up
+
+| Run | Cost, OpenRouter per call |
+|---|---|
+| Coolant, iteration 12 (reasoning medium) | $0.1387 |
+| Coolant, iteration 14 | $0.0877 |
+| Coolant, iteration 15 | $0.0929 |
+| Step 2, the two coolant attempts stopped by 429s, discarded | $0.1121 |
+| Step 2, coolant, iteration 16 | $0.0826 |
+| Step 2, outside, iteration 6 | $0.1173 |
+| Step 2, 120-line, iteration 34 | $0.3838 |
+| **Step 2 in total (cap $1.15)** | **$0.6958** |
+
+The key's usage rose $0.6960 over step 2. As before, only the vagueness judgement reasoned: 7,085 tokens in step 2's
+kept runs. The ranking used none.
+
+### Reading
+
+- **The floor:** on the stored answers it brings the wrong auto-accepts back to the 2.5 Flash level, 1 by majority.
+  One new run had 3, two of them at exactly the floor, so on this set the floor of 92 leaves no margin of one
+  confidence step.
+- **The rule:** it fixes the bare coolant line deterministically.
+- **coolant-2:** a coolant described by what it lacks and with no use still needs the line-specific shipper question
+  of backlog item 4.
