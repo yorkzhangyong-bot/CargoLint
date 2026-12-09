@@ -99,6 +99,15 @@ Structured output stays JSON-schema with require_parameters. The product retries
 schema twice; a --model run retries a wrong schema once too. A call still invalid fails its line, not the run. Each run
 counts the invalid answers, the unparseable ones among them, the retries and the failed calls. Each row keeps raw_confidence, the model's
 own confidence of the top-1 before the vague cap, and the entry its distribution over right and wrong top-1 results.
+
+Feature 026 (constitution 1.12.0): a run routes every line with the configured confidence floor
+(CARGOLINT_AUTO_ACCEPT_FLOOR, default 92), the switch off and on, and its entry keeps it as auto_accept_floor; a row
+below it has the gate below_floor. `--replay FILE --auto-accept-floor N` routes a stored run's answers at the floor N
+with no model call, for any set: each row's votes are rebuilt from their stored counts by the product's own vote, as
+feature 008's replay does, and the gate, the route, the switch on and the coolant score follow (exact, as the floor reads
+only the candidates' confidences, which every row keeps). With `--floor` it also rebuilds the votes at that similarity
+floor; without it, a replay at another similarity floor keeps the run's confidence floor. The replay keeps its own
+results file and an entry marked as a replay in the set's history and report.
 """
 from __future__ import annotations
 
@@ -120,8 +129,8 @@ sys.path.insert(0, str(ROOT))
 
 from pydantic import ValidationError  # noqa: E402
 
-from agent.config import (ASK_FLOOR, DEFAULT_THRESHOLD, HS6_VOTE_K, HS6_VOTE_MIN_SIMILARITY, HS6_VOTE_SHARE,  # noqa: E402
-                          OVERRIDE_MIN, RETRIEVAL_K, get_settings)
+from agent.config import (ASK_FLOOR, AUTO_ACCEPT_FLOOR_MAX, DEFAULT_THRESHOLD, HS6_VOTE_K,  # noqa: E402
+                          HS6_VOTE_MIN_SIMILARITY, HS6_VOTE_SHARE, OVERRIDE_MIN, RETRIEVAL_K, get_settings)
 from agent.llm import get_client, set_client_factory  # noqa: E402
 from agent.routing import SchemaError, hs6_choice, hs6_gate, hs6_ruling_vote, route_line  # noqa: E402
 from agent.schemas import FlagKind, Hs6Vote, LineStatus, RankOut, SourceKind, Usage  # noqa: E402
@@ -155,8 +164,9 @@ TYPED_SETS = ("coolant", "outside")   # sets of typed lines, scored and reported
 HITS_LOGGED = 40
 SEARCHED = 2 * RETRIEVAL_K    # the rulings precedent_codes reads per query vector
 QUADRANTS = ("hs6_right_cn8_right", "hs6_right_cn8_wrong", "hs6_wrong_cn8_right", "hs6_wrong_cn8_wrong")
-GATES = ("vote_agrees", "vote_disagrees", "vote_tie", "vote_share_low", "scoped_veto", "no_rulings",   # not_gated:
-         "not_gated")   # flagged, failed, no candidate; scoped_veto: the second vote sent the line to review (014a, rule (a))
+GATES = ("vote_agrees", "vote_disagrees", "vote_tie", "vote_share_low", "scoped_veto", "below_floor",   # not_gated:
+         "no_rulings", "not_gated")   # flagged, failed, no candidate; scoped_veto: the second vote sent the line to review
+                                      # (014a, rule (a)); below_floor: the decided candidate's confidence (026)
 OTHER_MODEL_RETRIES = 1        # a --model run retries an invalid answer once; the product retries MAX_SCHEMA_RETRIES times
 TAG_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")   # a tag names the run's own results file
 _rec = threading.local()       # per worker thread, for the line in hand: the logged ruling searches
@@ -442,8 +452,10 @@ def run_once(rulings: list[dict], kb: Any, client: Any, as_of: date, workers: in
              vote_scope: str = "candidates", proposal_scope: str = "all",
              family_exclusion: bool = False, siblings: dict[str, frozenset[str]] | None = None,
              note_texts: dict[str, str] | None = None, precedent_excerpt: str = "description",
-             precedent_excerpt_chars: int = 200) -> tuple[list[dict], float]:
-    """One pass of the app's HS-6 path over the set: one row per ruling, and the elapsed seconds. `leave_one_out` keeps
+             precedent_excerpt_chars: int = 200, auto_accept_floor: int | None = None) -> tuple[list[dict], float]:
+    """One pass of the app's HS-6 path over the set: one row per ruling, and the elapsed seconds. `auto_accept_floor`
+    (feature 026) is the confidence floor the lines are routed with, the switch off and on; None routes without one, as
+    before it (main passes the configured floor). `leave_one_out` keeps
     each line's own ruling out; the coolant set has none (feature 014a). `customs_wording` is the switch for the run.
     `vote_scope` "all" runs the vote over every chapter instead of the candidates' (the 014a regression ablation, eval
     only: the app is unchanged). `proposal_scope` "nomenclature" is option (c) (2026-11-19, eval only): the candidate
@@ -537,8 +549,9 @@ def run_once(rulings: list[dict], kb: Any, client: Any, as_of: date, workers: in
         vote = cls.hs6_vote if cls is not None else None                 # the gate's vote, over every chapter
         second = cls.hs6_scoped_vote if cls is not None else None        # feature 014a (rule (a)): the second vote
         scope = cls.ruling_scope if cls is not None else None
+        confs = [c.confidence for c in candidates]                       # feature 026: what the floor reads
         route, _ = route_line(kind, conf, status, flagged, DEFAULT_THRESHOLD, ASK_FLOOR, hs6_vote=vote,
-                              hs6_scoped_vote=second)
+                              hs6_scoped_vote=second, hs6_floor=auto_accept_floor, hs6_confidences=confs)
         by_confidence, _ = route_line(kind, conf, status, flagged, DEFAULT_THRESHOLD, ASK_FLOOR)   # before the vote gate
         gated = status == LineStatus.checked and kind == FlagKind.ok and (conf or 0) > 0          # as the store sets hs6_gate
         shown = {s.id for s in cls.sources if s.kind == SourceKind.nomenclature} if cls is not None else set()
@@ -552,7 +565,8 @@ def run_once(rulings: list[dict], kb: Any, client: Any, as_of: date, workers: in
             "raw": [{"code": c.code, "confidence": c.confidence} for c in rank.candidates] if rank is not None else None,
             "hit": bool(codes) and codes[0] == expected, "in_top3": expected in codes[:3], "route": route.value,
             "route_by_confidence": by_confidence.value,
-            "gate": hs6_gate(conf, DEFAULT_THRESHOLD, vote, None, second)[1].value if gated else "not_gated",
+            "gate": (hs6_gate(conf, DEFAULT_THRESHOLD, vote, None, second, auto_accept_floor, confs)[1].value if gated
+                     else "not_gated"),
             "vote": vote_fields(vote), "scoped_vote": vote_fields(second),
             "status": status.value, "error": error,
             "precedent_codes": cls.retrieval_trace.precedent_codes if cls is not None and cls.retrieval_trace else [],
@@ -568,7 +582,7 @@ def run_once(rulings: list[dict], kb: Any, client: Any, as_of: date, workers: in
             "proposal_chapters": proposal_chapters,   # option (c): the chapters the proposal read; None as the app runs
             "citation_notes": [{"code": c.code, "notes": [n.model_dump() for n in c.citation_notes]}
                                for c in candidates if c.citation_notes]})
-        rows[-1].update(override_fields(rows[-1]))   # feature 008: the switch on, from the same answers
+        rows[-1].update(override_fields(rows[-1], auto_accept_floor=auto_accept_floor))   # feature 008: the switch on
         if "expected_hs6" in r or "expected_route" in r:
             rows[-1].update(coolant_score(rows[-1], r))   # feature 014a: a coolant line, right on its code or its route
     return rows, elapsed
@@ -584,16 +598,18 @@ def replay_vote(row: dict, field: str = "vote") -> Hs6Vote | None:
     return hs6_ruling_vote([(code, "") for code, k in v["counts"] for _ in range(k)], row["top3"])
 
 
-def override_fields(row: dict, override_min: int = OVERRIDE_MIN) -> dict:
+def override_fields(row: dict, override_min: int = OVERRIDE_MIN, auto_accept_floor: int | None = None) -> dict:
     """Feature 008: a row's `supported` and `on` fields, from what it keeps (its flag, status, confidence, top 3 and vote
-    counts) through the routing functions with the switch on at `override_min`; its other fields stay the switch off."""
+    counts) through the routing functions with the switch on at `override_min`; its other fields stay the switch off.
+    Feature 026: at the confidence floor `auto_accept_floor` (None: none), read against the row's confidences."""
     vote, scoped = replay_vote(row), replay_vote(row, "scoped_vote")
     kind = None if row["flag"] == "failed" else FlagKind(row["flag"])
-    conf = row["confidence"]
+    conf, confs = row["confidence"], row.get("confidences")
     route, _ = route_line(kind, conf, row["status"], kind not in (None, FlagKind.ok), DEFAULT_THRESHOLD, ASK_FLOOR,
-                          hs6_vote=vote, hs6_override_min=override_min, hs6_scoped_vote=scoped)
+                          hs6_vote=vote, hs6_override_min=override_min, hs6_scoped_vote=scoped,
+                          hs6_floor=auto_accept_floor, hs6_confidences=confs)
     gated = row["status"] == LineStatus.checked.value and kind == FlagKind.ok and (conf or 0) > 0   # as run_once
-    gate = hs6_gate(conf, DEFAULT_THRESHOLD, vote, override_min, scoped)[1] if gated else None
+    gate = hs6_gate(conf, DEFAULT_THRESHOLD, vote, override_min, scoped, auto_accept_floor, confs)[1] if gated else None
     rank, chosen = hs6_choice([SimpleNamespace(code=code) for code in row["top3"]], vote, gate)
     supported = vote.candidate if vote is not None else None
     return {"supported": {"rank": supported, "right": row["top3"][supported - 1] == row["expected"] if supported else None},
@@ -601,26 +617,44 @@ def override_fields(row: dict, override_min: int = OVERRIDE_MIN) -> dict:
                    "chosen": chosen, "hit": chosen is not None and chosen == row["expected"]}}
 
 
-def floor_fields(row: dict, floor: float, override_min: int = OVERRIDE_MIN) -> dict:
+def floor_fields(row: dict, floor: float, override_min: int = OVERRIDE_MIN, auto_accept_floor: int | None = None) -> dict:
     """Feature 014a: a row as the product would have routed it at the similarity floor `floor`, under rule (a): the
     gate's vote rebuilt from its nearest_hits (the 5 nearest eligible ones at or above the floor among the 12 the
     unfiltered search read) and the second vote from its vote_hits (the search within the candidates' chapters), each by
     the product's vote, then the gate and the route, the switch on at `override_min` and, for the coolant set, the score;
     its other fields are the run's. Exact for a floor at or above the run's, and for a run with one query vector per
-    line (query expansion and customs wording off): the product would have read the same rulings."""
+    line (query expansion and customs wording off): the product would have read the same rulings. Feature 026: at the
+    confidence floor `auto_accept_floor` (None: none)."""
     nearest = [(h["hs6"], "") for h in row["nearest_hits"][:SEARCHED]
                if h["eligible"] and 1 - h["distance"] >= floor][:HS6_VOTE_K]
     voters = [(h["hs6"], "") for h in row["vote_hits"] if h["eligible"] and h["similarity"] >= floor]
     vote = hs6_ruling_vote(nearest, row["top3"]) if row["top3"] else None
     scoped = hs6_ruling_vote(voters, row["top3"]) if row["top3"] else None
+    return routed_fields(row, vote, scoped, override_min, auto_accept_floor)
+
+
+def confidence_floor_fields(row: dict, auto_accept_floor: int, override_min: int = OVERRIDE_MIN) -> dict:
+    """Feature 026: a row as the product would have routed it at the confidence floor `auto_accept_floor`: its votes
+    rebuilt from their stored counts by the product's own vote (replay_vote, as feature 008's replay), then the gate and
+    the route, the switch on at `override_min` and, for the coolant and outside sets, the score; its other fields are the
+    run's, its stored votes included. Exact: the floor reads only the candidates' confidences, which the row keeps."""
+    out = routed_fields(row, replay_vote(row), replay_vote(row, "scoped_vote"), override_min, auto_accept_floor)
+    return {**out, "vote": row.get("vote"), "scoped_vote": row.get("scoped_vote")}
+
+
+def routed_fields(row: dict, vote: Hs6Vote | None, scoped: Hs6Vote | None, override_min: int,
+                  auto_accept_floor: int | None) -> dict:
+    """A row routed again on the votes `vote` and `scoped` at the confidence floor `auto_accept_floor` (None: none),
+    through the routing functions, with its switch-on fields and, for a coolant or outside row, its score."""
     kind = None if row["flag"] == "failed" else FlagKind(row["flag"])
-    conf = row["confidence"]
+    conf, confs = row["confidence"], row.get("confidences")
     route, _ = route_line(kind, conf, row["status"], kind not in (None, FlagKind.ok), DEFAULT_THRESHOLD, ASK_FLOOR,
-                          hs6_vote=vote, hs6_scoped_vote=scoped)
+                          hs6_vote=vote, hs6_scoped_vote=scoped, hs6_floor=auto_accept_floor, hs6_confidences=confs)
     gated = row["status"] == LineStatus.checked.value and kind == FlagKind.ok and (conf or 0) > 0   # as run_once
     out = {**row, "vote": vote_fields(vote), "scoped_vote": vote_fields(scoped), "route": route.value,
-           "gate": hs6_gate(conf, DEFAULT_THRESHOLD, vote, None, scoped)[1].value if gated else "not_gated"}
-    out.update(override_fields(out, override_min))
+           "gate": (hs6_gate(conf, DEFAULT_THRESHOLD, vote, None, scoped, auto_accept_floor, confs)[1].value if gated
+                    else "not_gated")}
+    out.update(override_fields(out, override_min, auto_accept_floor))
     if "right" in row:                                 # the coolant set
         expected = {"expected_route": row["expected_route"]} if row.get("expected_route") else {"expected_hs6": row["expected"]}
         out.update(coolant_score(out, expected))
@@ -756,8 +790,9 @@ def own_ruling(runs: list[list[dict]]) -> dict:
 
 def replay_runs(report: dict, override_min: int) -> list[list[dict]]:
     """Feature 008: a results file's runs with the switch on recomputed at `override_min` from each row's stored
-    answers (override_fields); nothing else changes."""
-    return [[{**r, **override_fields(r, override_min)} for r in run] for run in (report.get("runs") or [report["rows"]])]
+    answers (override_fields), at the run's confidence floor if it had one (feature 026); nothing else changes."""
+    floor = report.get("summary", {}).get("auto_accept_floor")
+    return [[{**r, **override_fields(r, override_min, floor)} for r in run] for run in (report.get("runs") or [report["rows"]])]
 
 
 def entry_measures(runs: list[list[dict]], cn8: dict[str, dict], cn8_data: dict, cn8_path: str,
@@ -887,13 +922,16 @@ def _entry_sections(h: dict, descriptions: dict[str, str]) -> list[str]:
     n, x = h["n"], h["cross_layer"]
     run = f", {h['lang']}, query expansion {h['expansion']}" if "lang" in h else ""   # feature 009
     run += f", customs wording {h['customs_wording']}" if "customs_wording" in h else ""   # feature 014a
+    run += f", confidence floor {h['auto_accept_floor']}" if h.get("auto_accept_floor") is not None else ""   # 026
     out = ["", f"## Iteration {h['iteration']} ({h.get('tag', '-')}, {h['model']}{run}, {h['run_on']})"]
     if h.get("replay_of"):
-        r, floor = h["replay_of"], h.get("replay")   # feature 014a: a replay at another similarity floor
-        at = f"floor {floor['floor']} and OVERRIDE_MIN {h['override_min']}" if floor else f"OVERRIDE_MIN {h['override_min']}"
+        r, replay = h["replay_of"], h.get("replay") or {}   # 014a: at another similarity floor; 026: confidence floor
+        at = " and ".join(([f"floor {replay['floor']}"] if "floor" in replay else [])
+                          + ([f"confidence floor {replay['auto_accept_floor']}"] if "auto_accept_floor" in replay else [])
+                          + [f"OVERRIDE_MIN {h['override_min']}"])
         out += ["", f"Replay of iteration {r['iteration']} ({r.get('tag') or '-'}) at {at}, from its stored answers: no "
-                    "model call." + ("" if not floor or floor.get("exact", True)
-                                     else f" Not exact ({floor.get('why', 'below the run' + chr(39) + 's floor')}), so no "
+                    "model call." + ("" if replay.get("exact", True)
+                                     else f" Not exact ({replay.get('why', 'below the run' + chr(39) + 's floor')}), so no "
                                           "evidence for a new floor.")]
     if h.get("note"):
         out += ["", f"Note: {h['note']}"]
@@ -947,16 +985,21 @@ def _entry_sections(h: dict, descriptions: dict[str, str]) -> list[str]:
 
 
 def _gate_table(h: dict) -> list[str]:
-    """The vote gate's reasons per run (an entry from before rule (a) has no veto: 0)."""
+    """The vote gate's reasons per run (an entry from before rule (a) has no veto: 0); an entry routed with a confidence
+    floor (feature 026) adds its column."""
+    floor = h.get("auto_accept_floor") is not None
+    gates = [g for g in GATES if floor or g != "below_floor"]
     out = ["", "### Vote gate", "",
            "Gate reasons per run; not gated: a flagged or failed line, or one without a candidate. Vetoed: the gate passed, "
            "but the vote of the candidates' chapters sent the line to review (rule (a), feature 014a). Lost: right top-1 "
-           "results the confidence rule alone would have auto-accepted and the gate did not.", "",
-           "| Run | Vote agrees | Vote disagrees | Tie | Share low | Vetoed | No ruling | Not gated | No ruling, to review | "
-           "Right auto-accepts | Lost |", "|---|---|---|---|---|---|---|---|---|---|---|"]
-    return out + [f"| {k + 1} | " + " | ".join(str(gates.get(g, 0)) for g in GATES)
+           "results the confidence rule alone would have auto-accepted and the gate did not."
+           + (" Below floor: the vote or the override passed, but the decided candidate's confidence is below the "
+              f"confidence floor of {h['auto_accept_floor']} (feature 026)." if floor else ""), "",
+           "| Run | Vote agrees | Vote disagrees | Tie | Share low | Vetoed | " + ("Below floor | " if floor else "")
+           + "No ruling | Not gated | No ruling, to review | Right auto-accepts | Lost |", "|---" * (len(gates) + 4) + "|"]
+    return out + [f"| {k + 1} | " + " | ".join(str(gates_run.get(g, 0)) for g in gates)
                   + f" | {h['no_rulings_review_runs'][k]} | {h['right_auto_runs'][k]} | {h['lost_runs'][k]} |"
-                  for k, gates in enumerate(h["gate_runs"])]
+                  for k, gates_run in enumerate(h["gate_runs"])]
 
 
 def _latest_run(history: list[dict]) -> str:
@@ -1072,14 +1115,20 @@ def render_coolant_report(history: list[dict], data: dict, set_name: str = "cool
                    f"${h['cost_usd']:.4f} (€{h['cost_eur']:.4f}), {h['elapsed_s']:.0f} s |")
     for h in history:
         k = len(h["top1_runs"])
+        floor = f", confidence floor {h['auto_accept_floor']}" if h.get("auto_accept_floor") is not None else ""   # 026
         out += ["", f"## Iteration {h['iteration']} ({h.get('tag', '-')}, {h['model']}, query expansion "
-                    f"{h.get('expansion', '-')}, customs wording {h.get('customs_wording', '-')}, {h['run_on']})"]
+                    f"{h.get('expansion', '-')}, customs wording {h.get('customs_wording', '-')}{floor}, {h['run_on']})"]
         if h.get("replay"):
             r = h["replay"]
-            out += ["", f"Replay of iteration {h['replay_of']['iteration']} ({h['replay_of'].get('tag') or '-'}) at floor "
-                        f"{r['floor']}, from its vote_hits: no model call"
-                        + ("." if r.get("exact", True) else f"; not exact ({r.get('why', 'below the run' + chr(39) + 's floor')}), "
-                                                             "so no evidence.")]
+            of = f"Replay of iteration {h['replay_of']['iteration']} ({h['replay_of'].get('tag') or '-'})"
+            if "floor" in r:   # feature 014a: another similarity floor, with feature 026's confidence floor if given
+                at = f"floor {r['floor']}" + (f" and confidence floor {r['auto_accept_floor']}" if "auto_accept_floor" in r
+                                              else "")
+                out += ["", f"{of} at {at}, from its vote_hits: no model call"
+                            + ("." if r.get("exact", True) else f"; not exact ({r.get('why', 'below the run' + chr(39) + 's floor')}), "
+                                                                 "so no evidence.")]
+            else:              # feature 026: a confidence floor, on the stored votes
+                out += ["", f"{of} at confidence floor {r['auto_accept_floor']}, from its stored answers: no model call."]
         if h.get("note"):
             out += ["", f"Note: {h['note']}"]
         out += ["", "| Line | Text | Expected | " + " | ".join(f"Run {i + 1}" for i in range(k)) + " | Majority | Right |",
@@ -1139,15 +1188,21 @@ def replay_main(args: argparse.Namespace, data: dict, cn8: dict[str, dict], cn8_
 def replay_floor_main(ap: argparse.ArgumentParser, args: argparse.Namespace, override_min: int) -> int:
     """Feature 014a: a stored run's votes rebuilt at the similarity floor --floor from each row's vote_hits, with the
     routing functions and no model call (floor_fields); exact, and evidence for a new floor, only at or above the run's
-    own floor. The replay belongs to the set its file names: it keeps its own results file and an entry in that set's
-    history and report; a coolant replay reads no CN-8 results."""
+    own floor. Feature 026: --auto-accept-floor routes the stored answers at that confidence floor, on their stored votes
+    (confidence_floor_fields, exact) or, with --floor, on the rebuilt ones; without it a replay keeps the run's own
+    confidence floor. The replay belongs to the set its file names: it keeps its own results file and an entry in that
+    set's history and report; a coolant replay reads no CN-8 results."""
     source = json.loads(Path(args.replay).read_text(encoding="utf-8"))
     s = source["summary"]
     set_name = s.get("set", "cn8")
     stored = source.get("runs") or [source["rows"]]
-    if not all("vote_hits" in r for run in stored for r in run):
-        ap.error(f"{args.replay} keeps no vote_hits: only a run made since feature 014a replays at another floor")
-    runs = [[floor_fields(r, args.floor, override_min) for r in run] for run in stored]
+    conf_floor = args.auto_accept_floor if args.auto_accept_floor is not None else s.get("auto_accept_floor")
+    if args.floor is not None:
+        if not all("vote_hits" in r for run in stored for r in run):
+            ap.error(f"{args.replay} keeps no vote_hits: only a run made since feature 014a replays at another floor")
+        runs = [[floor_fields(r, args.floor, override_min, conf_floor) for r in run] for run in stored]
+    else:
+        runs = [[confidence_floor_fields(r, conf_floor, override_min) for r in run] for run in stored]
     if set_name in TYPED_SETS:
         data = json.loads(set_file(set_name).read_text(encoding="utf-8"))
         m, x = typed_measures(runs, override_min), None
@@ -1163,18 +1218,25 @@ def replay_floor_main(ap: argparse.ArgumentParser, args: argparse.Namespace, ove
     history = json.loads(history_file.read_text(encoding="utf-8")) if history_file.exists() else []
     iteration = max((h["iteration"] for h in history), default=0) + 1
     why = "; ".join(reason for reason, holds in (
-        ("below the run's floor", args.floor < s.get("floor", HS6_VOTE_MIN_SIMILARITY)),
+        ("below the run's floor", args.floor is not None and args.floor < s.get("floor", HS6_VOTE_MIN_SIMILARITY)),
         ("several query vectors: query expansion or customs wording was on, and the gate's vote is rebuilt from one "
-         "merged list of nearest rulings", s.get("expansion") == "on" or s.get("customs_wording") == "on")) if holds)
+         "merged list of nearest rulings",
+         args.floor is not None and (s.get("expansion") == "on" or s.get("customs_wording") == "on"))) if holds)
     exact = not why
+    at = " and ".join(([f"floor {args.floor}"] if args.floor is not None else [])
+                      + ([f"confidence floor {args.auto_accept_floor}"] if args.auto_accept_floor is not None else []))
     entry = {"iteration": iteration, "run_on": date.today().isoformat(),
-             "change": (f"replay of iteration {s['iteration']} at floor {args.floor}"
-                        + ("" if exact else f", not exact: {why}") + "; no model call"),
+             "change": f"replay of iteration {s['iteration']} at {at}" + ("" if exact else f", not exact: {why}")
+                       + "; no model call",
              **({"tag": args.tag} if args.tag else {}), "set": set_name,
              **{k: s[k] for k in ("model", "reasoning", "lang", "expansion", "customs_wording", "threshold", "ask_floor",
-                                  "temperature", "seed", "repeat", "n") if k in s},
-             "floor": args.floor, "replay_of": {"iteration": s["iteration"], "tag": s.get("tag")},
-             "replay": {"of": Path(args.replay).name, "floor": args.floor, "exact": exact, **({} if exact else {"why": why})},
+                                  "temperature", "seed", "repeat", "n", "family_exclusion") if k in s},
+             "floor": args.floor if args.floor is not None else s.get("floor", HS6_VOTE_MIN_SIMILARITY),
+             **({} if conf_floor is None else {"auto_accept_floor": conf_floor}),
+             "replay_of": {"iteration": s["iteration"], "tag": s.get("tag")},
+             "replay": {"of": Path(args.replay).name,
+                        **({} if args.floor is None else {"floor": args.floor, "exact": exact, **({} if exact else {"why": why})}),
+                        **({} if args.auto_accept_floor is None else {"auto_accept_floor": args.auto_accept_floor})},
              **m,
              "elapsed_s": 0.0, "cost_usd": 0.0, "cost_eur": 0.0, "cost_eur_runs": [0.0] * len(runs)}
     if args.note:
@@ -1193,7 +1255,7 @@ def replay_floor_main(ap: argparse.ArgumentParser, args: argparse.Namespace, ove
         own.write_text(dump_results(report), encoding="utf-8", newline="\n")
         history_file.write_text(json.dumps(history, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
         report_file.write_text(render(history, data), encoding="utf-8", newline="\n")
-    print(f"HS-6 replay of iteration {s['iteration']} ({set_name}) at floor {args.floor}"
+    print(f"HS-6 replay of iteration {s['iteration']} ({set_name}) at {at}"
           f"{'' if exact else f' (not exact: {why})'}, OVERRIDE_MIN {override_min}, no model call")
     print(f"  per run: routes {m['routes_runs']}; wrong but auto-accepted {[len(w) for w in m['wrong_auto_runs']]}; no ruling "
           f"voted {m['no_voter_runs']}; right auto-accepts {m['right_auto_runs']}")
@@ -1231,6 +1293,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--floor", type=float, help="feature 014a: the similarity floor a --replay rebuilds the votes at, from "
                                                 "the rows' nearest_hits and vote_hits (exact at or above the run's floor, "
                                                 "for a run with query expansion and customs wording off)")
+    ap.add_argument("--auto-accept-floor", type=int,
+                    help="feature 026: the confidence floor (0 to 100) a --replay routes the stored answers at, with no "
+                         "model call; alone on the stored votes, or with --floor on the rebuilt ones")
     ap.add_argument("--vote-scope", choices=("candidates", "all"), default="candidates",
                     help="the 014a regression ablation, eval only: the second HS-6 vote's ruling search within the "
                          "candidates' chapters (the app's, default) or over every chapter (then it equals the gate's vote "
@@ -1281,6 +1346,10 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--floor is for a --replay: a run uses HS6_VOTE_MIN_SIMILARITY")
     if args.floor is not None and not 0.0 <= args.floor <= 1.0:
         ap.error("--floor is a cosine similarity between 0 and 1")
+    if args.auto_accept_floor is not None and not args.replay:
+        ap.error("--auto-accept-floor is for a --replay: a run uses CARGOLINT_AUTO_ACCEPT_FLOOR")
+    if args.auto_accept_floor is not None and not 0 <= args.auto_accept_floor <= AUTO_ACCEPT_FLOOR_MAX:
+        ap.error(f"--auto-accept-floor is a confidence from 0 to {AUTO_ACCEPT_FLOOR_MAX}")
     if args.repeat < 1:
         ap.error("--repeat must be 1 or more")
     if args.limit is not None and not args.dry_run:
@@ -1291,10 +1360,10 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--override-min is for a --replay: a run computes the switch on at OVERRIDE_MIN")
     if args.replay and not 1 <= (args.override_min or OVERRIDE_MIN) <= HS6_VOTE_K:
         ap.error(f"--override-min must be between 1 and {HS6_VOTE_K}")
-    if args.replay and args.floor is not None:         # feature 014a: the set comes from the file
-        return replay_floor_main(ap, args, args.override_min or OVERRIDE_MIN)
+    if args.replay and (args.floor is not None or args.auto_accept_floor is not None):   # 014a, 026: the set comes
+        return replay_floor_main(ap, args, args.override_min or OVERRIDE_MIN)            # from the file
     if args.replay and json.loads(Path(args.replay).read_text(encoding="utf-8"))["summary"].get("set") in TYPED_SETS:
-        ap.error("a coolant or outside run replays at another floor only: give --floor")
+        ap.error("a coolant or outside run replays at another floor only: give --floor or --auto-accept-floor")
     if coolant and args.lang != "en":
         ap.error(f"--lang is for the 120-line set: the {args.set_name} set's lines are run as typed")
     if coolant and args.replay:
@@ -1362,7 +1431,8 @@ def main(argv: list[str] | None = None) -> int:
                                  customs_wording=wording, vote_scope=args.vote_scope, proposal_scope=args.proposal_scope,
                                  family_exclusion=args.family_exclusion, siblings=siblings, note_texts=note_texts,
                                  precedent_excerpt=args.precedent_excerpt,
-                                 precedent_excerpt_chars=args.precedent_excerpt_chars)
+                                 precedent_excerpt_chars=args.precedent_excerpt_chars,
+                                 auto_accept_floor=settings.auto_accept_floor)   # feature 026
         runs.append(rows)
         parsed.append(parse_counts(invalid, rows))
         elapsed += seconds
@@ -1380,6 +1450,7 @@ def main(argv: list[str] | None = None) -> int:
         **({"tag": args.tag} if args.tag else {}), "set": args.set_name, "model": settings.chat_model,
         "reasoning": reasoning, **({} if coolant else {"lang": args.lang}), "expansion": "on" if expansion else "off",
         "customs_wording": "on" if wording else "off", "floor": HS6_VOTE_MIN_SIMILARITY,
+        "auto_accept_floor": settings.auto_accept_floor,   # feature 026: the confidence floor the run routed with
         **({} if args.vote_scope == "candidates" else {"vote_scope": args.vote_scope}),
         **({} if args.proposal_scope == "all" else {"proposal_scope": args.proposal_scope}),
         **({} if not args.family_exclusion else {"family_exclusion": True}),

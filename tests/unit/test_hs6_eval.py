@@ -124,7 +124,7 @@ def test_the_vote_gate_measures():
              gated("E", False, "ask_shipper", "ask_shipper", "not_gated")]]    # flagged
     g = ev.gate_measures(runs)
     assert g["gate_runs"] == [{"vote_agrees": 1, "vote_disagrees": 2, "vote_tie": 0, "vote_share_low": 0, "scoped_veto": 0,
-                               "no_rulings": 1, "not_gated": 1}]
+                               "below_floor": 0, "no_rulings": 1, "not_gated": 1}]   # below_floor: feature 026
     assert (g["no_rulings_review_runs"], g["right_auto_runs"], g["lost_runs"]) == ([1], [1], [1])
 
 
@@ -478,11 +478,12 @@ def stub_live_run(monkeypatch, runs):
 
     def run_once(rulings, kb, client, as_of, workers, expansion=False, leave_one_out=True, customs_wording=False,
                  vote_scope="candidates", proposal_scope="all", family_exclusion=False, siblings=None, note_texts=None,
-                 precedent_excerpt="description", precedent_excerpt_chars=200):
+                 precedent_excerpt="description", precedent_excerpt_chars=200, auto_accept_floor=None):
         calls.append({"references": [r["reference"] for r in rulings], "as_of": as_of, "leave_one_out": leave_one_out,
                       "customs_wording": customs_wording, "vote_scope": vote_scope, "proposal_scope": proposal_scope,
                       "family_exclusion": family_exclusion, "siblings": siblings, "note_texts": note_texts,
-                      "precedent_excerpt": precedent_excerpt, "precedent_excerpt_chars": precedent_excerpt_chars})
+                      "precedent_excerpt": precedent_excerpt, "precedent_excerpt_chars": precedent_excerpt_chars,
+                      "auto_accept_floor": auto_accept_floor})
         return next(queue), 1.0
 
     monkeypatch.setattr(ev, "run_once", run_once)
@@ -1230,3 +1231,118 @@ def test_precedent_excerpt_prompts_match_the_old_implementation(small_index, fak
     # description+reasoning/600, 29-31 description/400, /600 and /1200 (27 ran e0ccd72's joined cap, which c72091c replaced)
     recorded = json.loads(EXCERPT_PROMPTS.read_text(encoding="utf-8"))["prompts"]
     assert excerpt_prompt(small_index, fake_embeddings, rules, fake_llm, mode, chars) == recorded[f"{mode}/{chars}"]
+
+
+# --------------------------------------------------------------------------- feature 026: the confidence floor
+AGREES_TOP = [["9503.00", 4], ["3926.90", 1]]                 # the rulings agree on the top candidate, 9503.00
+ALL_AT_2 = [["3926.90", 5]]                                   # all five at candidate 2: the override's case
+
+
+@pytest.mark.parametrize("counts, confidences, floor, route, gate, on_route, on_gate", [
+    (AGREES_TOP, (91, 60, 20), 92, "review", "below_floor", "review", "below_floor"),
+    (AGREES_TOP, (92, 60, 20), 92, "auto_accept", "vote_agrees", "auto_accept", "vote_agrees"),
+    (AGREES_TOP, (55, 40, 20), 0, "auto_accept", "vote_agrees", "auto_accept", "vote_agrees"),
+    (AGREES_TOP, (55, 40, 20), None, "auto_accept", "vote_agrees", "auto_accept", "vote_agrees"),
+    (ALL_AT_2, (95, 91, 20), 92, "review", "vote_disagrees", "review", "below_floor"),       # candidate 2 at 91
+    (ALL_AT_2, (95, 92, 20), 92, "review", "vote_disagrees", "auto_accept", "vote_override"),
+    ([], (88, 60, 20), 92, "auto_accept", "no_rulings", "auto_accept", "no_rulings")])      # the threshold decides
+def test_feature_026_a_row_routed_again_at_a_confidence_floor(counts, confidences, floor, route, gate, on_route, on_gate):
+    """026/FR-015: the stored answers routed at the floor, the switch off and on; the answers and votes stay."""
+    r = {**voted("A", counts, expected="9503.00", confidence=confidences[0]), "confidences": list(confidences)}
+    out = ev.confidence_floor_fields(r, floor)
+    assert (out["route"], out["gate"], out["on"]["route"], out["on"]["gate"]) == (route, gate, on_route, on_gate)
+    assert (out["vote"], out["confidences"], out["top1"], out["hit"]) == (r["vote"], r["confidences"], r["top1"], r["hit"])
+
+
+def floored_coolant_row(reference, confidence):
+    """A coolant row whose five nearest rulings all agree on its top candidate, auto-accepted by the run (no floor)."""
+    return {**coolant_row(reference, "3403.99", "auto_accept", expected="3403.99", top3=["3403.99", "2710.19"],
+                          confidence=confidence),
+            "confidences": [confidence, 40], "flag": "ok", "gate": "vote_agrees",
+            "vote": {"majority": "3403.99", "share": 1.0, "voters": 5, "candidate": None, "counts": [["3403.99", 5]]}}
+
+
+def test_feature_026_a_confidence_floor_replay_makes_no_model_call_and_writes_a_replay_entry(tmp_path, monkeypatch):
+    """026/FR-015: --replay FILE --auto-accept-floor N on a coolant run: its own results file, an entry marked as a
+    replay at the floor in the coolant history, and the report; nothing else is written."""
+    coolant_set_copy(tmp_path, monkeypatch)
+    eval_files_in(tmp_path, monkeypatch)
+    no_model(monkeypatch)
+    source = write_source(tmp_path, [floored_coolant_row("A", 91), floored_coolant_row("B", 95)])
+    assert ev.main(["--replay", source, "--auto-accept-floor", "92", "--tag", "floor92"]) == 0
+    replayed = json.loads((tmp_path / "hs6_eval_coolant_floor92.json").read_text(encoding="utf-8"))["rows"]
+    assert [(r["route"], r["gate"], r["right"]) for r in replayed] == [("review", "below_floor", True),
+                                                                       ("auto_accept", "vote_agrees", True)]
+    entry = json.loads(ev.COOLANT_HISTORY.read_text(encoding="utf-8"))[-1]
+    assert (entry["auto_accept_floor"], entry["floor"], entry["replay"]) == (92, 0.40, {"of": "source.json",
+                                                                                         "auto_accept_floor": 92})
+    assert entry["change"] == "replay of iteration 3 at confidence floor 92; no model call"
+    assert entry["routes_runs"] == [{"auto_accept": 1, "review": 1, "ask_shipper": 0}] and entry["cost_eur"] == 0.0
+    assert entry["gate_runs"][0]["below_floor"] == 1
+    report = ev.COOLANT_REPORT.read_text(encoding="utf-8")
+    assert "Replay of iteration 3 (014a-after) at confidence floor 92, from its stored answers: no model call." in report
+    assert "customs wording off, confidence floor 92, " in report
+    assert not ev.HISTORY.exists() and not ev.COOLANT_OUT.exists()            # no 120-line file, no latest paid run
+
+
+def test_feature_026_a_120_line_replay_at_a_confidence_floor_keeps_the_runs_settings(tmp_path, monkeypatch):
+    """026/FR-015: the 120-line set's replay writes its history and report, with the source's family exclusion."""
+    eval_files_in(tmp_path, monkeypatch)
+    no_model(monkeypatch)
+    rows = [{**r, "route_by_confidence": r["route"]} for r in REPLAYED]
+    source = write_source(tmp_path, rows, set_name="cn8", family_exclusion=True)
+    refs = [r["reference"] for r in json.loads(ev.SET.read_text(encoding="utf-8"))["rulings"]] + list("ABCDE")
+    cn8 = tmp_path / "cn8.json"
+    cn8.write_text(json.dumps({"summary": {"iteration": 12}, "rows": [cn8_row(r, "39269097") for r in refs]}),
+                   encoding="utf-8")
+    assert ev.main(["--replay", source, "--auto-accept-floor", "92", "--cn8", str(cn8)]) == 0
+    entry = json.loads(ev.HISTORY.read_text(encoding="utf-8"))[-1]
+    assert (entry["set"], entry["auto_accept_floor"], entry["family_exclusion"]) == ("cn8", 92, True)
+    report = ev.REPORT.read_text(encoding="utf-8")
+    assert "Replay of iteration 3 (014a-after) at confidence floor 92 and OVERRIDE_MIN 5, from its stored answers" in report
+    assert "| Vetoed | Below floor | No ruling |" in report and not ev.COOLANT_HISTORY.exists()
+
+
+def test_feature_026_a_run_routes_with_the_configured_floor_and_records_it(tmp_path, monkeypatch):
+    """026/FR-015: a run passes CARGOLINT_AUTO_ACCEPT_FLOOR to every pass and keeps it in its entry and report."""
+    from agent.config import get_settings
+
+    coolant_set_copy(tmp_path, monkeypatch)
+    eval_files_in(tmp_path, monkeypatch)
+    items = ev.coolant_items(json.loads(ev.COOLANT_SET.read_text(encoding="utf-8")))
+    rows = [coolant_row(i["reference"], "3403.99", "review", expected=i.get("expected_hs6") or "3403.99",
+                        expected_route=i.get("expected_route")) for i in items]
+    calls = stub_live_run(monkeypatch, [rows])
+    monkeypatch.setenv("CARGOLINT_AUTO_ACCEPT_FLOOR", "90")
+    get_settings.cache_clear()
+    try:
+        assert ev.main(["--set", "coolant", "--tag", "t026", "--expansion", "off", "--customs-wording", "off"]) == 0
+    finally:
+        get_settings.cache_clear()
+    assert calls[0]["auto_accept_floor"] == 90
+    assert json.loads(ev.COOLANT_HISTORY.read_text(encoding="utf-8"))[-1]["auto_accept_floor"] == 90
+    assert "customs wording off, confidence floor 90, " in ev.COOLANT_REPORT.read_text(encoding="utf-8")
+
+
+def test_feature_026_the_confidence_floor_option_is_for_a_replay_from_0_to_100(tmp_path, monkeypatch):
+    """026/FR-015: a run reads CARGOLINT_AUTO_ACCEPT_FLOOR, and a replay's floor is a confidence from 0 to 100."""
+    eval_files_in(tmp_path, monkeypatch)
+    with pytest.raises(SystemExit):
+        ev.main(["--auto-accept-floor", "92"])
+    source = write_source(tmp_path, [floored_coolant_row("A", 91)])
+    for bad in ("-1", "101"):
+        with pytest.raises(SystemExit):
+            ev.main(["--replay", source, "--auto-accept-floor", bad])
+
+
+def test_feature_026_the_gate_table_has_the_floor_column_only_for_an_entry_with_a_floor():
+    """026/FR-015: the entries routed without a floor keep their table as it was."""
+    rows = [{**row(ref, "3926.90", route), "gate": gate, "route_by_confidence": "auto_accept", "vote": None}
+            for ref, route, gate in (("A", "auto_accept", "vote_agrees"), ("B", "review", "below_floor"))]
+    m = ev.gate_measures([rows])
+    assert m["gate_runs"][0]["below_floor"] == 1
+    without, with_floor = ev._gate_table(m), ev._gate_table({**m, "auto_accept_floor": 92})
+    assert "| Vetoed | No ruling |" in "\n".join(without) and "Below floor" not in "\n".join(without)
+    assert "| Vetoed | Below floor | No ruling |" in "\n".join(with_floor)
+    assert (without[-2].count("---"), with_floor[-2].count("---")) == (11, 12)
+    assert with_floor[-1].startswith("| 1 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 0 |")   # the below-floor line in its column
