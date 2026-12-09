@@ -1245,7 +1245,8 @@ ALL_AT_2 = [["3926.90", 5]]                                   # all five at cand
     (AGREES_TOP, (55, 40, 20), None, "auto_accept", "vote_agrees", "auto_accept", "vote_agrees"),
     (ALL_AT_2, (95, 91, 20), 92, "review", "vote_disagrees", "review", "below_floor"),       # candidate 2 at 91
     (ALL_AT_2, (95, 92, 20), 92, "review", "vote_disagrees", "auto_accept", "vote_override"),
-    ([], (88, 60, 20), 92, "auto_accept", "no_rulings", "auto_accept", "no_rulings")])      # the threshold decides
+    ([], (91, 60, 20), 92, "review", "no_rulings", "review", "no_rulings"),       # no vote: the higher of 85 and 92
+    ([], (92, 60, 20), 92, "auto_accept", "no_rulings", "auto_accept", "no_rulings")])
 def test_feature_026_a_row_routed_again_at_a_confidence_floor(counts, confidences, floor, route, gate, on_route, on_gate):
     """026/FR-015: the stored answers routed at the floor, the switch off and on; the answers and votes stay."""
     r = {**voted("A", counts, expected="9503.00", confidence=confidences[0]), "confidences": list(confidences)}

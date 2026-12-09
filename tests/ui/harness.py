@@ -50,7 +50,7 @@ RECORDED: dict[str, dict[str, Any]] = {
         "Plastic toy cars without a motor": {"candidates": [
             {"code": "9503.00", "confidence": 95, "rationale": "toys, without a motor", "history_only": False}]},
         "Brake pads for bicycles, steel": {"candidates": [
-            {"code": "8714.91", "confidence": 90, "rationale": "parts of bicycles", "history_only": False}]},
+            {"code": "8714.91", "confidence": 92, "rationale": "parts of bicycles", "history_only": False}]},   # 026
         "Spare parts": {"candidates": [
             {"code": "8714.91", "confidence": 41, "rationale": "could be bicycle parts", "history_only": False},
             {"code": "8487.90", "confidence": 39, "rationale": "machinery parts", "history_only": False},
@@ -237,7 +237,7 @@ def build_state(store: LineStore, kb: Any, state: str) -> int:
         n = _clear(store, kb, "Spare parts")
         store.add_version(n, LineVersion(created_by=CreatedBy.shipper_reply, text_en="Steel bobbin cases for industrial sewing machines"))
         _check(store, kb, n)
-        _classify(store, n, [("8452.90", 91), ("8452.30", 5)])
+        _classify(store, n, [("8452.90", 92), ("8452.30", 5)])   # feature 026: no ruling votes, so at the floor
         return n
     if state == "no_candidate":
         n = _clear(store, kb, "Wireless Bluetooth earphones", "无线蓝牙耳机")

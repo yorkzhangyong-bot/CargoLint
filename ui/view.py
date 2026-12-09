@@ -471,7 +471,8 @@ def explain_a(store: Any, line: Any, kind: str) -> tuple[str, str]:
             n, m = _hs6_votes(v.hs6_vote, top.code)
             return first, (f"Rulings too spread: model {spaced(top.code)} has {n} of {m} nearest rulings; "
                            f"{_hs6_rulings(v.hs6_vote)}. {after}")
-        return first, (f"Top candidate leads ({top.confidence} %) but is under the {threshold} % auto-accept threshold, so "
+        bar, name = (floor, "floor") if floor > threshold else (threshold, "threshold")   # feature 026 (step 1b)
+        return first, (f"Top candidate leads ({top.confidence} %) but is under the {bar} % auto-accept {name}, so "
                        "you decide. TARIC runs after your pick.")
     hs6, how = store.decided_code(line)
     c = v.cn8

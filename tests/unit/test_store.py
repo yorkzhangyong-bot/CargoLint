@@ -50,6 +50,7 @@ def _checked_line(store, n, kind, codes_confs, source=RuleSource.ics2_unacceptab
 @pytest.fixture
 def populated(memory_store):
     s = memory_store
+    s.shipment.auto_accept_floor = 0   # feature 026: these store tests pin the threshold alone; test_hs6_floor.py the floor
     s.add_lines([_parsed(1, "不锈钢保温杯", "Stainless steel vacuum flask"),   # A: ok 88 -> auto
                  _parsed(2, "LED台灯", "LED desk lamp"),                       # B: ok 72 -> review
                  _parsed(3, "家具", "Furniture"),                              # C: vague 58 -> ask
@@ -162,7 +163,7 @@ class TestCountsAndDerived:
 
     def test_finalize_check_fails_pending_lines_and_returns_counts(self, memory_store):
         memory_store.add_lines([_parsed(1, "a", "b"), _parsed(2, "c", "d")], CreatedBy.paste)
-        _checked_line(memory_store, 1, FlagKind.ok, [("9617.00", 90)])
+        _checked_line(memory_store, 1, FlagKind.ok, [("9617.00", 95)])   # feature 026: no vote, above the floor
         counts = memory_store.finalize_check()
         line2 = memory_store.get_line(2)
         assert line2.current.status == LineStatus.failed
@@ -230,6 +231,7 @@ def _voted(store, cn8, gate, written_by, confidence=90, majority="87149110"):
 @pytest.fixture
 def cn8_store(memory_store):
     s = memory_store
+    s.shipment.auto_accept_floor = 0   # feature 026: as `populated`, the threshold alone
     s.add_lines([_parsed(1, "塑料玩具车", "Plastic toy cars"),                  # ok 93 -> auto
                  _parsed(2, "铝合金自行车架", "Aluminium alloy bicycle frames"),   # ok 95 -> auto
                  _parsed(3, "LED台灯", "LED desk lamp"),                         # ok 72 -> review

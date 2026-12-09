@@ -488,9 +488,9 @@ def test_change_forms(states, name, forms):
 
 @pytest.mark.parametrize("name, kind, first, second", [
     ("review", "a_hs6", "matches the subheading 9405.21",
-     "Top candidate leads (58 %) but is under the 85 % auto-accept threshold, so you decide. TARIC runs after your pick."),
+     "Top candidate leads (58 %) but is under the 92 % auto-accept floor, so you decide. TARIC runs after your pick."),
     ("ready_to_accept", "a_hs6", "matches the subheading 8452.90",
-     "Top candidate leads (91 %), but this line was flagged before its update, so it needs your confirmation. TARIC runs "
+     "Top candidate leads (92 %), but this line was flagged before its update, so it needs your confirmation. TARIC runs "
      "after your pick."),
     ("no_candidate", "a_hs6", "", "No valid candidate was found. Type the HS-6 code, or ask the shipper what the goods are."),
     ("cn8_pending", "a_cn8", "The HS-6 is 9503 00; its subheading has 19 CN-8 lines.",

@@ -2,7 +2,8 @@
 override decided also needs the decided candidate's confidence at or above the floor (default 92,
 CARGOLINT_AUTO_ACCEPT_FLOOR): the top candidate's for the vote, the chosen candidate's for the override. Exactly the
 floor passes; below it the line goes to review with the confidence and the floor as the reason. The floor never
-auto-accepts a line, and the fallback when no eligible ruling votes keeps the threshold. The gate and the route
+auto-accepts a line, and when no eligible ruling votes the fallback needs the higher of the threshold and the floor
+(step 1b, the author's decision of 2026-12-09). The gate and the route
 (agent/routing.py), the setting (agent/config.py), the shipment's floor, the store's route, gate and audit note, and the
 clerk's explanation.
 
@@ -50,9 +51,12 @@ class TestGate:
         assert R.hs6_gate(95, T, FOR_2ND, OVERRIDE_MIN, floor=FLOOR) == (False, Hs6Gate.below_floor)
         assert R.hs6_gate(95, T, FOR_2ND, OVERRIDE_MIN, floor=FLOOR, confidences=[95]) == (False, Hs6Gate.below_floor)
 
-    def test_the_fallback_without_a_vote_keeps_the_threshold(self):
-        assert R.hs6_gate(88, T, None, floor=FLOOR) == (True, Hs6Gate.no_rulings)
-        assert R.hs6_gate(84, T, None, floor=FLOOR) == (False, Hs6Gate.no_rulings)
+    def test_the_fallback_without_a_vote_needs_the_higher_of_the_threshold_and_the_floor(self):
+        assert R.hs6_gate(91, T, None, floor=FLOOR) == (False, Hs6Gate.no_rulings)      # 85 < 91 < 92
+        assert R.hs6_gate(92, T, None, floor=FLOOR) == (True, Hs6Gate.no_rulings)       # exactly the floor passes
+        assert R.hs6_gate(94, 95, None, floor=FLOOR) == (False, Hs6Gate.no_rulings)     # a threshold above the floor
+        assert R.hs6_gate(95, 95, None, floor=FLOOR) == (True, Hs6Gate.no_rulings)
+        assert R.hs6_gate(88, T, None) == (True, Hs6Gate.no_rulings)                    # no floor: the threshold alone
 
     def test_the_floor_never_passes_a_gate_that_failed(self):
         assert R.hs6_gate(99, T, MACHINES, floor=FLOOR) == (False, Hs6Gate.vote_disagrees)
@@ -93,9 +97,22 @@ class TestRoute:
         route, reason = R.route_line("ok", 92, "checked", True, T, F, hs6_vote=AGREE, hs6_floor=FLOOR)
         assert route == Route.review and reason.startswith("ready to accept — ")
 
-    def test_the_fallback_routes_by_the_threshold_alone(self):
-        assert R.route_line("ok", 88, "checked", False, T, F, hs6_floor=FLOOR) == (
-            Route.auto_accept, "confidence 88 at or above the threshold 85")
+    def test_the_fallback_below_the_floor_goes_to_review_and_names_the_floor(self):
+        assert R.route_line("ok", 91, "checked", False, T, F, hs6_floor=FLOOR) == (
+            Route.review, "below the auto-accept floor (91 < 92)")
+        assert R.route_line("ok", 92, "checked", False, T, F, hs6_floor=FLOOR) == (
+            Route.auto_accept, "confidence 92 at or above the auto-accept floor 92")
+        assert R.route_line("ok", 94, "checked", False, 95, F, hs6_floor=FLOOR) == (
+            Route.review, "below threshold (94 < 95)")                                    # the threshold is higher
+        assert R.route_line("ok", 88, "checked", False, T, F) == (
+            Route.auto_accept, "confidence 88 at or above the threshold 85")              # no floor: as before
+
+    def test_a_fallback_line_flagged_before_is_ready_to_accept_only_at_the_floor(self):
+        route, reason = R.route_line("ok", 92, "checked", True, T, F, hs6_floor=FLOOR)
+        assert route == Route.review
+        assert reason.startswith("ready to accept — confidence 92 at or above the auto-accept floor 92, but the line")
+        assert R.route_line("ok", 91, "checked", True, T, F, hs6_floor=FLOOR) == (
+            Route.review, "below the auto-accept floor (91 < 92)")
 
     def test_the_hs6_is_decided_by_rule_only_at_or_above_the_floor(self):
         assert R.hs6_auto_decided("ok", 91, "checked", False, T, F, hs6_vote=AGREE, hs6_floor=FLOOR) is False
@@ -187,6 +204,18 @@ class TestStore:
         assert store.decided_code(line)[0] == decided
 
 
+class TestFallbackStore:
+    def test_a_line_no_ruling_votes_on_needs_the_higher_of_the_threshold_and_the_floor(self, kb):
+        store = h._store()                                                        # threshold 85, the default floor 92
+        low, high = add_voted(store, kb, None, (91, 40, 20)), add_voted(store, kb, None, (92, 40, 20))
+        assert [store.get_line(n).current.computed_route for n in (low, high)] == [Route.review, Route.auto_accept]
+        assert store.get_line(low).current.hs6_gate == Hs6Gate.no_rulings and store.ready_to_accept(store.get_line(low)) is False
+        store.set_threshold(95)                                                   # a threshold above the floor decides
+        assert store.get_line(high).current.computed_route == Route.review
+        store.set_threshold(60)                                                   # one below it changes nothing
+        assert [store.get_line(n).current.computed_route for n in (low, high)] == [Route.review, Route.auto_accept]
+
+
 class TestExplanation:
     def test_the_clerk_reads_the_rulings_the_confidence_and_the_floor(self, kb):
         store = h._store()
@@ -196,6 +225,12 @@ class TestExplanation:
             "Rulings agree with the top candidate, 9503 00 (3 of 5 nearest rulings), but its confidence (91 %) is under "
             "the 92 % auto-accept floor, so you decide. TARIC runs after your pick.")
         assert view.line_status(store, line).text == "Pick: 3 candidates"
+
+    def test_a_line_no_ruling_votes_on_reads_the_floor(self, kb):
+        store = h._store()
+        n = add_voted(store, kb, None, (91, 40, 20))
+        assert view.explain_a(store, store.get_line(n), "a_hs6")[1] == (
+            "Top candidate leads (91 %) but is under the 92 % auto-accept floor, so you decide. TARIC runs after your pick.")
 
     def test_an_override_below_the_floor_names_its_candidate(self, kb):
         store = h._store(hs6_override_min=OVERRIDE_MIN)

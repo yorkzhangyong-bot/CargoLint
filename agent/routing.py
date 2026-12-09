@@ -63,8 +63,9 @@ def route_line(
     (`hs6_override_min`, None when off), the precedent override is one more case of that gate. Feature 014a (rule (a)):
     the vote of the candidates' chapters (`hs6_scoped_vote`) can only send to review a line that gate would accept.
     Feature 026: so can the confidence floor (`hs6_floor`, None for none), checked against the decided candidate's
-    confidence among `hs6_confidences` (the candidates' confidences, top first). A vague line always goes to ask the
-    shipper (the author's decision of 2026-11-19, feature 001 FR-020): `ask_floor` no longer routes."""
+    confidence among `hs6_confidences` (the candidates' confidences, top first); without an eligible ruling the
+    confidence must reach the higher of the threshold and the floor. A vague line always goes to ask the shipper (the
+    author's decision of 2026-11-19, feature 001 FR-020): `ask_floor` no longer routes."""
     if not (THRESHOLD_MIN <= int(threshold) <= THRESHOLD_MAX):
         raise ValueError(f"threshold must be between {THRESHOLD_MIN} and {THRESHOLD_MAX}, got {threshold}")
     st = _status(status)
@@ -94,15 +95,18 @@ def route_line(
         return Route.review, f"{_scoped_veto_reason(hs6_scoped_vote)} — needs a human look"
     if gate == Hs6Gate.below_floor:
         return Route.review, f"{_below_floor_reason(hs6_vote, conf, hs6_floor, hs6_confidences)} — needs a human look"
-    if gate == Hs6Gate.no_rulings:
+    if gate == Hs6Gate.no_rulings:   # feature 026 (step 1b): the fallback's bar is the higher of the threshold and floor
+        floored = hs6_floor is not None and int(hs6_floor) > int(threshold)
+        bar, name = (int(hs6_floor), "the auto-accept floor") if floored else (threshold, "the threshold")
         if passed:
             if ever_flagged:
                 return Route.review, (
-                    f"ready to accept — confidence {conf} at or above the threshold {threshold}, "
+                    f"ready to accept — confidence {conf} at or above {name} {bar}, "
                     "but the line was flagged or updated before; click Accept to confirm"
                 )
-            return Route.auto_accept, f"confidence {conf} at or above the threshold {threshold}"
-        return Route.review, f"below threshold ({conf} < {threshold})"
+            return Route.auto_accept, f"confidence {conf} at or above {name} {bar}"
+        return Route.review, (f"below the auto-accept floor ({conf} < {bar})" if floored
+                              else f"below threshold ({conf} < {threshold})")
     reason = _hs6_vote_reason(gate, hs6_vote)
     if not passed:
         return Route.review, f"{reason} — needs a human look"
@@ -249,9 +253,10 @@ def hs6_gate(confidence: int, threshold: int, vote: Hs6Vote | None = None,
     Feature 026 (constitution 1.12.0): after it, the confidence floor (`floor`, None for none) can only stop an
     auto-accept the vote or the override decided: the decided candidate's confidence, the top one's (`confidence`) or
     that of the override's candidate among `confidences` (the candidates' confidences, top first; not known does not
-    pass), must be at or above it (exactly the floor passes). The fallback without an eligible ruling keeps the
-    threshold."""
-    passed, gate = _vote_gate(confidence, threshold, vote, override_min)
+    pass), must be at or above it (exactly the floor passes). Without an eligible ruling, the fallback needs the higher
+    of the threshold and the floor (step 1b: the threshold can't be lower than the floor at the HS-6)."""
+    bar = max(int(threshold), int(floor)) if floor is not None else threshold   # feature 026: the fallback's bar
+    passed, gate = _vote_gate(confidence, bar, vote, override_min)
     if passed and scoped_vote is not None:
         decided = vote.majority if gate == Hs6Gate.vote_override else None
         agrees = (scoped_vote.majority == decided and scoped_vote.majority_share >= HS6_VOTE_SHARE

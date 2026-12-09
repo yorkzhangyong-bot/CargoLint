@@ -258,7 +258,8 @@ model and its sections in a switch at the top:
    the vote or the override decided also needs the decided candidate's confidence at or above the confidence
    floor, 92 by default (`CARGOLINT_AUTO_ACCEPT_FLOOR`, 0 to 100); below it the line goes to review with
    that confidence and the floor as the reason. Only when no ruling votes does the confidence decide on its
-   own, at or above the threshold. The similarity floor (`HS6_VOTE_MIN_SIMILARITY` in `agent/config.py`) is also block 3's
+   own, at or above the higher of the threshold and the floor. The similarity floor
+   (`HS6_VOTE_MIN_SIMILARITY` in `agent/config.py`) is also block 3's
    test of a relevant ruling, so its caption and the gate never disagree; it is tuned by replaying stored runs at
    other floors (see "Tests and evaluation") and stays 0.40. A line that was ever flagged, or updated by a shipper
    reply, is never auto-accepted — it becomes "ready to accept" and needs the clerk's click.
