@@ -23,7 +23,7 @@ from tools.parsers import split_mixed
 STATUS_MAX = 44          # status texts are cut here; lock reasons, questions and reason lines never are
 CLOSE_POINTS = 10        # "too close to call": the top two confidences differ by at most this (research R-16)
 RULE_LABEL = {"ics2_unacceptable": "ICS2 unacceptable term", "ics2_stop_words": "ICS2 stop word",
-              "firm_stop_words": "firm stop word"}
+              "firm_stop_words": "firm stop word", "generic_product_nouns": "generic product noun"}   # 026
 UNLOCK = " — update the description and re-check"
 ASK_FACTS = "Please state the exact product name, the material and the intended use."
 ASK_FACTS_ZH = "请说明确切的产品名称、材质和用途。"

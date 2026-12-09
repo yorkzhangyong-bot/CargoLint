@@ -1,0 +1,9 @@
+{
+  "list": "generic_product_nouns",
+  "source_doc": "CargoLint generic product nouns (feature 026): product nouns whose HS-6 depends on a composition or use the noun does not state",
+  "source_date": "2026-12-09",
+  "note": "A line whose whole description is one of these nouns (each language half empty or a listed noun, punctuation and spaces aside) is flagged Vague before the model judgement. A noun the rest of the line qualifies is left to the judgement. 1 term.",
+  "entries": [
+    {"term": "冷却液", "lang": "zh"}
+  ]
+}

@@ -28,7 +28,8 @@ FLAG_BADGE = {"ok": ":gray-badge[OK]", "vague": ":orange-badge[Vague]", "stop_wo
 ROUTE_BADGE = {"auto_accept": ":green-badge[Auto-accept]", "accepted": ":green-badge[Accepted]", "review": ":orange-badge[Review]",
                "ask_shipper": ":blue-badge[Ask shipper]"}
 ROUTE_LABEL = {"auto_accept": "Auto-accept", "accepted": "Accepted", "review": "Human review", "ask_shipper": "Ask the shipper"}
-SOURCE_GROUP = {"nomenclature": "Nomenclature", "bti": "BTI rulings", "ics2_rule": "ICS2 rules", "firm_rule": "Firm list", "shipper_history": "Shipper history"}
+SOURCE_GROUP = {"nomenclature": "Nomenclature", "bti": "BTI rulings", "ics2_rule": "ICS2 rules", "firm_rule": "Firm list",
+                "generic_rule": "Generic product nouns", "shipper_history": "Shipper history"}   # generic_rule: feature 026
 
 
 # --------------------------------------------------------------------------- message classification

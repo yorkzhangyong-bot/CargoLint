@@ -208,9 +208,10 @@ class LineStore:
             v.status = LineStatus.checked
             v.candidates = []
         if check.flag is not None and check.flag.rule_source is not None and check.flag.matched_term:
-            kind = SourceKind.firm_rule if check.flag.rule_source.value == "firm_stop_words" else SourceKind.ics2_rule
-            prefix = {"firm_stop_words": "firm", "ics2_unacceptable": "ics2", "ics2_stop_words": "ics2sw"}.get(
-                check.flag.rule_source.value, "rule")
+            kind = {"firm_stop_words": SourceKind.firm_rule, "generic_product_nouns": SourceKind.generic_rule}.get(
+                check.flag.rule_source.value, SourceKind.ics2_rule)                       # feature 026: the generic nouns
+            prefix = {"firm_stop_words": "firm", "ics2_unacceptable": "ics2", "ics2_stop_words": "ics2sw",
+                      "generic_product_nouns": "generic"}.get(check.flag.rule_source.value, "rule")
             sid = f"{prefix}:{check.flag.matched_term}"
             if all(src.id != sid for src in v.sources):
                 v.sources.append(Source(id=sid, kind=kind, title=f"{check.flag.source_doc or check.flag.rule_source.value} — "

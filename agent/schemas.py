@@ -39,6 +39,7 @@ class RuleSource(str, Enum):
     firm_stop_words = "firm_stop_words"
     ics2_unacceptable = "ics2_unacceptable"
     ics2_stop_words = "ics2_stop_words"
+    generic_product_nouns = "generic_product_nouns"   # feature 026: a line that is only a listed product noun
     judgement = "judgement"
 
 
@@ -118,6 +119,7 @@ class SourceKind(str, Enum):
     bti = "bti"
     ics2_rule = "ics2_rule"
     firm_rule = "firm_rule"
+    generic_rule = "generic_rule"   # feature 026: the generic product nouns list
     shipper_history = "shipper_history"
 
 
