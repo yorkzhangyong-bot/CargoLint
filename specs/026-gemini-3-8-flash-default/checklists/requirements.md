@@ -56,3 +56,9 @@
   User Story 4, an edge case); a third example pair, a negative composition with no use (FR-016, FR-017); the
   second coolant run (FR-018). Constitution 1.12.0 was made again through `/speckit-constitution`. The checklist
   still passes; `scripts/check_spec.py` counts eighteen FR and nine SC identifiers.
+- Updated on 2026-12-09 for step 2, the last, at the author's request: step 1b's example pair reverted (FR-016,
+  FR-017); a deterministic rule for a line that is only a generic product noun, starting with 冷却液 (FR-019, User
+  Story 5, an edge case); SC-007 covers coolant-8 only, with coolant-2 recorded as a known limitation; the
+  120-line set's acceptance from iteration 33 plus one confirmation run (SC-004, SC-010, a deliberate cost
+  choice); step 2's runs with a cap of $1.15 (FR-020). The checklist still passes; `scripts/check_spec.py` counts
+  twenty FR and ten SC identifiers.

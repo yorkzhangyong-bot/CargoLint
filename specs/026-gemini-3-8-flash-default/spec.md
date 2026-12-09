@@ -99,6 +99,14 @@ What the app does today, checked against `public/main` at 53b79af on 2026-12-08:
   a negative composition with no use where the use decides the code; the constitution amendment is made again through
   `/speckit-constitution`; and the coolant set is run once more at reasoning low (paid, approved with a hard cap of
   $0.20).
+- **What step 1b found** (iteration 15, $0.0929): coolant-8 was flagged vague in two of three runs, coolant-2 in none,
+  and coolant-1 was OK with 2710.19 in every run; majority right 8 of 9. The floor and the new fallback, replayed
+  offline on every stored run, changed no route, as every line had a ruling vote.
+- **The author's third decision** (2026-12-09, step 2, the last): step 1b's example pair is reverted; a deterministic
+  rule flags a line that is only a generic product noun of a list in `data/rules/`, starting with 冷却液 (FR-019);
+  SC-007 covers coolant-8 only, and coolant-2 is a known limitation; the 120-line set's acceptance takes its majority
+  figures from iteration 33 and confirms the new code with one run (SC-010); and the 120-line set runs once, the
+  coolant and outside sets three times each (FR-020; paid, approved with a hard cap of $1.15 in total).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -203,24 +211,27 @@ override, and the setting; the floor replayed on the re-baseline's stored answer
 
 ### User Story 5 - A Chinese line that does not say what the goods are made of or for is asked about (Priority: P1)
 
-The clerk checks 冷却液 (coolant-8), or a coolant without mineral base oil and with no use (coolant-2). The vagueness
-check flags it vague and the line goes to the shipper, as it did on Gemini 2.5 Flash, because the check's Chinese
-examples now show as vague a bare product noun, a product with its composition but not its use, and a product with a
-negative composition and no use, each beside a complete counterpart. A coolant with 70 % or more mineral oil and no use
-(coolant-1) is not vague: its HS-6 does not depend on its use (SC-007).
+The clerk checks 冷却液 (coolant-8). A deterministic rule flags it vague as a generic product noun of the list in
+`data/rules/` (FR-019), and the line goes to the shipper, as it did on Gemini 2.5 Flash, whatever the model judges. The
+vagueness check's Chinese examples also show as vague a bare product noun and a product with its composition but not
+its use, each beside a complete counterpart. A coolant with 70 % or more mineral oil and no use (coolant-1) is not
+vague: its HS-6 does not depend on its use (SC-007). A coolant without mineral base oil and with no use (coolant-2) is
+a known limitation: the judgement does not flag it on Gemini 3.8 Flash, and it goes to review (Assumptions).
 
 **Why this priority**: SC-007 failed in every coolant run on Gemini 3.8 Flash; an unflagged coolant line goes to review
 with a code its text cannot decide.
 
-**Independent Test**: offline, the examples and their independence from the evaluation lines; paid, the coolant set
-run three times on the new defaults.
+**Independent Test**: offline, the rule, the examples and the examples' independence from the evaluation lines; paid,
+the coolant set run three times on the new defaults.
 
 **Acceptance Scenarios**:
 
-1. **Given** the new examples, **When** the coolant set runs three times at reasoning low, **Then** coolant-2 and
-   coolant-8 are flagged vague and routed to the shipper in every run, and the seven other lines, coolant-1 among
-   them, keep their OK flags.
-2. **Given** any line of the four evaluation files, **When** it is compared with each Chinese example, **Then** no
+1. **Given** the rule and the examples, **When** the coolant set runs three times at reasoning low, **Then** coolant-8
+   is flagged vague and routed to the shipper in every run, and coolant-1 keeps its OK flag.
+2. **Given** a line that is only 冷却液, spaces and punctuation aside, **When** it is checked, **Then** the rule flags it
+   vague, citing the list and the noun, with no model call; a line in which anything else qualifies the noun goes to
+   the judgement.
+3. **Given** any line of the four evaluation files, **When** it is compared with each Chinese example, **Then** no
    example copies or paraphrases it, by the checks of FR-017.
 
 ---
@@ -257,9 +268,11 @@ run three times on the new defaults.
   it is not ready to accept either, and the clerk picks.
 - **A floor of 0.** Every confidence passes the floor and the fallback is the threshold alone, which is the routing of
   constitution 1.11.0.
-- **Examples that over-flag.** The new examples could make the judgement flag complete lines. The coolant set's seven
-  other lines measure that on that set only; the 120-line set, its Chinese renderings and the outside set are not
-  re-run here.
+- **Examples that over-flag.** The new examples could make the judgement flag complete lines. Step 2's runs measure it
+  on the coolant and outside sets (three runs) and the 120-line set (one run); the 30 Chinese renderings are not
+  re-run.
+- **A listed noun with more.** The rule flags a line only when nothing but the noun is in it: "冷却液，乙二醇型" and
+  "发动机冷却液" go to the judgement, and so does a bilingual "冷却液 / Coolant" until an English noun is listed.
 
 ## Requirements *(mandatory)*
 
@@ -326,22 +339,33 @@ run three times on the new defaults.
   replayed on the re-baseline's stored answers (iteration 32; coolant iteration 11; outside iteration 4), reporting per
   set the wrong and right auto-accepts and the lines sent to review, off and on.
 - **FR-016**: The vagueness check's Chinese examples MUST show as vague a bare product noun whose code depends on what
-  the goods are made of ("涂料"), a product with its composition but not its use where the use decides the code
-  ("维生素C片，每片500毫克"), and a product with a negative composition and no use where the use decides the code
-  ("不含酒精的喷雾", step 1b), each beside a complete counterpart shown as acceptable ("水性丙烯酸内墙涂料",
-  "维生素C片，每片500毫克，膳食补充剂", "不含酒精的喷雾，室内空气清新用"), added to feature 017's four pairs. No example is
-  about coolants, oils or lubricants. The English instructions and examples, the data-block declaration and the answer
-  format stay as they are.
+  the goods are made of ("涂料") and a product with its composition but not its use where the use decides the code
+  ("维生素C片，每片500毫克"), each beside a complete counterpart shown as acceptable ("水性丙烯酸内墙涂料",
+  "维生素C片，每片500毫克，膳食补充剂"), added to feature 017's four pairs. No example is about coolants, oils or
+  lubricants. Step 1b's third pair, a negative composition ("不含酒精的喷雾"), did not move coolant-2 in iteration 15
+  and is reverted in step 2. The English instructions and examples, the data-block declaration and the answer format
+  stay as they are.
 - **FR-017**: No Chinese example may copy or paraphrase a line of the four evaluation files (the 120-line set, its 30
   Chinese renderings, the coolant set and the outside set): no example equals or contains one of their texts; the
   character-pair (bigram) Jaccard similarity of an example and a text is below 0.2; no example contains a coolant word;
-  no evaluation text names the new examples' goods (paint, lacquer, varnish, vitamin, supplement, alcohol, freshener,
-  deodorant, aerosol; 涂料, 维生素, 酒精, 喷雾, 清新); and
+  no evaluation text names the new examples' goods (paint, lacquer, varnish, vitamin, supplement; 涂料, 维生素); and
   no firm, ICS2 or alias rule matches an example, so the judgement sees each one. An offline test MUST check this.
 - **FR-018**: The coolant set MUST be run three times on the new defaults with the examples and the floor, and again
   after step 1b's example pair and fallback. Each is paid: approved on 2026-12-09 as one run with a hard cap of $0.20,
   stopped if the spend passes it. Its report MUST give each coolant line's flag, route and code in every run, the
   majority right and the cost.
+- **FR-019**: A line whose description is only a generic product noun of the list in
+  `data/rules/generic_product_nouns.json` (each language half empty or a listed noun, spaces and punctuation aside)
+  MUST be flagged Vague by rule before any model judgement, citing the list and the noun, as feature 001's FR-008 to
+  FR-010 do for their lists. The firm and ICS2 lists keep their precedence, and a noun the rest of the line qualifies
+  is left to the judgement. The list starts with 冷却液 alone; another noun joins it only by the author's decision.
+  Offline tests MUST cover the match, the lines left to the judgement, the citation and that no model call is made.
+- **FR-020**: Step 2's runs MUST use reasoning low and the floor of 92: the 120-line set once, family exclusion on,
+  the precedent override off and on; the coolant and outside sets three times each. They are paid: approved on
+  2026-12-09 with a hard cap of $1.15 in total, stopped if the spend passes it. The report MUST set the 120-line run
+  against iteration 32's per-run figures (right, chapter, heading, wrong auto-accepts and the lines that changed), the
+  coolant set against iterations 14 and 15 and the outside set against iteration 5 (majority right, wrong
+  auto-accepts, the coolant flags per line per run), and give the cost; the coolant result MUST be posted on issue #23.
 
 ## Success Criteria *(mandatory)*
 
@@ -353,8 +377,8 @@ run three times on the new defaults.
   stops the settings with the error of FR-004.
 - **SC-003**: The single-line check on the new defaults finishes without a model error, with the line flagged,
   classified and routed, for at most $0.05.
-- **SC-004**: On the re-baseline's stored answers of the 120-line set (iteration 32), routed with the confidence floor
-  at its default of 92 (FR-012, FR-015), the wrong auto-accepts counted per line by majority (a line auto-accepted with
+- **SC-004**: On the re-baseline's stored answers of the 120-line set, routed with the confidence floor at its default
+  of 92 (FR-012, FR-015; iteration 33, the floor replay of iteration 32), the wrong auto-accepts counted per line by majority (a line auto-accepted with
   a wrong top-1 in at least 2 of its 3 runs) are at most iteration 23's 2, and the per-line majority right is at least
   iteration 23's 75 of 120. Pass or fail is judged with the precedent override off, against 75 and 2; the override-on
   numbers (78 and 2 in iteration 23) are computed the same way and reported alongside, with the right auto-accepts and
@@ -362,20 +386,25 @@ run three times on the new defaults.
 - **SC-005**: The re-baseline's spend stays within the approved amount ($2.80 over the three sets), and the approval
   precedes its first paid call.
 - **SC-006**: The offline suite passes without an API key, with the tests of FR-008 in it.
-- **SC-007**: In the coolant set's three runs on the new defaults with the Chinese examples (FR-016, FR-018), 冷却液
-  (coolant-8) and coolant-2 are flagged vague and routed to the shipper in every run, as feature 017's SC-002 required
-  on Gemini 2.5 Flash. Coolant-1 (冷却液 矿物油含量大于70%) is not part of it (the author's decision of 2026-12-09):
+- **SC-007**: In the coolant set's three runs on the new defaults (FR-018, FR-020), 冷却液 (coolant-8) is flagged vague
+  and routed to the shipper in every run, as feature 017's SC-002 required on Gemini 2.5 Flash. Coolant-2
+  (没有矿物基础油的冷却液) is not part of it (the author's decision of 2026-12-09, step 2): a known limitation, recorded
+  in the Assumptions with issue #23 and backlog item 4. Coolant-1 (冷却液 矿物油含量大于70%) is not part of it (the author's decision of 2026-12-09):
   heading 3403 excludes preparations containing, as basic constituents, 70 % or more by weight of petroleum oils, so
   coolant-1 is 2710.19 at HS-6 whatever its use, which decides only the CN subdivision. The coolant set has always
   expected 2710.19 for it (backlog item 10), and asking the shipper for its use would ask a question its HS-6 does not
   need. (The re-baseline's coolant runs, before the examples, flagged none of the three; with the examples, iteration
-  14 flagged coolant-8 only.)
+  14 flagged coolant-8 in every run and iteration 15 in two of three.)
 - **SC-008**: Offline, at a floor of 92: a line the rulings' vote auto-accepts stays auto-accepted at confidence 92 and
   goes to review at 91; an override goes to review when its chosen candidate's confidence is below the floor, whatever
   the top candidate's; and a line no ruling votes on goes to review at 91 and is auto-accepted at 92 with the threshold
   at 85.
 - **SC-009**: Offline, no Chinese example of the vagueness check copies or paraphrases a line of the evaluation files,
   by the checks of FR-017.
+- **SC-010**: In step 2's one run of the 120-line set (FR-020), with the precedent override off, the right count is
+  within iteration 32's per-run range widened by 3 on each side (87 to 89, so 84 to 92), and the wrong auto-accepts in
+  that run are at most 2; the override-on numbers are reported alongside. The majority figures stay SC-004's
+  (iteration 33); one run confirms that the new code does not move the set, a deliberate cost choice (Assumptions).
 
 ## Assumptions
 
@@ -405,8 +434,19 @@ run three times on the new defaults.
   run).
 - **The floor is configuration.** The Admin page keeps the threshold only, as the UI Design Contract lists it; at the
   HS-6 a threshold below the floor has no effect.
-- **The examples are judged on the coolant set only.** Each approved run measures SC-007 and the seven other coolant
-  lines; whether the examples move flags on other lines is not measured here.
+- **Where the examples and the rule are measured.** Step 2 runs the coolant and outside sets three times and the
+  120-line set once (FR-020); the 30 Chinese renderings are not re-run.
+- **Coolant-2 is a known limitation.** 没有矿物基础油的冷却液 states a negative composition and no use, and its HS-6 depends
+  on the use (3820.00 for an engine coolant, 3403.99 for a metal-working one). On Gemini 3.8 Flash the judgement reads
+  it as a specified coolant in every run measured (iterations 11, 12, 14 and 15), and no example moved it; it is not a
+  bare noun, so FR-019's rule does not take it. It has gone to review in every run, as the rulings disagree with the
+  model's code, and never auto-accepted, so a clerk sees it. Asking the shipper for the use is backlog item 4's
+  line-specific question; issue #23 tracks it.
+- **One run confirms the 120-line set, a deliberate cost choice.** The majority figures come from iteration 33, the
+  floor replayed on iteration 32's stored answers with no model call. Step 2 runs the set once, about a third of a
+  three-run re-baseline (about $0.38 against $1.12), to confirm that the new code (the floor, the fallback, the rule
+  and the examples) does not move it; one run's right count varied from 87 to 89 in iteration 32, so a band of 3
+  around that range tells a regression from run-to-run noise. The author chose this on 2026-12-09.
 - **Coolant-1's HS-6 does not depend on its use.** Heading 3403 excludes preparations containing, as basic
   constituents, 70 % or more by weight of petroleum oils, and heading 2710 takes them, so 冷却液 矿物油含量大于70% is
   2710.19 whatever it is used for; the use decides only its CN subdivision, a CN-8 question, not a vague line. Backlog
@@ -414,5 +454,6 @@ run three times on the new defaults.
   2710.19; item 17 is corrected.
 - **Out of scope**: checking an effort against the model's own list (it would need the model list at start-up); passing
   the reasoning back between the agent's steps; the customs-wording cap; backlog item 16's error messages; re-running
-  the CN-8 and end-to-end evaluations; the floor on the Admin page or at the CN-8; re-running the 120-line set, its
-  Chinese renderings and the outside set with the examples; tuning the examples with further paid runs.
+  the CN-8 and end-to-end evaluations; the floor on the Admin page or at the CN-8; re-running the 30 Chinese renderings;
+  more than one run of the 120-line set in step 2; tuning the examples with further paid runs; generic nouns beyond
+  冷却液.
