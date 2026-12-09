@@ -2,10 +2,11 @@
 017/SC-005). JUDGEMENT_SYSTEM is a wrapped source string, so every comparison is on whitespace-normalised text; the
 rest of the prompt is pinned byte for byte through the SHA-256 of today's string. No test calls a model.
 
-Feature 026 adds two Chinese pairs for Gemini 3.8 Flash: a bare product noun whose code depends on what the goods are
-made of, and a product with its composition but not its use where the use decides the code, each vague beside its
-complete counterpart (026/FR-016), and checks that no example copies or paraphrases an evaluation line (026/FR-017,
-026/SC-009)."""
+Feature 026 adds three Chinese pairs for Gemini 3.8 Flash: a bare product noun whose code depends on what the goods
+are made of, a product with its composition but not its use where the use decides the code, and (step 1b) a product
+with a negative composition and no use where the use decides the code, each vague beside its complete counterpart
+(026/FR-016), none about coolants, oils or lubricants, and checks that no example copies or paraphrases an evaluation
+line (026/FR-017, 026/SC-009)."""
 import hashlib
 import json
 import re
@@ -21,10 +22,13 @@ pytestmark = pytest.mark.unit
 
 EVAL = Path(__file__).resolve().parents[1] / "eval"
 ZH_ACCEPTABLE = ("铝合金折叠梯，家用", "陶瓷地砖，室内地面用", "儿童用的塑料餐具，不含双酚A", "橡胶密封垫片，水管接头用",
-                 "水性丙烯酸内墙涂料", "维生素C片，每片500毫克，膳食补充剂")                       # feature 026: the last two
-ZH_VAGUE = ("金属件", "建材", "日用百货", "零部件", "涂料", "维生素C片，每片500毫克")             # feature 026: the last two
-NEW_PAIRS = (("涂料", "水性丙烯酸内墙涂料"), ("维生素C片，每片500毫克", "维生素C片，每片500毫克，膳食补充剂"))   # vague, complete
-NEW_GOODS = ("paint", "lacquer", "varnish", "vitamin", "supplement", "涂料", "维生素")   # the new pairs' goods, in any text
+                 "水性丙烯酸内墙涂料", "维生素C片，每片500毫克，膳食补充剂", "不含酒精的喷雾，室内空气清新用")   # 026: last three
+ZH_VAGUE = ("金属件", "建材", "日用百货", "零部件", "涂料", "维生素C片，每片500毫克", "不含酒精的喷雾")   # 026: the last three
+NEW_PAIRS = (("涂料", "水性丙烯酸内墙涂料"), ("维生素C片，每片500毫克", "维生素C片，每片500毫克，膳食补充剂"),   # vague, complete
+             ("不含酒精的喷雾", "不含酒精的喷雾，室内空气清新用"))                    # step 1b: a negative composition, no use
+NEW_GOODS = ("paint", "lacquer", "varnish", "vitamin", "supplement", "涂料", "维生素",   # the new pairs' goods, in any text;
+             "alcohol", "freshen", "deodor", "aerosol", "酒精", "喷雾", "清新")   # not "spray": a nozzle part and a coating
+                                                                                  # process of the 120-line set use the word
 PARAPHRASE_BOUND = 0.2   # feature 026: the character-pair (bigram) Jaccard similarity of an example and an evaluation text
 ENGLISH_EXAMPLES = ("stainless steel vacuum flask", "cotton T-shirts, knitted", "plastic toy cars",
                     "wireless Bluetooth earphones", "silicone mobile phone cases", "plastic storage boxes for household use",
@@ -88,9 +92,9 @@ def evaluation_texts() -> set[str]:
 
 # --------------------------------------------------------------------------- User Story 1: the complete examples
 def test_the_chinese_acceptable_examples_are_the_spec_pairs():
-    """017/FR-001, 026/FR-016: the acceptable group holds the six complete lines of the specs' pairs, each once."""
+    """017/FR-001, 026/FR-016: the acceptable group holds the seven complete lines of the specs' pairs, each once."""
     acceptable, _ = chinese_groups(JUDGEMENT_SYSTEM)
-    assert len(acceptable) == 6 and set(acceptable) == set(ZH_ACCEPTABLE)
+    assert len(acceptable) == 7 and set(acceptable) == set(ZH_ACCEPTABLE)
 
 
 def test_the_english_examples_are_kept():
@@ -111,15 +115,15 @@ def test_the_rest_of_the_prompt_is_todays_byte_for_byte():
 # --------------------------------------------------------------------------- User Story 2: the vague examples
 def test_the_chinese_vague_examples_are_the_spec_pairs():
     """017/FR-001, 026/FR-016: the vague group holds feature 017's four bare category terms, feature 026's bare product
-    noun and its product with a composition but no use, each once."""
+    noun, its product with a composition but no use and its product with a negative composition and no use, each once."""
     _, vague = chinese_groups(JUDGEMENT_SYSTEM)
-    assert len(vague) == 6 and set(vague) == set(ZH_VAGUE)
+    assert len(vague) == 7 and set(vague) == set(ZH_VAGUE)
 
 
 def test_the_chinese_examples_come_in_equal_numbers():
-    """017/FR-001, 026/FR-016: as many complete as vague Chinese examples, six pairs."""
+    """017/FR-001, 026/FR-016: as many complete as vague Chinese examples, seven pairs."""
     acceptable, vague = chinese_groups(JUDGEMENT_SYSTEM)
-    assert len(acceptable) == len(vague) == 6
+    assert len(acceptable) == len(vague) == 7
 
 
 def test_each_new_vague_example_sits_beside_its_complete_counterpart():
@@ -134,7 +138,7 @@ def test_no_example_is_a_coolant_or_evaluation_line():
     """017/FR-003: no Chinese example contains a coolant word, and none equals or contains a text of the four evaluation
     files (that direction only: an example that occurs inside a long rendering is not that line)."""
     acceptable, vague = chinese_groups(JUDGEMENT_SYSTEM)
-    assert len(acceptable) == len(vague) == 6
+    assert len(acceptable) == len(vague) == 7
     texts = evaluation_texts()
     for example in acceptable + vague:
         assert not any(word in example for word in COOLANT_WORDS), example
@@ -170,7 +174,7 @@ def test_every_chinese_example_reaches_the_judgement(rules):
     """017/FR-003, 017/FR-005: no firm, ICS2 or alias term matches an example's goods name under the shipped lists
     (data/rules/, which decide) nor under the fixture lists, so each is a line the judgement actually sees."""
     acceptable, vague = chinese_groups(JUDGEMENT_SYSTEM)
-    assert len(acceptable) == len(vague) == 6
+    assert len(acceptable) == len(vague) == 7
     for example in acceptable + vague:
         assert check_rules(example, "", SHIPPED_RULES) is None, example
         assert check_rules(example, "", rules) is None, example
