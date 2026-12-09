@@ -90,6 +90,15 @@ What the app does today, checked against `public/main` at 53b79af on 2026-12-08:
 - **The author's decision** (2026-12-09): a confidence floor of 92 on the auto-accepts that the ruling vote or the
   precedent override decides (constitution amendment 1.12.0), and Chinese examples of the two patterns the coolant lines
   show, with the coolant set run once more at reasoning low (paid, approved with a hard cap of $0.20).
+- **What that run found** (iteration 14 of `tests/eval/hs6_eval_coolant.md`, $0.0877): 冷却液 (coolant-8) was flagged
+  vague and routed to the shipper in every run; coolant-1 and coolant-2 stayed OK and went to review in every run;
+  majority right 8 of 9. The floor replayed on the re-baseline's stored answers left 1 wrong auto-accept by majority on
+  the 120-line set (iteration 33), at most 2 in any run.
+- **The author's second decision** (2026-12-09, step 1b): coolant-1 leaves SC-007, as its HS-6 does not depend on its
+  use (SC-007); when no eligible ruling votes, the fallback's threshold is never below the floor; one more example pair,
+  a negative composition with no use where the use decides the code; the constitution amendment is made again through
+  `/speckit-constitution`; and the coolant set is run once more at reasoning low (paid, approved with a hard cap of
+  $0.20).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -167,7 +176,7 @@ compared with iteration 23 and feature 017's after-runs.
 When the nearest rulings agree with the model's top candidate, or the precedent override chooses its second or third,
 the line is auto-accepted only when the model's confidence in the decided code reaches the confidence floor, 92 by
 default. Below it the line goes to review, and the clerk sees why: the rulings' agreement, the confidence and the
-floor.
+floor. When no eligible ruling votes, the line needs the higher of the threshold and the floor.
 
 **Why this priority**: on Gemini 3.8 Flash the vote gate auto-accepts 5 wrong HS-6 codes per line by majority on the
 120-line set, where Gemini 2.5 Flash auto-accepted 2, and an auto-accepted line gets no human look.
@@ -183,8 +192,9 @@ override, and the setting; the floor replayed on the re-baseline's stored answer
 2. **Given** the precedent override chooses candidate 2, **When** candidate 2's confidence is below the floor, **Then**
    the line goes to review, whatever the top candidate's confidence; at or above the floor it is auto-accepted with
    candidate 2 decided.
-3. **Given** no eligible ruling votes on a line, **When** its confidence is 88 and the threshold 85, **Then** it is
-   auto-accepted as before: the floor does not apply to the fallback.
+3. **Given** no eligible ruling votes on a line, a threshold of 85 and a floor of 92, **When** its confidence is 91,
+   **Then** it goes to review with a reason that names the floor; at 92 it is auto-accepted. **Given** a threshold of
+   95 above the floor, **when** the confidence is 94, **then** it goes to review below the threshold, as before.
 4. **Given** `CARGOLINT_AUTO_ACCEPT_FLOOR=90`, **When** a shipment is created, **Then** its lines are routed with the
    floor 90; **given** `CARGOLINT_AUTO_ACCEPT_FLOOR=ninety` (or `101`), **when** the settings are read, **then** they
    are refused with an error that names the accepted range.
@@ -193,9 +203,11 @@ override, and the setting; the floor replayed on the re-baseline's stored answer
 
 ### User Story 5 - A Chinese line that does not say what the goods are made of or for is asked about (Priority: P1)
 
-The clerk checks 冷却液, or 冷却液 with its oil content but no use. The vagueness check flags it vague and the line
-goes to the shipper, as it did on Gemini 2.5 Flash, because the check's Chinese examples now show a bare product noun,
-and a product with its composition but not its use, as vague, each beside a complete counterpart.
+The clerk checks 冷却液 (coolant-8), or a coolant without mineral base oil and with no use (coolant-2). The vagueness
+check flags it vague and the line goes to the shipper, as it did on Gemini 2.5 Flash, because the check's Chinese
+examples now show as vague a bare product noun, a product with its composition but not its use, and a product with a
+negative composition and no use, each beside a complete counterpart. A coolant with 70 % or more mineral oil and no use
+(coolant-1) is not vague: its HS-6 does not depend on its use (SC-007).
 
 **Why this priority**: SC-007 failed in every coolant run on Gemini 3.8 Flash; an unflagged coolant line goes to review
 with a code its text cannot decide.
@@ -205,9 +217,9 @@ run three times on the new defaults.
 
 **Acceptance Scenarios**:
 
-1. **Given** the new examples, **When** the coolant set runs three times at reasoning low, **Then** coolant-1,
-   coolant-2 and coolant-8 are flagged vague and routed to the shipper in every run, and the six other lines keep
-   their OK flags.
+1. **Given** the new examples, **When** the coolant set runs three times at reasoning low, **Then** coolant-2 and
+   coolant-8 are flagged vague and routed to the shipper in every run, and the seven other lines, coolant-1 among
+   them, keep their OK flags.
 2. **Given** any line of the four evaluation files, **When** it is compared with each Chinese example, **Then** no
    example copies or paraphrases it, by the checks of FR-017.
 
@@ -235,15 +247,17 @@ run three times on the new defaults.
   carried.
 - **A vague flag that differs between runs.** SC-007 is judged on every run: a coolant line that loses its flag in one
   run of three misses it, as feature 017's SC-002 was judged.
-- **The fallback below the floor.** A line no eligible ruling votes on is auto-accepted at the threshold (85 by
-  default), which is below the floor: the floor applies to the vote and the override only, as the author set it. On
-  the 120-line set every line has a vote, so the case does not arise there.
+- **The fallback and the floor.** A line no eligible ruling votes on needs the higher of the threshold and the floor
+  (the author's decision of 2026-12-09, step 1b): 92 with the defaults. A threshold set above the floor on the Admin
+  page decides instead; one set below it changes nothing at the HS-6. The CN-8's fallback keeps the threshold. On the
+  120-line set every line has a vote, so the case does not arise there.
 - **An override with a confident top candidate.** The chosen candidate's confidence decides: a top candidate at 95
   does not carry an override's candidate 2 at 60 over the floor.
 - **A line flagged or updated before.** As before it is never auto-accepted without the clerk's click; below the floor
   it is not ready to accept either, and the clerk picks.
-- **A floor of 0.** Every confidence passes, which is the routing of constitution 1.11.0.
-- **Examples that over-flag.** The new examples could make the judgement flag complete lines. The coolant set's six
+- **A floor of 0.** Every confidence passes the floor and the fallback is the threshold alone, which is the routing of
+  constitution 1.11.0.
+- **Examples that over-flag.** The new examples could make the judgement flag complete lines. The coolant set's seven
   other lines measure that on that set only; the 120-line set, its Chinese renderings and the outside set are not
   re-run here.
 
@@ -293,17 +307,18 @@ run three times on the new defaults.
   the precedent override decided (it chose candidate 2 or 3) MUST also have the decided candidate's confidence at or
   above the confidence floor: the top candidate's confidence for the vote, the chosen candidate's for the override. A
   confidence exactly at the floor passes. Below the floor the line goes to review, with a reason that gives the
-  rulings' agreement, the confidence and the floor, and the gate it records names the floor. The floor never
-  auto-accepts a line, does not apply when no eligible ruling votes (the threshold decides there, as before), and is
-  not used at the CN-8.
+  rulings' agreement, the confidence and the floor, and the gate it records names the floor. When no eligible ruling
+  votes, the fallback MUST auto-accept only at a confidence at or above the higher of the threshold and the floor (the
+  threshold can't be lower than the floor there; exactly that bar passes), and its review reason names the bar. The
+  floor never auto-accepts a line on its own and is not used at the CN-8, whose fallback keeps the threshold.
 - **FR-013**: The floor MUST be a named configuration default of 92, overridden by `CARGOLINT_AUTO_ACCEPT_FLOOR`: an
   integer from 0 to 100, surrounding spaces ignored, unset or empty meaning the default. Any other value MUST be refused
   when the settings are read, with an error that names the accepted range. A shipment is routed with the floor read
   when it was created, as it keeps its threshold.
 - **FR-014**: Offline tests, with no API key and no model call, MUST cover the floor: at a floor of 92, a line the vote
   decides at confidence 91 goes to review and at 92 is auto-accepted; with the override, the chosen candidate's
-  confidence decides, whatever the top candidate's; a line no ruling votes on is routed by the threshold alone; the
-  review reason; the store's route, recorded gate and ready-to-accept state; the clerk's explanation; and the setting's
+  confidence decides, whatever the top candidate's; a line no ruling votes on goes to review at 91 and is
+  auto-accepted at 92 with the threshold at 85, and needs the threshold when it is above the floor; the review reason; the store's route, recorded gate and ready-to-accept state; the clerk's explanation; and the setting's
   default, accepted values and refusals.
 - **FR-015**: The HS-6 evaluation MUST route every run with the configured floor and record the floor with the run, and
   MUST be able to apply a floor to a stored run's answers with no model call, the precedent override off and on, for
@@ -311,18 +326,22 @@ run three times on the new defaults.
   replayed on the re-baseline's stored answers (iteration 32; coolant iteration 11; outside iteration 4), reporting per
   set the wrong and right auto-accepts and the lines sent to review, off and on.
 - **FR-016**: The vagueness check's Chinese examples MUST show as vague a bare product noun whose code depends on what
-  the goods are made of ("涂料"), and a product with its composition but not its use where the use decides the code
-  ("维生素C片，每片500毫克"), each beside a complete counterpart shown as acceptable ("水性丙烯酸内墙涂料",
-  "维生素C片，每片500毫克，膳食补充剂"), added to feature 017's four pairs. The English instructions and examples, the
-  data-block declaration and the answer format stay as they are.
+  the goods are made of ("涂料"), a product with its composition but not its use where the use decides the code
+  ("维生素C片，每片500毫克"), and a product with a negative composition and no use where the use decides the code
+  ("不含酒精的喷雾", step 1b), each beside a complete counterpart shown as acceptable ("水性丙烯酸内墙涂料",
+  "维生素C片，每片500毫克，膳食补充剂", "不含酒精的喷雾，室内空气清新用"), added to feature 017's four pairs. No example is
+  about coolants, oils or lubricants. The English instructions and examples, the data-block declaration and the answer
+  format stay as they are.
 - **FR-017**: No Chinese example may copy or paraphrase a line of the four evaluation files (the 120-line set, its 30
   Chinese renderings, the coolant set and the outside set): no example equals or contains one of their texts; the
   character-pair (bigram) Jaccard similarity of an example and a text is below 0.2; no example contains a coolant word;
-  no evaluation text names the new examples' goods (paint, lacquer, varnish, vitamin, supplement; 涂料, 维生素); and
+  no evaluation text names the new examples' goods (paint, lacquer, varnish, vitamin, supplement, alcohol, freshener,
+  deodorant, aerosol; 涂料, 维生素, 酒精, 喷雾, 清新); and
   no firm, ICS2 or alias rule matches an example, so the judgement sees each one. An offline test MUST check this.
-- **FR-018**: The coolant set MUST be run three times on the new defaults with the examples and the floor. It is paid:
-  approved on 2026-12-09 as one run with a hard cap of $0.20, stopped if the spend passes it. Its report MUST give each
-  coolant line's flag and route in every run, the majority right and the cost.
+- **FR-018**: The coolant set MUST be run three times on the new defaults with the examples and the floor, and again
+  after step 1b's example pair and fallback. Each is paid: approved on 2026-12-09 as one run with a hard cap of $0.20,
+  stopped if the spend passes it. Its report MUST give each coolant line's flag, route and code in every run, the
+  majority right and the cost.
 
 ## Success Criteria *(mandatory)*
 
@@ -344,12 +363,17 @@ run three times on the new defaults.
   precedes its first paid call.
 - **SC-006**: The offline suite passes without an API key, with the tests of FR-008 in it.
 - **SC-007**: In the coolant set's three runs on the new defaults with the Chinese examples (FR-016, FR-018), 冷却液
-  (coolant-8), coolant-1 and coolant-2 are flagged vague and routed to the shipper in every run, as feature 017's
-  SC-002 required on Gemini 2.5 Flash. (The re-baseline's coolant runs, before the examples, missed it in all nine
-  line-runs.)
+  (coolant-8) and coolant-2 are flagged vague and routed to the shipper in every run, as feature 017's SC-002 required
+  on Gemini 2.5 Flash. Coolant-1 (冷却液 矿物油含量大于70%) is not part of it (the author's decision of 2026-12-09):
+  heading 3403 excludes preparations containing, as basic constituents, 70 % or more by weight of petroleum oils, so
+  coolant-1 is 2710.19 at HS-6 whatever its use, which decides only the CN subdivision. The coolant set has always
+  expected 2710.19 for it (backlog item 10), and asking the shipper for its use would ask a question its HS-6 does not
+  need. (The re-baseline's coolant runs, before the examples, flagged none of the three; with the examples, iteration
+  14 flagged coolant-8 only.)
 - **SC-008**: Offline, at a floor of 92: a line the rulings' vote auto-accepts stays auto-accepted at confidence 92 and
   goes to review at 91; an override goes to review when its chosen candidate's confidence is below the floor, whatever
-  the top candidate's; and a line no ruling votes on is routed as before.
+  the top candidate's; and a line no ruling votes on goes to review at 91 and is auto-accepted at 92 with the threshold
+  at 85.
 - **SC-009**: Offline, no Chinese example of the vagueness check copies or paraphrases a line of the evaluation files,
   by the checks of FR-017.
 
@@ -374,13 +398,20 @@ run three times on the new defaults.
   Gemini 2.5 Flash appears only in the 1.5.0 entry of the amendment log, which records why the default moved then. But
   Principle I allowed the model's confidence as a routing input only as the fallback when no eligible ruling votes, and
   left open whether that stays until confidence was tested with another model. Amendment 1.12.0 (2026-12-09) adds the
-  floor, keeps the fallback and cites the threshold analysis as that test.
+  floor, keeps the fallback with a threshold never below the floor at the HS-6, and cites the threshold analysis as
+  that test. It was made again through `/speckit-constitution` in step 1b, as the governance section requires.
 - **The default floor, 92,** is the author's choice from the threshold analysis: the lowest floor that keeps the wrong
   auto-accepts at 2 or fewer in every run as well as by majority (90 meets the count by majority but leaves 3 in one
   run).
-- **The floor is configuration.** The Admin page keeps the threshold only, as the UI Design Contract lists it.
-- **The examples are judged on the coolant set only.** The one approved run measures SC-007 and the six other coolant
+- **The floor is configuration.** The Admin page keeps the threshold only, as the UI Design Contract lists it; at the
+  HS-6 a threshold below the floor has no effect.
+- **The examples are judged on the coolant set only.** Each approved run measures SC-007 and the seven other coolant
   lines; whether the examples move flags on other lines is not measured here.
+- **Coolant-1's HS-6 does not depend on its use.** Heading 3403 excludes preparations containing, as basic
+  constituents, 70 % or more by weight of petroleum oils, and heading 2710 takes them, so 冷却液 矿物油含量大于70% is
+  2710.19 whatever it is used for; the use decides only its CN subdivision, a CN-8 question, not a vague line. Backlog
+  item 17 said it "still needs the intended use to choose between 2710.19 and 3403.99", against item 10's label of
+  2710.19; item 17 is corrected.
 - **Out of scope**: checking an effort against the model's own list (it would need the model list at start-up); passing
   the reasoning back between the agent's steps; the customs-wording cap; backlog item 16's error messages; re-running
   the CN-8 and end-to-end evaluations; the floor on the Admin page or at the CN-8; re-running the 120-line set, its

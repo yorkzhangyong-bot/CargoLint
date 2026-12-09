@@ -50,3 +50,9 @@
   the assumptions on constitution amendment 1.12.0, the default floor and the examples' reach. The spec names the
   setting, the examples and the similarity bound because the author's request and its tests state them in those terms.
   The checklist still passes; `scripts/check_spec.py` now counts eighteen FR and nine SC identifiers.
+- Updated on 2026-12-09 for step 1b at the author's request: SC-007 no longer counts coolant-1, with the reason
+  (heading 3403 excludes preparations with 70 % or more petroleum oils, so coolant-1 is 2710.19 at HS-6 whatever its
+  use); the fallback when no ruling votes needs the higher of the threshold and the floor (FR-012, FR-014, SC-008,
+  User Story 4, an edge case); a third example pair, a negative composition with no use (FR-016, FR-017); the
+  second coolant run (FR-018). Constitution 1.12.0 was made again through `/speckit-constitution`. The checklist
+  still passes; `scripts/check_spec.py` counts eighteen FR and nine SC identifiers.
