@@ -43,3 +43,10 @@
   vague and sent to the shipper in every run), and the coolant and outside sets in the re-baseline (User Story 3,
   FR-010, FR-011, the scope assumption), with the approved cap of $2.80. The checklist still passes;
   `scripts/check_spec.py` now counts eleven FR and seven SC identifiers.
+- Updated again on 2026-12-09 at the author's request, after the re-baseline missed SC-004 and SC-007: User Stories 4
+  and 5; FR-012 to FR-018 (the confidence floor, default 92, with its setting, its tests and its replay in the HS-6
+  evaluation; the Chinese examples, their independence from the evaluation lines and the coolant re-run, approved with
+  a cap of $0.20); SC-004 measured with the floor, SC-007 on the re-run, and SC-008 and SC-009; five edge cases; and
+  the assumptions on constitution amendment 1.12.0, the default floor and the examples' reach. The spec names the
+  setting, the examples and the similarity bound because the author's request and its tests state them in those terms.
+  The checklist still passes; `scripts/check_spec.py` now counts eighteen FR and nine SC identifiers.
