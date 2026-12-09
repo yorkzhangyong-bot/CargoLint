@@ -16,6 +16,7 @@
 | 8 | 2026-11-19 | 014a-c | 3 | off | off | 0.4 | 7 / 7 / 6 of 8 | 7/8 | 5 / 5 / 5 | 1 / 1 / 1 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | $0.0335 (€0.0308), 30 s |
 | 9 | 2026-11-19 | 014a-rule-a | 3 | off | off | 0.4 | 8 / 8 / 8 of 8 | 8/8 | 6 / 6 / 6 | 1 / 1 / 1 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | $0.0000 (€0.0000), 0 s |
 | 10 | 2026-11-23 | 017-after | 3 | off | off | 0.4 | 9 / 9 / 9 of 9 | 9/9 | 7 / 7 / 7 | 1 / 1 / 1 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | $0.0395 (€0.0363), 52 s |
+| 11 | 2026-12-09 | 026-rebaseline | 3 | off | off | 0.4 | 7 / 7 / 7 of 9 | 7/9 | 7 / 7 / 7 | 1 / 1 / 1 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | $0.0961 (€0.0884), 46 s |
 
 ## Iteration 1 (014a-baseline, google/gemini-2.5-flash, query expansion off, customs wording -, 2026-11-18)
 
@@ -158,4 +159,20 @@ Note: rule (a) and the vague rule (2026-11-19): the exact replay of coolant iter
 | coolant-8 | 冷却液 | ask_shipper | 3820.00 (ask_shipper) | 3820.00 (ask_shipper) | 3820.00 (ask_shipper) | ask_shipper | yes |
 | coolant-9 | 金属加工冷却液，不含矿物基础油 | 3403.99 | 3403.99 (review) | 3403.99 (review) | 3403.99 (review) | 3403.99 | yes |
 
-Model: google/gemini-2.5-flash. Line-by-line results of the latest run, iteration 10 (017-after): `tests/eval/hs6_eval_coolant.json`; each run also keeps its own, `tests/eval/hs6_eval_coolant_<tag>_….json`.
+## Iteration 11 (026-rebaseline, google/gemini-3.8-flash, query expansion off, customs wording off, 2026-12-09)
+
+Note: feature 026 re-baseline: Gemini 3.8 Flash, reasoning low with exclude, 3 runs, against iteration 10 (017-after, Gemini 2.5 Flash)
+
+| Line | Text | Expected | Run 1 | Run 2 | Run 3 | Majority | Right |
+|---|---|---|---|---|---|---|---|
+| coolant-1 | 冷却液 矿物油含量大于70% | 2710.19 | 2710.19 (review) | 2710.19 (review) | 2710.19 (review) | 2710.19 | yes |
+| coolant-2 | 没有矿物基础油的冷却液 | ask_shipper | 3820.00 (review) | 3820.00 (review) | 3820.00 (review) | review | no |
+| coolant-3 | 金属加工用的冷却液，不含矿物油 | 3403.99 | 3403.99 (review) | 3403.99 (review) | 3403.99 (review) | 3403.99 | yes |
+| coolant-4 | coolant without mineral base oil, for metal working | 3403.99 | 3403.99 (review) | 3403.99 (review) | 3403.99 (review) | 3403.99 | yes |
+| coolant-5 | 金属加工冷却液，矿物油含量大于70% / Metal-working coolant, petroleum miner… | 2710.19 | 2710.19 (auto_accept) | 2710.19 (auto_accept) | 2710.19 (auto_accept) | 2710.19 | yes |
+| coolant-6 | 金属加工冷却液，不含矿物基础油 / Metal-working coolant, without mineral ba… | 3403.99 | 3403.99 (review) | 3403.99 (review) | 3403.99 (review) | 3403.99 | yes |
+| coolant-7 | Kühlschmierstoff für die Metallbearbeitung, ohne Mineralöl | 3403.99 | 3403.99 (review) | 3403.99 (review) | 3403.99 (review) | 3403.99 | yes |
+| coolant-8 | 冷却液 | ask_shipper | 3820.00 (review) | 3820.00 (review) | 3820.00 (review) | review | no |
+| coolant-9 | 金属加工冷却液，不含矿物基础油 | 3403.99 | 3403.99 (review) | 3403.99 (review) | 3403.99 (review) | 3403.99 | yes |
+
+Model: google/gemini-3.8-flash. Line-by-line results of the latest run, iteration 11 (026-rebaseline): `tests/eval/hs6_eval_coolant.json`; each run also keeps its own, `tests/eval/hs6_eval_coolant_<tag>_….json`.
