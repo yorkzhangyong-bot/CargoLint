@@ -15,7 +15,8 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
-from agent.config import ASK_FLOOR, DEFAULT_THRESHOLD, MAX_DESC_CHARS, THRESHOLD_MAX, THRESHOLD_MIN
+from agent.config import (ASK_FLOOR, DEFAULT_AUTO_ACCEPT_FLOOR, DEFAULT_THRESHOLD, MAX_DESC_CHARS, THRESHOLD_MAX,
+                          THRESHOLD_MIN)
 from agent.routing import (
     can_accept,
     cn8_precedent_conflict,
@@ -153,11 +154,12 @@ class LineStore:
         destination: str | None = None,
         mode: str | None = None,
         hs6_override_min: int | None = None,
+        auto_accept_floor: int = DEFAULT_AUTO_ACCEPT_FLOOR,
     ) -> Shipment:
         s = Shipment(
             id=uuid4().hex[:12], reference=reference, shipper=shipper or ShipperRef(), threshold=threshold,
             ask_floor=ask_floor, hybrid_search=hybrid, source=source, origin=origin, destination=destination,
-            mode=mode, created_at=self._clock(), hs6_override_min=hs6_override_min,
+            mode=mode, created_at=self._clock(), hs6_override_min=hs6_override_min, auto_accept_floor=auto_accept_floor,
         )
         self._b["shipment"] = s
         self._b["files"] = {}
@@ -405,14 +407,17 @@ class LineStore:
         kind = v.flag.kind if v.flag is not None else None
         needs_click = line.ever_flagged or v.created_by == CreatedBy.shipper_reply  # never auto-accept after an update (FR-022)
         c = v.cn8
+        confidences = [cand.confidence for cand in v.candidates]   # feature 026: the floor reads the decided candidate's
         route, reason = route_line(kind, v.top_confidence, v.status, needs_click, s.threshold, s.ask_floor,
                                    cn8_question=c.deciding_attribute if c is not None and c.question else None,
                                    cn8_error=c.error if c is not None and c.error else None, hs6_vote=v.hs6_vote,
-                                   hs6_override_min=s.hs6_override_min, hs6_scoped_vote=v.hs6_scoped_vote)
+                                   hs6_override_min=s.hs6_override_min, hs6_scoped_vote=v.hs6_scoped_vote,
+                                   hs6_floor=s.auto_accept_floor, hs6_confidences=confidences)
         gated = v.status == LineStatus.checked and kind == FlagKind.ok and (v.top_confidence or 0) > 0
         gate_before = v.hs6_gate
         v.hs6_gate = (hs6_gate(v.top_confidence, s.threshold, v.hs6_vote, s.hs6_override_min,   # features 006, 008,
-                               v.hs6_scoped_vote)[1] if gated else None)                       # 014a (rule (a))
+                               v.hs6_scoped_vote, s.auto_accept_floor, confidences)[1]          # 014a (rule (a)), 026
+                      if gated else None)
         if v.unreadable and v.status == LineStatus.checked and not v.candidates:
             reason = "unreadable description — needs a human look"
         changed = route != v.computed_route or reason != v.route_reason
@@ -444,7 +449,9 @@ class LineStore:
             and v.flag.kind.value == "ok" and (v.top_confidence or 0) > 0
             and hs6_gate(v.top_confidence, self.shipment.threshold, v.hs6_vote,   # feature 006: the vote, or the threshold;
                          self.shipment.hs6_override_min,                      # feature 008: or the precedent override;
-                         v.hs6_scoped_vote)[0]                                # feature 014a: unless the second vote vetoes
+                         v.hs6_scoped_vote,                                   # feature 014a: unless the second vote vetoes
+                         self.shipment.auto_accept_floor,                     # feature 026: or the confidence is below
+                         [c.confidence for c in v.candidates])[0]             # the floor
         )
 
     def decided_code(self, line: Line) -> tuple[str | None, str | None]:
@@ -460,7 +467,8 @@ class LineStore:
         needs_click = line.ever_flagged or v.created_by == CreatedBy.shipper_reply
         return hs6_auto_decided(v.flag.kind if v.flag is not None else None, v.top_confidence, v.status, needs_click,
                                 s.threshold, s.ask_floor, hs6_vote=v.hs6_vote, hs6_override_min=s.hs6_override_min,
-                                hs6_scoped_vote=v.hs6_scoped_vote)
+                                hs6_scoped_vote=v.hs6_scoped_vote, hs6_floor=s.auto_accept_floor,
+                                hs6_confidences=[c.confidence for c in v.candidates])
 
     # ------------------------------------------------------------------ feature 004: the CN-8 choice
     def set_cn8_result(self, line_no: int, choice: Cn8Choice) -> None:

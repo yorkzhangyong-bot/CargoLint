@@ -115,9 +115,10 @@ def make_kb(taric: str | None = "small", meta: dict | None = None, releases: dic
 
 
 # --------------------------------------------------------------------------- stores in every line state
-def _store(origin: str = "CN", hs6_override_min: int | None = None) -> LineStore:
+def _store(origin: str = "CN", hs6_override_min: int | None = None, auto_accept_floor: int | None = None) -> LineStore:
     store = LineStore(backend={}, index=small_index())
-    store.new_shipment(reference="INV-TEST", threshold=85, hs6_override_min=hs6_override_min)
+    floor = {} if auto_accept_floor is None else {"auto_accept_floor": auto_accept_floor}   # feature 026: the default
+    store.new_shipment(reference="INV-TEST", threshold=85, hs6_override_min=hs6_override_min, **floor)
     if origin != "CN":
         store.set_taric_origin(origin)
     return store
@@ -282,7 +283,7 @@ def build_state(store: LineStore, kb: Any, state: str) -> int:
         n = _clear(store, kb, "LED desk lamp, USB powered", "LED台灯 USB供电")   # store with the switch on
         vote = Hs6Vote(majority="9405.21", majority_share=0.8, candidate=2,
                        competing=[("9405.21", ["IE", "DE", "DE", "FR"]), ("8543.70", ["NL"])])
-        _classify(store, n, [("8543.70", 90), ("9405.21", 60), ("9403.60", 20)], hs6_vote=vote,
+        _classify(store, n, [("8543.70", 95), ("9405.21", 92), ("9403.60", 20)], hs6_vote=vote,   # 026: candidate 2
                   ruling_scope=RulingScope(chapters=["85", "94"], not_indexed=[]))
         if state == "hs6_override_cn8":   # the CN-8 left to confirm: "Pick: CN-8"
             _cn8(store, n, "9405.21", "94052140", conf=70, written=False)

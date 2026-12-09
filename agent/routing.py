@@ -51,6 +51,8 @@ def route_line(
     hs6_vote: Hs6Vote | None = None,
     hs6_override_min: int | None = None,
     hs6_scoped_vote: Hs6Vote | None = None,
+    hs6_floor: int | None = None,
+    hs6_confidences: Sequence[int] | None = None,
 ) -> tuple[Route, str]:
     """The routing table from data-model.md §9. Returns (route, plain-language reason).
 
@@ -59,9 +61,10 @@ def route_line(
     Feature 006: after those rules, the nearest rulings' vote (`hs6_vote`) decides the auto-accept through hs6_gate; only
     without an eligible ruling does the confidence meet the threshold, as before. Feature 008: with the switch on
     (`hs6_override_min`, None when off), the precedent override is one more case of that gate. Feature 014a (rule (a)):
-    the vote of the candidates' chapters (`hs6_scoped_vote`) can only send to review a line that gate would accept. A vague
-    line always goes to ask the shipper (the author's decision of 2026-11-19, feature 001 FR-020): `ask_floor` no longer
-    routes."""
+    the vote of the candidates' chapters (`hs6_scoped_vote`) can only send to review a line that gate would accept.
+    Feature 026: so can the confidence floor (`hs6_floor`, None for none), checked against the decided candidate's
+    confidence among `hs6_confidences` (the candidates' confidences, top first). A vague line always goes to ask the
+    shipper (the author's decision of 2026-11-19, feature 001 FR-020): `ask_floor` no longer routes."""
     if not (THRESHOLD_MIN <= int(threshold) <= THRESHOLD_MAX):
         raise ValueError(f"threshold must be between {THRESHOLD_MIN} and {THRESHOLD_MAX}, got {threshold}")
     st = _status(status)
@@ -86,9 +89,11 @@ def route_line(
     # flag ok (or no flag yet)
     if conf is None or conf <= 0:
         return Route.review, "no valid candidate — needs a human look"
-    passed, gate = hs6_gate(conf, threshold, hs6_vote, hs6_override_min, hs6_scoped_vote)
+    passed, gate = hs6_gate(conf, threshold, hs6_vote, hs6_override_min, hs6_scoped_vote, hs6_floor, hs6_confidences)
     if gate == Hs6Gate.scoped_veto:
         return Route.review, f"{_scoped_veto_reason(hs6_scoped_vote)} — needs a human look"
+    if gate == Hs6Gate.below_floor:
+        return Route.review, f"{_below_floor_reason(hs6_vote, conf, hs6_floor, hs6_confidences)} — needs a human look"
     if gate == Hs6Gate.no_rulings:
         if passed:
             if ever_flagged:
@@ -139,14 +144,29 @@ def _scoped_veto_reason(vote: Hs6Vote) -> str:
             f"({', '.join(c or '?' for c in at)})")
 
 
+def _below_floor_reason(vote: Hs6Vote, top_confidence: int, floor: int, confidences: Sequence[int] | None) -> str:
+    """Feature 026: the route reason, and the audit note, when the decided candidate's confidence is below the floor:
+    the vote's or the override's reason, then that confidence and the floor."""
+    if vote.agrees:
+        return (f"{_hs6_vote_reason(Hs6Gate.vote_agrees, vote)}, but the confidence {top_confidence} is below the "
+                f"auto-accept floor {floor}")
+    conf = _decided_confidence(Hs6Gate.vote_override, vote, top_confidence, confidences)
+    level = f"confidence {conf} is below" if conf is not None else "confidence is not known, so not at"
+    return (f"{_hs6_vote_reason(Hs6Gate.vote_override, vote)}, but candidate {vote.candidate}'s {level} the "
+            f"auto-accept floor {floor}")
+
+
 def hs6_auto_decided(flag_kind: FlagKind | str | None, top_confidence: int | None, status: LineStatus | str,
                      ever_flagged: bool, threshold: int, ask_floor: int, hs6_vote: Hs6Vote | None = None,
-                     hs6_override_min: int | None = None, hs6_scoped_vote: Hs6Vote | None = None) -> bool:
+                     hs6_override_min: int | None = None, hs6_scoped_vote: Hs6Vote | None = None,
+                     hs6_floor: int | None = None, hs6_confidences: Sequence[int] | None = None) -> bool:
     """Feature 004: the HS-6 is decided by rule exactly where feature 001 auto-accepts, whatever the CN-8 step found;
     feature 006: through the vote of the nearest rulings; feature 008: or the precedent override, when switched on;
-    feature 014a: unless the vote of the candidates' chapters sends the line to review."""
+    feature 014a: unless the vote of the candidates' chapters sends the line to review; feature 026: or the decided
+    candidate's confidence is below the floor."""
     return route_line(flag_kind, top_confidence, status, ever_flagged, threshold, ask_floor, hs6_vote=hs6_vote,
-                      hs6_override_min=hs6_override_min, hs6_scoped_vote=hs6_scoped_vote)[0] == Route.auto_accept
+                      hs6_override_min=hs6_override_min, hs6_scoped_vote=hs6_scoped_vote, hs6_floor=hs6_floor,
+                      hs6_confidences=hs6_confidences)[0] == Route.auto_accept
 
 
 def hs6_choice(candidates: Sequence[Candidate], vote: Hs6Vote | None,
@@ -216,7 +236,8 @@ def hs6_ruling_vote(nearest: Sequence[tuple[str, str]], candidates: Sequence[str
 
 
 def hs6_gate(confidence: int, threshold: int, vote: Hs6Vote | None = None,
-             override_min: int | None = None, scoped_vote: Hs6Vote | None = None) -> tuple[bool, Hs6Gate]:
+             override_min: int | None = None, scoped_vote: Hs6Vote | None = None, floor: int | None = None,
+             confidences: Sequence[int] | None = None) -> tuple[bool, Hs6Gate]:
     """Whether an HS-6 is auto-accepted, and the rule that decided it (feature 006): the ruling vote decides, as
     cn8_gate's. Only without an eligible ruling does the model estimate meet the threshold, as before (at the threshold
     counts). Feature 008, the precedent override: with the switch on (`override_min`, None when off), a majority at the
@@ -224,7 +245,12 @@ def hs6_gate(confidence: int, threshold: int, vote: Hs6Vote | None = None,
     Feature 014a (rule (a), the author's decision of 2026-11-19): `vote` is the unfiltered vote of the 5 nearest eligible
     rulings over every indexed chapter, constitution 1.5.0's rule; `scoped_vote`, the vote of the candidates' chapters,
     can only stop an auto-accept: when it has voters and does not agree on the decided code (the override's candidate,
-    else the top one; its majority at the share or above), the gate does not pass. It never passes the gate on its own."""
+    else the top one; its majority at the share or above), the gate does not pass. It never passes the gate on its own.
+    Feature 026 (constitution 1.12.0): after it, the confidence floor (`floor`, None for none) can only stop an
+    auto-accept the vote or the override decided: the decided candidate's confidence, the top one's (`confidence`) or
+    that of the override's candidate among `confidences` (the candidates' confidences, top first; not known does not
+    pass), must be at or above it (exactly the floor passes). The fallback without an eligible ruling keeps the
+    threshold."""
     passed, gate = _vote_gate(confidence, threshold, vote, override_min)
     if passed and scoped_vote is not None:
         decided = vote.majority if gate == Hs6Gate.vote_override else None
@@ -232,7 +258,21 @@ def hs6_gate(confidence: int, threshold: int, vote: Hs6Vote | None = None,
                   if decided else scoped_vote.agrees)
         if not agrees:
             return False, Hs6Gate.scoped_veto
+    if passed and floor is not None and gate != Hs6Gate.no_rulings:
+        decided_confidence = _decided_confidence(gate, vote, confidence, confidences)
+        if decided_confidence is None or int(decided_confidence) < int(floor):
+            return False, Hs6Gate.below_floor
     return passed, gate
+
+
+def _decided_confidence(gate: Hs6Gate, vote: Hs6Vote | None, confidence: int,
+                        confidences: Sequence[int] | None) -> int | None:
+    """Feature 026: the confidence of the candidate the gate decides: the top one's, or for the override that of its
+    candidate among `confidences` (None when they do not reach it)."""
+    if gate != Hs6Gate.vote_override:
+        return confidence
+    rank = vote.candidate
+    return confidences[rank - 1] if confidences is not None and rank and len(confidences) >= rank else None
 
 
 def _vote_gate(confidence: int, threshold: int, vote: Hs6Vote | None, override_min: int | None) -> tuple[bool, Hs6Gate]:

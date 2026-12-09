@@ -1150,7 +1150,7 @@ def test_an_overridden_line_shows_the_chosen_candidate_and_its_audit_entry(kb, r
     s, code = view.line_status(store, line), view.code_display(store, line)
     assert (s.colour, s.text, code.text) == ("green", "Ready", "9405 21 40")      # candidate 2's code, not 8543 70
     r = row_of(h.app(store, kb).run(), n)
-    assert (r.badge, r.code, r.conf) == (":green-badge[**Ready**]", "`9405 21 40`", "60%")   # at candidate 2's confidence
+    assert (r.badge, r.code, r.conf) == (":green-badge[**Ready**]", "`9405 21 40`", "92%")   # at candidate 2's confidence
     decided = view.explain_a(store, line, "a_change")[0]
     assert decided.startswith("Decided: HS-6 9405 21, candidate 2 chosen, rulings overrode the model: 4 of 5 agree on "
                               "9405 21 (IE, DE, DE, FR); the model's top candidate was 8543 70 · ")

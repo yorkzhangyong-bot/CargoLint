@@ -9,7 +9,7 @@ from typing import Any
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
-from agent.config import MAX_DESC_CHARS, MAX_LINES
+from agent.config import DEFAULT_AUTO_ACCEPT_FLOOR, MAX_DESC_CHARS, MAX_LINES
 from agent.schemas import CreatedBy, ParsedLine, ParsePackingListOutput, ShipperRef, SourceFile
 from rag.rules import detect_shipper, find_shipper, load_shippers
 from tools import register
@@ -155,7 +155,9 @@ def parse_packing_list_tool(file_ref: str) -> str:
         store.new_shipment(reference=store.shipment.reference if store.has_shipment() else "",
                            threshold=store.shipment.threshold if store.has_shipment() else 85,
                            hybrid=store.shipment.hybrid_search if store.has_shipment() else True,
-                           hs6_override_min=store.shipment.hs6_override_min if store.has_shipment() else None)
+                           hs6_override_min=store.shipment.hs6_override_min if store.has_shipment() else None,
+                           auto_accept_floor=(store.shipment.auto_accept_floor if store.has_shipment()   # feature 026
+                                              else DEFAULT_AUTO_ACCEPT_FLOOR))
     load_into_store(store, parsed, name, len(data), shippers=getattr(ctx.kb, "shippers", None))
     payload = {"summary": summarize(parsed, name), "line_count": len(parsed.lines), "shipper": parsed.shipper_name_detected,
                "meta": parsed.meta, "warnings": parsed.warnings,

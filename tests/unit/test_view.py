@@ -577,7 +577,7 @@ def test_explain_a_who_decided_the_hs6(kb, code, how):
 
 
 # --------------------------------------------------------------------------- feature 008: the precedent override
-LAMP = [("8543.70", 90), ("9405.21", 60), ("9403.60", 20)]       # the rulings sit at candidate 2
+LAMP = [("8543.70", 95), ("9405.21", 92), ("9403.60", 20)]       # the rulings sit at candidate 2, at the floor (026)
 FOUR_AT_2 = [("9405.21", "IE"), ("9405.21", "DE"), ("9405.21", "DE"), ("9405.21", "FR"), ("8543.70", "NL")]
 
 
@@ -890,7 +890,7 @@ def test_an_overridden_line_shows_the_chosen_candidate(kb):              # featu
     store, nos = h.store_with("hs6_override", kb=kb, hs6_override_min=4)
     line = store.get_line(nos["hs6_override"])
     c = view.row_cells(store, line, view.line_status(store, line))
-    assert (c.badge, c.code, c.note, c.conf) == ("Ready", "9405 21 40", "TARIC not available", "60%")
+    assert (c.badge, c.code, c.note, c.conf) == ("Ready", "9405 21 40", "TARIC not available", "92%")
 
 
 @pytest.mark.parametrize("name, group", [("ics2_term", 0), ("failed", 0), ("review", 1), ("taric_two", 1), ("ready", 2),

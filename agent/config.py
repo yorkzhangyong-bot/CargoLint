@@ -36,6 +36,10 @@ DEFAULT_THRESHOLD = 85              # auto-accept at either layer, only when no 
 THRESHOLD_MIN = 60
 THRESHOLD_MAX = 99
 ASK_FLOOR = 50                      # kept, but no longer routes: a vague line always asks the shipper (2026-11-19)
+DEFAULT_AUTO_ACCEPT_FLOOR = 92      # feature 026 (constitution 1.12.0): an HS-6 auto-accept by the ruling vote or the
+                                    # override also needs the decided candidate's confidence at or above it (exactly it
+                                    # passes); CARGOLINT_AUTO_ACCEPT_FLOOR overrides it, 0 to 100
+AUTO_ACCEPT_FLOOR_MAX = 100
 
 # CN-8 gate (feature 006, constitution 1.4.0): the vote of the nearest eligible EBTI rulings, each counted once. It is
 # unweighted by design: the product is not tied to one entry country.
@@ -126,6 +130,8 @@ class Settings:
     customs_wording: bool = False   # feature 014a: CARGOLINT_CUSTOMS_WORDING "on" adds the line's customs wording in the
                                     # store's main language to the HS-6 step's ruling searches (rag/translate.py); off by
                                     # default, and off when feature 014a merges (its spec, FR-026)
+    auto_accept_floor: int = DEFAULT_AUTO_ACCEPT_FLOOR   # feature 026: CARGOLINT_AUTO_ACCEPT_FLOOR, the confidence floor a
+                                                         # new shipment is routed with
 
     @property
     def has_key(self) -> bool:
@@ -200,6 +206,10 @@ def load_settings(env: dict | None = None) -> Settings:
     wording = (e.get("CARGOLINT_CUSTOMS_WORDING") or "").strip().lower() or "off"
     if wording not in ("on", "off"):
         raise ValueError(f"CARGOLINT_CUSTOMS_WORDING must be on or off, not {wording!r}")
+    floor = (e.get("CARGOLINT_AUTO_ACCEPT_FLOOR") or "").strip() or str(DEFAULT_AUTO_ACCEPT_FLOOR)
+    if not (re.fullmatch(r"[0-9]+", floor) and int(floor) <= AUTO_ACCEPT_FLOOR_MAX):
+        raise ValueError(f"CARGOLINT_AUTO_ACCEPT_FLOOR must be an integer from 0 to {AUTO_ACCEPT_FLOOR_MAX}, "
+                         f"not {floor!r}")
     chapters = (e.get("CARGOLINT_EBTI_CHAPTERS") or "").strip().lower() or "all"
     try:
         parse_chapter_setting(chapters)
@@ -229,6 +239,7 @@ def load_settings(env: dict | None = None) -> Settings:
         ebti_rulings=rulings,
         ebti_chapters=chapters,
         customs_wording=wording == "on",
+        auto_accept_floor=int(floor),
     )
 
 
