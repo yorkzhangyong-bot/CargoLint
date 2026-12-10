@@ -22,6 +22,7 @@
 | 14 | 2026-12-09 | 026-zh-examples | 3 | off | off | 0.4 | 8 / 8 / 8 of 9 | 8/9 | 7 / 7 / 7 | 1 / 1 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | $0.0965 (€0.0887), 62 s |
 | 15 | 2026-12-09 | 026-step1b | 3 | off | off | 0.4 | 8 / 8 / 7 of 9 | 8/9 | 7 / 7 / 7 | 1 / 1 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | $0.1022 (€0.0940), 67 s |
 | 16 | 2026-12-09 | 026-step2 | 3 | off | off | 0.4 | 8 / 8 / 8 of 9 | 8/9 | 7 / 7 / 7 | 1 / 1 / 1 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | $0.0924 (€0.0850), 214 s |
+| 17 | 2026-12-10 | 026-step2-floor95 | 3 | off | off | 0.4 | 8 / 8 / 8 of 9 | 8/9 | 7 / 7 / 7 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | $0.0000 (€0.0000), 0 s |
 
 ## Iteration 1 (014a-baseline, google/gemini-2.5-flash, query expansion off, customs wording -, 2026-11-18)
 
@@ -257,6 +258,24 @@ Note: feature 026 step 2: the generic-noun rule (冷却液), the paint and vitam
 | coolant-3 | 金属加工用的冷却液，不含矿物油 | 3403.99 | 3403.99 (review) | 3403.99 (review) | 3403.99 (review) | 3403.99 | yes |
 | coolant-4 | coolant without mineral base oil, for metal working | 3403.99 | 3403.99 (review) | 3403.99 (review) | 3403.99 (review) | 3403.99 | yes |
 | coolant-5 | 金属加工冷却液，矿物油含量大于70% / Metal-working coolant, petroleum miner… | 2710.19 | 2710.19 (auto_accept) | 2710.19 (auto_accept) | 2710.19 (auto_accept) | 2710.19 | yes |
+| coolant-6 | 金属加工冷却液，不含矿物基础油 / Metal-working coolant, without mineral ba… | 3403.99 | 3403.99 (review) | 3403.99 (review) | 3403.99 (review) | 3403.99 | yes |
+| coolant-7 | Kühlschmierstoff für die Metallbearbeitung, ohne Mineralöl | 3403.99 | 3403.99 (review) | 3403.99 (review) | 3403.99 (review) | 3403.99 | yes |
+| coolant-8 | 冷却液 | ask_shipper | 3820.00 (ask_shipper) | 3820.00 (ask_shipper) | 3820.00 (ask_shipper) | ask_shipper | yes |
+| coolant-9 | 金属加工冷却液，不含矿物基础油 | 3403.99 | 3403.99 (review) | 3403.99 (review) | 3403.99 (review) | 3403.99 | yes |
+
+## Iteration 17 (026-step2-floor95, google/gemini-3.8-flash, query expansion off, customs wording off, confidence floor 95, 2026-12-10)
+
+Replay of iteration 16 (026-step2) at confidence floor 95, from its stored answers: no model call.
+
+Note: feature 026 step 3: step 2's coolant runs (iteration 16) routed at the confidence floor of 95, the new default, no model call
+
+| Line | Text | Expected | Run 1 | Run 2 | Run 3 | Majority | Right |
+|---|---|---|---|---|---|---|---|
+| coolant-1 | 冷却液 矿物油含量大于70% | 2710.19 | 2710.19 (review) | 2710.19 (review) | 2710.19 (review) | 2710.19 | yes |
+| coolant-2 | 没有矿物基础油的冷却液 | ask_shipper | 3820.00 (review) | 3820.00 (review) | 3820.00 (review) | review | no |
+| coolant-3 | 金属加工用的冷却液，不含矿物油 | 3403.99 | 3403.99 (review) | 3403.99 (review) | 3403.99 (review) | 3403.99 | yes |
+| coolant-4 | coolant without mineral base oil, for metal working | 3403.99 | 3403.99 (review) | 3403.99 (review) | 3403.99 (review) | 3403.99 | yes |
+| coolant-5 | 金属加工冷却液，矿物油含量大于70% / Metal-working coolant, petroleum miner… | 2710.19 | 2710.19 (review) | 2710.19 (review) | 2710.19 (review) | 2710.19 | yes |
 | coolant-6 | 金属加工冷却液，不含矿物基础油 / Metal-working coolant, without mineral ba… | 3403.99 | 3403.99 (review) | 3403.99 (review) | 3403.99 (review) | 3403.99 | yes |
 | coolant-7 | Kühlschmierstoff für die Metallbearbeitung, ohne Mineralöl | 3403.99 | 3403.99 (review) | 3403.99 (review) | 3403.99 (review) | 3403.99 | yes |
 | coolant-8 | 冷却液 | ask_shipper | 3820.00 (ask_shipper) | 3820.00 (ask_shipper) | 3820.00 (ask_shipper) | ask_shipper | yes |

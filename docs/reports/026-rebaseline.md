@@ -27,9 +27,9 @@ The precedent override (feature 008) is computed within each run, so the figures
 Under the spec (User Story 3, scenario 2) nothing more was run; the author decides between another effort, another
 model and these numbers as the new baseline.
 
-Update of 2026-12-09: the author's three follow-up steps are in the section "Follow-up: the floor, the vagueness fixes
-and the acceptance runs" at the end. It includes the check of every criterion of spec 026: SC-010 fails, the others
-pass.
+Update of 2026-12-10: the author's four follow-up steps are in the section "Follow-up: the floor, the vagueness fixes
+and the acceptance runs" at the end, with the check of every criterion of spec 026. At step 2's floor of 92 SC-010
+failed; at the default floor of 95 (step 3, replayed with no model call) every criterion passes.
 
 ## 120-line set
 
@@ -162,9 +162,9 @@ The outside set holds at 12 of 14 and loses its one wrong auto-accept.
 
 ## Follow-up: the floor, the vagueness fixes and the acceptance runs
 
-The author's three steps after the miss, all of 2026-12-09, are recorded in spec 026 (PR #22) and in constitution
-1.12.0. Every run used Gemini 3.8 Flash at reasoning low (except iteration 12, at medium), with query expansion and
-customs wording off.
+The author's four steps after the miss, three of 2026-12-09 and step 3 of 2026-12-10, are recorded in spec 026 and in
+constitution 1.12.0 (PR #22). Every run used Gemini 3.8 Flash at reasoning low (except iteration 12, at medium), with
+query expansion and customs wording off.
 
 ### The confidence floor (constitution 1.12.0)
 
@@ -174,8 +174,8 @@ customs wording off.
   wrong auto-accepted rows sat below 85, against 9 of the 196 right ones. On 2.5 Flash every auto-accept sat at 95
   or 98.
 - **The rule.** An auto-accept by the vote or the override now needs the decided candidate's confidence at or above
-  the floor (`CARGOLINT_AUTO_ACCEPT_FLOOR`, default 92). With no ruling vote, the line needs the higher of the
-  threshold and the floor.
+  the floor (`CARGOLINT_AUTO_ACCEPT_FLOOR`, default 92 until step 3, 95 since). With no ruling vote, the line needs
+  the higher of the threshold and the floor.
 
 Replays at the floor of 92 (`--replay FILE --auto-accept-floor 92`, no model call):
 
@@ -258,7 +258,7 @@ Majority right is 8 of 9 (8 / 8 / 8 per run), as in iterations 14 and 15, and no
 
   Two of the three sit exactly at the floor.
 
-### Spec 026 check
+### Spec 026 check at step 2 (floor 92)
 
 | Criterion | Result | Evidence |
 |---|---|---|
@@ -273,6 +273,44 @@ Majority right is 8 of 9 (8 / 8 / 8 per run), as in iterations 14 and 15, and no
 | SC-009 no example copies an evaluation line | pass | `tests/unit/test_judgement_examples.py` |
 | SC-010 one run: right within 84–92, wrong auto-accepts ≤ 2 | **fail** | right 88, but 3 wrong auto-accepts, override off and on |
 
+### Step 3: the floor of 95 (2026-12-10, no model call)
+
+Two of iteration 34's three wrong auto-accepts sat at exactly 92, so the author moved the default floor to 95 and had
+SC-004 and SC-010 measured at 95 by replaying the stored answers (spec 026, FR-013 and FR-021). Gemini 3.8 Flash's
+confidences are discrete: in every stored 3.8 Flash run of this feature, each confidence of 80 or more was 80, 85, 88,
+90, 92, 95 or 98, and none was 93 or 94, so a floor of 93 or 94 would route these answers as 95 does.
+
+Replays at the floor of 95 (`--replay FILE --auto-accept-floor 95`), against the same answers at 92:
+
+| Set (replay of) | Wrong auto-accepts by majority, off / on (per run, off) | Right auto-accepts by majority (per run) | Auto-accepted per run | Review per run | Sent to review by the floor per run |
+|---|---|---|---|---|---|
+| 120-line, iteration 35 (of 32; at 92: iteration 33) | 1 / 1 (1 / 1 / 2) → 1 / 1 (1 / 1 / 1) | 55 (56 / 54 / 54) → 48 (47 / 47 / 47) | 57 / 55 / 56 → 48 / 48 / 48 | 62 / 63 / 62 → 71 / 70 / 70 | 13 / 15 / 15 → 22 / 22 / 23 |
+| 120-line, iteration 36 (of 34, one run) | 3 / 3 → 1 / 1 | 56 → 46 | 59 → 47 | 60 → 72 | 10 → 22 |
+| Coolant, iteration 17 (of 16) | 0 / 0 → 0 / 0 | 1 (1 / 1 / 1) → 0 (0 / 0 / 0) | 1 / 1 / 1 → 0 / 0 / 0 | 7 / 7 / 7 → 8 / 8 / 8 | 0 → 1 per run (coolant-5) |
+| Outside, iteration 7 (of 6) | 0 / 0 → 0 / 0 | 7 (7 / 7 / 7) → 7 (7 / 7 / 7) | 7 / 7 / 7 → 7 / 7 / 7 | 7 / 7 / 7 → 7 / 7 / 7 | none |
+
+- **Right answers do not change.** A floor only routes: majority right stays 88 of 120 (override off and on), 8 of 9
+  on the coolant set and 12 of 14 on the outside set, and step 2's run keeps 88.
+- **The wrong auto-accept left** is `MTBTI2025-011` (9405.11 for 9405.42), at 95 in every run; only a floor of 98
+  would stop it. `IEBTIIENEN004-2025-BTI351` and `MTBTI2024-002`, at 92 in iteration 34, go to review.
+- **coolant-5** (2710.19, right) was auto-accepted at 92 in every run of iteration 16 and goes to review at 95. The
+  coolant flags do not change: coolant-8 still asks the shipper in every run.
+
+### Spec 026 check at the floor of 95 (step 3)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| SC-001 the default model and reasoning | pass | offline tests |
+| SC-002 the reasoning values | pass | offline tests |
+| SC-003 the single-line check, at most $0.05 | pass | 2026-12-08: finished in 21 s, $0.0156 |
+| SC-004 at the default floor of 95 (iteration 35): wrong auto-accepts by majority ≤ 2, majority right ≥ 75 | pass | 1 and 88, override off; 1 and 88, on |
+| SC-005 the re-baseline within $2.80 | pass | $1.3202 |
+| SC-006 the offline suite without a key | pass | 1873 passed, 4 deselected |
+| SC-007 coolant-8 vague and sent to the shipper in every run | pass | iteration 16: 3 of 3, by the rule; unchanged at 95 (iteration 17) |
+| SC-008 the floor and the fallback at 95, offline | pass | `tests/unit/test_hs6_floor.py` |
+| SC-009 no example copies an evaluation line | pass | `tests/unit/test_judgement_examples.py` |
+| SC-010 at the default floor of 95 (iteration 36): right within 84–92, wrong auto-accepts ≤ 2 | pass | right 88, 1 wrong auto-accept, override off and on |
+
 ### Cost of the follow-up
 
 | Run | Cost, OpenRouter per call |
@@ -285,6 +323,7 @@ Majority right is 8 of 9 (8 / 8 / 8 per run), as in iterations 14 and 15, and no
 | Step 2, outside, iteration 6 | $0.1173 |
 | Step 2, 120-line, iteration 34 | $0.3838 |
 | **Step 2 in total (cap $1.15)** | **$0.6958** |
+| Step 3, the four replays | $0 (no model call) |
 
 The key's usage rose $0.6960 over step 2. As before, only the vagueness judgement reasoned: 7,085 tokens in step 2's
 kept runs. The ranking used none.
@@ -294,6 +333,9 @@ kept runs. The ranking used none.
 - **The floor:** on the stored answers it brings the wrong auto-accepts back to the 2.5 Flash level, 1 by majority.
   One new run had 3, two of them at exactly the floor, so on this set the floor of 92 leaves no margin of one
   confidence step.
+- **Step 3:** at 95 the one wrong auto-accept left sits at 95 in every run, a confidence step above the two that sat
+  at 92. The price is 7 fewer right auto-accepts by majority (48 against 55; 66 with no floor) and about 8 more
+  lines in review per run.
 - **The rule:** it fixes the bare coolant line deterministically.
 - **coolant-2:** a coolant described by what it lacks and with no use still needs the line-specific shipper question
   of backlog item 4.

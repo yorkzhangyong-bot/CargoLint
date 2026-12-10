@@ -41,6 +41,8 @@
 | 32 | 2026-12-09 | 026-rebaseline | 3 | 87 / 89 / 88 of 120 | 88/120 | 101 / 101 / 102 of 120 | 115/120 | 117/120 | 5 / 5 / 5 | 70 / 68 / 70 of 120 | 70 / 70 / 71 | 16 / 18 / 18 | $1.2353 (€1.1365), 429 s |
 | 33 | 2026-12-09 | 026-floor92 | 3 | 87 / 89 / 88 of 120 | 88/120 | 101 / 101 / 102 of 120 | 115/120 | 113/120 | 1 / 1 / 2 | 70 / 68 / 70 of 120 | 57 / 55 / 56 | 22 / 27 / 26 | $0.0000 (€0.0000), 0 s |
 | 34 | 2026-12-09 | 026-step2 | 1 | 88 of 120 | 88/120 | 102 of 120 | 120/120 | 120/120 | 3 | 70 of 120 | 59 | 23 | $0.4223 (€0.3885), 920 s |
+| 35 | 2026-12-10 | 026-floor95 | 3 | 87 / 89 / 88 of 120 | 88/120 | 101 / 101 / 102 of 120 | 115/120 | 112/120 | 1 / 1 / 1 | 70 / 68 / 70 of 120 | 48 / 48 / 48 | 31 / 34 / 33 | $0.0000 (€0.0000), 0 s |
+| 36 | 2026-12-10 | 026-step2-floor95 | 1 | 88 of 120 | 88/120 | 102 of 120 | 120/120 | 120/120 | 1 | 70 of 120 | 47 | 33 | $0.0000 (€0.0000), 0 s |
 
 ## Iteration 1 (hs6-baseline, openai/gpt-4o-mini, 2026-10-25)
 
@@ -3660,6 +3662,190 @@ With the switch on, at least 5 of the nearest rulings at the model's candidate 2
 |---|---|---|---|---|---|---|
 | 1 | off | 88/120 | 59 | 3 | 56 | 70/120 |
 | 1 | on | 88/120 | 59 | 3 | 56 | 70/120 |
+
+Overrides that fired per run: 0, of which chose the right HS-6: 0. The rulings' majority supported the model's candidate 2 or 3 on 19 lines per run; that candidate was the right HS-6 on 3.
+
+## Iteration 35 (026-floor95, google/gemini-3.8-flash, en, query expansion off, customs wording off, confidence floor 95, 2026-12-10)
+
+Replay of iteration 32 (026-rebaseline) at confidence floor 95 and OVERRIDE_MIN 5, from its stored answers: no model call.
+
+Note: feature 026 step 3: the re-baseline's stored answers routed at the confidence floor of 95, the new default, no model call (SC-004)
+
+| Run | Top-1 | In top 3 | Auto-accept | Review | Ask the shipper | Wrong, auto-accepted |
+|---|---|---|---|---|---|---|
+| 1 | 87/120 | 101/120 | 48 | 71 | 1 | 1 |
+| 2 | 89/120 | 101/120 | 48 | 70 | 2 | 1 |
+| 3 | 88/120 | 102/120 | 48 | 70 | 2 | 1 |
+
+### Vote gate
+
+Gate reasons per run; not gated: a flagged or failed line, or one without a candidate. Vetoed: the gate passed, but the vote of the candidates' chapters sent the line to review (rule (a), feature 014a). Lost: right top-1 results the confidence rule alone would have auto-accepted and the gate did not. Below floor: the vote or the override passed, but the decided candidate's confidence is below the confidence floor of 95 (feature 026).
+
+| Run | Vote agrees | Vote disagrees | Tie | Share low | Vetoed | Below floor | No ruling | Not gated | No ruling, to review | Right auto-accepts | Lost |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 48 | 22 | 17 | 8 | 1 | 22 | 0 | 2 | 0 | 47 | 31 |
+| 2 | 48 | 23 | 16 | 8 | 1 | 22 | 0 | 2 | 0 | 47 | 34 |
+| 3 | 48 | 25 | 14 | 7 | 1 | 23 | 0 | 2 | 0 | 47 | 33 |
+
+### Cross-layer: HS-6 (this eval) × CN-8 (CN-8 eval iteration 11)
+
+The CN-8 eval starts from the correct HS-6, so a line is right end to end only when both are right. Majority: the majority top-1 of each eval; run k: run k of both.
+
+| | HS-6 right, CN-8 right (end to end) | HS-6 right, CN-8 wrong | HS-6 wrong, CN-8 right | HS-6 wrong, CN-8 wrong |
+|---|---|---|---|---|
+| Majority | 70 | 18 | 27 | 5 |
+| Run 1 | 70 | 17 | 27 | 6 |
+| Run 2 | 68 | 21 | 27 | 4 |
+| Run 3 | 70 | 18 | 26 | 6 |
+
+On majority results 50 of 120 lines end wrong: 32 from the HS-6 step (the CN-8 step would have failed too on 5 of them), 18 from the CN-8 step alone. End-to-end estimate per run: 70 / 68 / 70 of 120.
+
+Wrong top-1 results (line × run): 96; the correct HS-6 was among the candidates shown to the model in 43 (44.8%).
+
+Leakage guard: each line's own ruling was its nearest ruling in 108 / 108 / 109 of 120 lines (per run), among the 12 the precedent search reads in 118 / 118 / 118; the guard kept it out of the precedents.
+
+### Lines wrong in every run (30)
+
+- IEBTIIENEN004-2025-BTI351 (chapter 39, expected 3925.90): 8538.90 (90, review) · 8538.90 (90, review) · 8538.90 (90, review); correct in the top 3 in 3 of 3 runs. "Internal mounting bracket for infrared sensor The bracket is used to hold the s…"
+- IEBTIIENEN004-2025-BTI245 (chapter 39, expected 3926.90): 9021.90 (35, review) · 9021.90 (35, review) · 9021.90 (25, review); correct in the top 3 in 0 of 3 runs. "Perform Stem Masks They are used in the Thermal Spray process of coating Orthop…"
+- XIBTI505068468 (chapter 39, expected 3926.90): 7322.90 (85, review) · 7322.90 (75, review) · 7322.90 (85, review); correct in the top 3 in 0 of 3 runs. "A gas fuelled space heater It’s function is to provide heat by burning gas. Typ…"
+- IEBTIIENEN004-2025-BTI258 (chapter 39, expected 3926.90): 3910.00 (35, review) · 3910.00 (25, review) · 3910.00 (25, review); correct in the top 3 in 0 of 3 runs. "Silicone masks that vary in shape and size and are used on various sizes and ty…"
+- IEBTIIENEN004-2024-BTI133 (chapter 39, expected 3926.90): 4202.32 (75, review) · 4202.32 (78, review) · 4202.32 (85, review); correct in the top 3 in 0 of 3 runs. "This is a protection case for Apple Airpods. Designed to Keep product protected…"
+- IEBTIIENEN004-2025-BTI463 (chapter 39, expected 3926.90): 4016.99 (90, review) · 4016.99 (75, review) · 4016.99 (90, review); correct in the top 3 in 3 of 3 runs. "The product is an orange coloured cushion part used inside a gear shifter, unde…"
+- IEBTIIENEN004-2024-BTI141 (chapter 39, expected 3926.90): 9111.80 (75, review) · 9111.80 (35, ask_shipper) · 9111.80 (35, ask_shipper); correct in the top 3 in 0 of 3 runs. "The product is a snap on protective case for a smart watch. Its function is to …"
+- IEBTIIENEN004-2023-BTI572 (chapter 39, expected 3923.10): 8609.00 (92, review) · 8609.00 (75, review) · 8609.00 (92, review); correct in the top 3 in 3 of 3 runs. "Celsius SSM Shipper It is used to ship Pharmaceutical Drug Substance on an inte…"
+- IEBTIIENEN004-2024-BTI284 (chapter 42, expected 4202.12): 4202.92 (85, review) · 4202.92 (90, review) · 4202.92 (85, review); correct in the top 3 in 1 of 3 runs. "Slim lightweight structured ipad sleeve with front zippered pocket for accessor…"
+- IEBTIIENEN004-2024-BTI261 (chapter 42, expected 4202.92): 3926.90 (88, review) · 3926.90 (90, review) · 3926.90 (88, review); correct in the top 3 in 3 of 3 runs. "PROTECTION CASE FOR MACBOOK PRO 13”. IT’S COMPOSED OF HARD PLASTIC AND COVERS T…"
+- IEBTIIENEN004-2024-BTI132 (chapter 61, expected 6102.30): 6112.12 (55, review) · 6112.12 (55, review) · 6112.12 (40, review); correct in the top 3 in 0 of 3 runs. "This garment is a full zip fleece. This is a knitted recycled 100% polyester tw…"
+- IEBTIIENEN004-2024-BTI208 (chapter 61, expected 6109.90): 6114.30 (75, review) · 6114.30 (75, review) · 6114.30 (75, review); correct in the top 3 in 0 of 3 runs. "T-Shirt Type Garment for Unisex Undergarment for wear by a person who has a spi…"
+- IEBTIIENEN004-2024-BTI90 (chapter 61, expected 6101.30): 6102.30 (75, review) · 6102.30 (75, review) · 6104.33 (75, review); correct in the top 3 in 0 of 3 runs. "This is a knitted jacket type garment. This is a knitted garment and is made of…"
+- IEBTIIENEN004-2026-BTI106 (chapter 62, expected 6212.10): 6112.41 (95, review) · 6112.41 (95, review) · 6112.41 (95, review); correct in the top 3 in 3 of 3 runs. "Women's bikini top Consists of two separate fabric lined cups; Two vertical sel…"
+- IEBTIIENEN004-2026-BTI108 (chapter 62, expected 6212.10): 6112.41 (95, review) · 6112.41 (95, review) · 6112.41 (95, review); correct in the top 3 in 3 of 3 runs. "Women's bikini top Consists of two separate fabric lined cups; Two vertical sel…"
+- IEBTIIENEN004-2026-BTI107 (chapter 62, expected 6212.10): 6112.41 (95, review) · 6112.41 (78, review) · 6112.41 (92, review); correct in the top 3 in 3 of 3 runs. "A women's bandeau bikini top It consists of two removable foam cups inside whic…"
+- IEBTIIENEN004-2026-BTI228 (chapter 63, expected 6307.90): 3304.99 (80, review) · 3304.99 (75, review) · 3304.99 (75, review); correct in the top 3 in 0 of 3 runs. "A comprehensive eyelid hygiene kit designed to cleanse, soothe, and support eye…"
+- IEBTIIENEN004-2024-BTI7 (chapter 63, expected 6307.90): 4602.90 (95, review) · 4602.90 (95, review) · 4602.90 (95, review); correct in the top 3 in 0 of 3 runs. "SET OF 2 BASKETS; MADE OF 100% PAPER TWISTED INTO PAPER YARN THEN SEWED"
+- IEBTIIENEN004-2024-BTI5 (chapter 63, expected 6307.90): 4602.90 (92, review) · 4602.90 (90, review) · 4602.90 (90, review); correct in the top 3 in 0 of 3 runs. "SET OF 3 PAPER ROPE BASKETS; IT IS MADE OF 100% PAPER TWISTED. MANUFACTURE PROC…"
+- IEBTIIENEN004-2024-BTI8 (chapter 63, expected 6307.90): 4602.90 (95, review) · 4602.90 (95, review) · 4602.90 (92, review); correct in the top 3 in 3 of 3 runs. "OPEN WEAVE BASKET; MADE OF 100% PAPER TWISTED PAPER ROPE AND IRON FRAME. IT CON…"
+- IEBTIIENEN004-2024-BTI352 (chapter 64, expected 6404.19): 6405.20 (75, review) · 6405.20 (55, review) · 6405.20 (55, review); correct in the top 3 in 3 of 3 runs. "LADIES FAUX FUR MULE STYLE SLIPPER WITH A CLOSED IN TOE. UPPERS OF TEXTILE, OUT…"
+- IEBTIIENEN004-2026-BTI19 (chapter 84, expected 8415.10): 8415.82 (92, review) · 8415.82 (95, review) · 8415.82 (95, review); correct in the top 3 in 1 of 3 runs. "Railway HVAC Systems. These are self contained systems that regulate the interi…"
+- IEBTIIENEN004-2025-BTI293 (chapter 84, expected 8424.90): 7304.41 (75, review) · 7304.41 (70, review) · 7304.41 (55, review); correct in the top 3 in 0 of 3 runs. "Hypotube Tip. This is a stainless-steel component used in a spray nozzle assemb…"
+- IEBTIIENEN004-2026-BTI124 (chapter 84, expected 8431.49): 8431.20 (85, review) · 8431.20 (88, review) · 8431.20 (90, review); correct in the top 3 in 0 of 3 runs. "This is an assembly for use in a Straddle Carrier Product. It consists of a squ…"
+- IEBTIIENEN004-2026-BTI105 (chapter 84, expected 8474.90): 3926.90 (40, ask_shipper) · 3926.90 (40, ask_shipper) · 3926.90 (40, ask_shipper); correct in the top 3 in 0 of 3 runs. "Machine Parts. These are Polyethylene Plastic parts that are used as wear strip…"
+- MTBTI2024-002 (chapter 84, expected 8424.89): 8479.89 (88, review) · 8479.89 (75, review) · 8479.89 (92, review); correct in the top 3 in 0 of 3 runs. "A housing container made of plastic or steel which incorporates a simple suctio…"
+- XIBTI505059567 (chapter 85, expected 8504.40): 8471.80 (75, review) · 8471.80 (75, review) · 8471.80 (75, review); correct in the top 3 in 3 of 3 runs. "Body Worn Camera Docking Station Black docking station with magnetic self-locat…"
+- XIBTI505068566 (chapter 85, expected 8504.40): 8537.10 (75, review) · 8537.10 (75, review) · 8537.10 (75, review); correct in the top 3 in 0 of 3 runs. "This product is a transformer Initiates the start up of a pump, regulates flow …"
+- IEBTIIENEN004-2023-BTI561 (chapter 85, expected 8537.10): 8536.20 (55, review) · 8536.20 (75, review) · 8536.20 (75, review); correct in the top 3 in 0 of 3 runs. "FUSEBOX WHICH CONTAINS AN RCD (RESIDUAL CURRENT DEVICE) AND 2 MINI CIRCUIT BREA…"
+- MTBTI2025-011 (chapter 94, expected 9405.42): 9405.11 (95, auto_accept) · 9405.11 (95, auto_accept) · 9405.11 (95, auto_accept); correct in the top 3 in 3 of 3 runs. "An emergency light fitting with LEDs, having an internal power source in the fo…"
+
+### Lines whose top-1 differed between runs (5)
+
+- IEBTIIENEN004-2024-BTI90 (expected 6101.30): 6102.30 (75, review) · 6102.30 (75, review) · 6104.33 (75, review)
+- XIBTI505066180 (expected 6307.90): 9404.90 (75, review) · 6307.90 (75, review) · 9404.90 (75, review)
+- IEBTIIENEN004-2024-BTI128 (expected 6404.19): 6405.90 (0, review) · 6404.19 (92, review) · 6404.19 (90, review)
+- IEBTIIENEN004-2025-BTI301 (expected 7325.99): 9026.90 (55, review) · 7325.99 (75, review) · 7325.99 (75, review)
+- IEBTIIENEN004-2026-BTI68 (expected 8479.89): 8479.89 (75, review) · 8419.89 (85, review) · 8419.89 (85, review)
+
+### Wrong but auto-accepted (the HS-6 layer)
+
+Per run: 1 / 1 / 1. In every run: 1 line, each among the lines wrong in every run above.
+
+### Precedent override (feature 008)
+
+With the switch on, at least 5 of the nearest rulings at the model's candidate 2 or 3 choose that candidate and auto-accept it. The entry above is the switch off; the switch on is replayed from the same model answers and rulings, so the two differ only where an override fired. HS-6 right: the HS-6 chosen, the top-1 when no override fired.
+
+| Run | Switch | HS-6 right | Auto-accepted | Wrong, auto-accepted | Right auto-accepts | End to end (estimate) |
+|---|---|---|---|---|---|---|
+| 1 | off | 87/120 | 48 | 1 | 47 | 70/120 |
+| 1 | on | 87/120 | 48 | 1 | 47 | 70/120 |
+| 2 | off | 89/120 | 48 | 1 | 47 | 68/120 |
+| 2 | on | 89/120 | 48 | 1 | 47 | 68/120 |
+| 3 | off | 88/120 | 48 | 1 | 47 | 70/120 |
+| 3 | on | 88/120 | 48 | 1 | 47 | 70/120 |
+
+Overrides that fired per run: 0 / 0 / 0, of which chose the right HS-6: 0 / 0 / 0. The rulings' majority supported the model's candidate 2 or 3 on 18 / 21 / 21 lines per run; that candidate was the right HS-6 on 3 / 3 / 3.
+
+## Iteration 36 (026-step2-floor95, google/gemini-3.8-flash, en, query expansion off, customs wording off, confidence floor 95, 2026-12-10)
+
+Replay of iteration 34 (026-step2) at confidence floor 95 and OVERRIDE_MIN 5, from its stored answers: no model call.
+
+Note: feature 026 step 3: step 2's confirmation run (iteration 34) routed at the confidence floor of 95, the new default, no model call (SC-010)
+
+| Run | Top-1 | In top 3 | Auto-accept | Review | Ask the shipper | Wrong, auto-accepted |
+|---|---|---|---|---|---|---|
+| 1 | 88/120 | 102/120 | 47 | 72 | 1 | 1 |
+
+### Vote gate
+
+Gate reasons per run; not gated: a flagged or failed line, or one without a candidate. Vetoed: the gate passed, but the vote of the candidates' chapters sent the line to review (rule (a), feature 014a). Lost: right top-1 results the confidence rule alone would have auto-accepted and the gate did not. Below floor: the vote or the override passed, but the decided candidate's confidence is below the confidence floor of 95 (feature 026).
+
+| Run | Vote agrees | Vote disagrees | Tie | Share low | Vetoed | Below floor | No ruling | Not gated | No ruling, to review | Right auto-accepts | Lost |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 47 | 23 | 18 | 8 | 1 | 22 | 0 | 1 | 0 | 46 | 33 |
+
+### Cross-layer: HS-6 (this eval) × CN-8 (CN-8 eval iteration 11)
+
+The CN-8 eval starts from the correct HS-6, so a line is right end to end only when both are right. Majority: the majority top-1 of each eval; run k: run k of both.
+
+| | HS-6 right, CN-8 right (end to end) | HS-6 right, CN-8 wrong | HS-6 wrong, CN-8 right | HS-6 wrong, CN-8 wrong |
+|---|---|---|---|---|
+| Majority | 69 | 19 | 28 | 4 |
+| Run 1 | 70 | 18 | 27 | 5 |
+
+On majority results 51 of 120 lines end wrong: 32 from the HS-6 step (the CN-8 step would have failed too on 4 of them), 19 from the CN-8 step alone. End-to-end estimate per run: 70 of 120.
+
+Wrong top-1 results (line × run): 32; the correct HS-6 was among the candidates shown to the model in 15 (46.9%).
+
+Leakage guard: each line's own ruling was its nearest ruling in 108 of 120 lines (per run), among the 12 the precedent search reads in 118; the guard kept it out of the precedents.
+
+### Lines wrong in every run (32)
+
+- IEBTIIENEN004-2025-BTI351 (chapter 39, expected 3925.90): 8538.90 (92, review); correct in the top 3 in 1 of 1 runs. "Internal mounting bracket for infrared sensor The bracket is used to hold the s…"
+- IEBTIIENEN004-2025-BTI245 (chapter 39, expected 3926.90): 9021.90 (20, review); correct in the top 3 in 0 of 1 runs. "Perform Stem Masks They are used in the Thermal Spray process of coating Orthop…"
+- XIBTI505068468 (chapter 39, expected 3926.90): 7322.90 (75, review); correct in the top 3 in 0 of 1 runs. "A gas fuelled space heater It’s function is to provide heat by burning gas. Typ…"
+- IEBTIIENEN004-2025-BTI258 (chapter 39, expected 3926.90): 3910.00 (25, review); correct in the top 3 in 0 of 1 runs. "Silicone masks that vary in shape and size and are used on various sizes and ty…"
+- IEBTIIENEN004-2024-BTI133 (chapter 39, expected 3926.90): 4202.32 (85, review); correct in the top 3 in 0 of 1 runs. "This is a protection case for Apple Airpods. Designed to Keep product protected…"
+- IEBTIIENEN004-2025-BTI463 (chapter 39, expected 3926.90): 4016.99 (92, review); correct in the top 3 in 1 of 1 runs. "The product is an orange coloured cushion part used inside a gear shifter, unde…"
+- IEBTIIENEN004-2024-BTI141 (chapter 39, expected 3926.90): 9111.80 (55, review); correct in the top 3 in 0 of 1 runs. "The product is a snap on protective case for a smart watch. Its function is to …"
+- IEBTIIENEN004-2023-BTI572 (chapter 39, expected 3923.10): 8609.00 (90, review); correct in the top 3 in 1 of 1 runs. "Celsius SSM Shipper It is used to ship Pharmaceutical Drug Substance on an inte…"
+- IEBTIIENEN004-2024-BTI284 (chapter 42, expected 4202.12): 4202.92 (88, review); correct in the top 3 in 0 of 1 runs. "Slim lightweight structured ipad sleeve with front zippered pocket for accessor…"
+- IEBTIIENEN004-2024-BTI315 (chapter 42, expected 4202.32): 3926.90 (90, review); correct in the top 3 in 1 of 1 runs. "Metropolis Protection case for iPhone 11 IT ENCASES THE PHONE BY COVERING THE B…"
+- IEBTIIENEN004-2024-BTI261 (chapter 42, expected 4202.92): 3926.90 (88, review); correct in the top 3 in 1 of 1 runs. "PROTECTION CASE FOR MACBOOK PRO 13”. IT’S COMPOSED OF HARD PLASTIC AND COVERS T…"
+- IEBTIIENEN004-2024-BTI132 (chapter 61, expected 6102.30): 6112.12 (55, review); correct in the top 3 in 0 of 1 runs. "This garment is a full zip fleece. This is a knitted recycled 100% polyester tw…"
+- IEBTIIENEN004-2024-BTI208 (chapter 61, expected 6109.90): 6114.30 (75, review); correct in the top 3 in 0 of 1 runs. "T-Shirt Type Garment for Unisex Undergarment for wear by a person who has a spi…"
+- IEBTIIENEN004-2024-BTI90 (chapter 61, expected 6101.30): 6102.30 (75, review); correct in the top 3 in 0 of 1 runs. "This is a knitted jacket type garment. This is a knitted garment and is made of…"
+- IEBTIIENEN004-2026-BTI106 (chapter 62, expected 6212.10): 6112.41 (95, review); correct in the top 3 in 1 of 1 runs. "Women's bikini top Consists of two separate fabric lined cups; Two vertical sel…"
+- IEBTIIENEN004-2026-BTI108 (chapter 62, expected 6212.10): 6112.41 (95, review); correct in the top 3 in 1 of 1 runs. "Women's bikini top Consists of two separate fabric lined cups; Two vertical sel…"
+- IEBTIIENEN004-2026-BTI107 (chapter 62, expected 6212.10): 6112.41 (95, review); correct in the top 3 in 1 of 1 runs. "A women's bandeau bikini top It consists of two removable foam cups inside whic…"
+- IEBTIIENEN004-2026-BTI228 (chapter 63, expected 6307.90): 3304.99 (75, review); correct in the top 3 in 0 of 1 runs. "A comprehensive eyelid hygiene kit designed to cleanse, soothe, and support eye…"
+- IEBTIIENEN004-2024-BTI7 (chapter 63, expected 6307.90): 4602.90 (92, review); correct in the top 3 in 0 of 1 runs. "SET OF 2 BASKETS; MADE OF 100% PAPER TWISTED INTO PAPER YARN THEN SEWED"
+- IEBTIIENEN004-2024-BTI5 (chapter 63, expected 6307.90): 4602.90 (95, review); correct in the top 3 in 0 of 1 runs. "SET OF 3 PAPER ROPE BASKETS; IT IS MADE OF 100% PAPER TWISTED. MANUFACTURE PROC…"
+- IEBTIIENEN004-2024-BTI8 (chapter 63, expected 6307.90): 4602.90 (95, review); correct in the top 3 in 1 of 1 runs. "OPEN WEAVE BASKET; MADE OF 100% PAPER TWISTED PAPER ROPE AND IRON FRAME. IT CON…"
+- IEBTIIENEN004-2025-BTI301 (chapter 73, expected 7325.99): 9026.90 (65, review); correct in the top 3 in 1 of 1 runs. "1. Stainless steel X5000 Housing 2. Circular Housing , with 4 Cable entries , U…"
+- IEBTIIENEN004-2026-BTI19 (chapter 84, expected 8415.10): 8415.82 (95, review); correct in the top 3 in 1 of 1 runs. "Railway HVAC Systems. These are self contained systems that regulate the interi…"
+- IEBTIIENEN004-2025-BTI293 (chapter 84, expected 8424.90): 7304.41 (55, review); correct in the top 3 in 0 of 1 runs. "Hypotube Tip. This is a stainless-steel component used in a spray nozzle assemb…"
+- IEBTIIENEN004-2026-BTI68 (chapter 84, expected 8479.89): 8419.89 (75, review); correct in the top 3 in 1 of 1 runs. "A buffer preparation skid assembly. This is a stainless-steel vessel with a hea…"
+- IEBTIIENEN004-2026-BTI124 (chapter 84, expected 8431.49): 8431.20 (75, review); correct in the top 3 in 0 of 1 runs. "This is an assembly for use in a Straddle Carrier Product. It consists of a squ…"
+- IEBTIIENEN004-2026-BTI105 (chapter 84, expected 8474.90): 3926.90 (40, ask_shipper); correct in the top 3 in 0 of 1 runs. "Machine Parts. These are Polyethylene Plastic parts that are used as wear strip…"
+- MTBTI2024-002 (chapter 84, expected 8424.89): 8479.89 (92, review); correct in the top 3 in 0 of 1 runs. "A housing container made of plastic or steel which incorporates a simple suctio…"
+- XIBTI505059567 (chapter 85, expected 8504.40): 8471.80 (75, review); correct in the top 3 in 1 of 1 runs. "Body Worn Camera Docking Station Black docking station with magnetic self-locat…"
+- XIBTI505068566 (chapter 85, expected 8504.40): 8537.10 (75, review); correct in the top 3 in 0 of 1 runs. "This product is a transformer Initiates the start up of a pump, regulates flow …"
+- IEBTIIENEN004-2023-BTI561 (chapter 85, expected 8537.10): 8536.20 (55, review); correct in the top 3 in 0 of 1 runs. "FUSEBOX WHICH CONTAINS AN RCD (RESIDUAL CURRENT DEVICE) AND 2 MINI CIRCUIT BREA…"
+- MTBTI2025-011 (chapter 94, expected 9405.42): 9405.11 (95, auto_accept); correct in the top 3 in 1 of 1 runs. "An emergency light fitting with LEDs, having an internal power source in the fo…"
+
+### Lines whose top-1 differed between runs (0)
+
+### Wrong but auto-accepted (the HS-6 layer)
+
+Per run: 1. In every run: 1 line, each among the lines wrong in every run above.
+
+### Precedent override (feature 008)
+
+With the switch on, at least 5 of the nearest rulings at the model's candidate 2 or 3 choose that candidate and auto-accept it. The entry above is the switch off; the switch on is replayed from the same model answers and rulings, so the two differ only where an override fired. HS-6 right: the HS-6 chosen, the top-1 when no override fired.
+
+| Run | Switch | HS-6 right | Auto-accepted | Wrong, auto-accepted | Right auto-accepts | End to end (estimate) |
+|---|---|---|---|---|---|---|
+| 1 | off | 88/120 | 47 | 1 | 46 | 70/120 |
+| 1 | on | 88/120 | 47 | 1 | 46 | 70/120 |
 
 Overrides that fired per run: 0, of which chose the right HS-6: 0. The rulings' majority supported the model's candidate 2 or 3 on 19 lines per run; that candidate was the right HS-6 on 3.
 
