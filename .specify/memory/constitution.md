@@ -16,16 +16,16 @@
   nomenclature; for the HS-6 it MUST also be at least as similar to the line as the similarity
   floor. k, the share and the floor are named configuration constants. Behaviour at exactly the
   vote threshold and exactly the floor MUST be fixed in the spec and covered by a test.
-- An unflagged line's HS-6 MUST be auto-accepted only when the HS-6 gate passes. The rulings'
-  majority either confirms the model's top candidate or, with the precedent override switched on
-  (`HS6_OVERRIDE`), overrides it to the model's second or third candidate when at least
-  `OVERRIDE_MIN` (default 5: all five) of the 5 nearest eligible rulings sit there. That candidate
-  becomes the decided code, with the reason "rulings overrode the model: N of M agree on <code>",
-  M being the rulings that voted (5 unless fewer are eligible). Fewer than `OVERRIDE_MIN`, or
-  agreement on a code outside the model's top three, stays `review`; with the override switched
-  on, a code outside the top three is shown as a hint, never chosen. `OVERRIDE_MIN` is a named
-  configuration constant; behaviour at exactly `OVERRIDE_MIN` MUST be fixed in the spec and
-  covered by a test.
+- An unflagged line's HS-6 MUST be auto-accepted only when the HS-6 gate passes, the confidence
+  floor below included. The rulings' majority either confirms the model's top candidate or, with
+  the precedent override switched on (`HS6_OVERRIDE`), overrides it to the model's second or third
+  candidate when at least `OVERRIDE_MIN` (default 5: all five) of the 5 nearest eligible rulings
+  sit there. That candidate becomes the decided code, with the reason "rulings overrode the model:
+  N of M agree on <code>", M being the rulings that voted (5 unless fewer are eligible). Fewer
+  than `OVERRIDE_MIN`, or agreement on a code outside the model's top three, stays `review`; with
+  the override switched on, a code outside the top three is shown as a hint, never chosen.
+  `OVERRIDE_MIN` is a named configuration constant; behaviour at exactly `OVERRIDE_MIN` MUST be
+  fixed in the spec and covered by a test.
   Otherwise the line goes to `review` with the competing rulings and their issuing countries as
   the reason, naming the model's candidate the rulings support when it is the second or third. A
   flagged (vague or stop-word) line MUST NOT be routed to `auto_accept`.
@@ -33,12 +33,21 @@
   ruling sits at another CN-8, and the CN-8 gate passes. Otherwise it stays a suggestion for the
   clerk, with the competing rulings and their issuing countries as the reason; a failed evidence
   check still routes the line to `ask_shipper`.
-- The model's confidence is not a routing input at either layer, except as the fallback when no
-  eligible ruling votes: then the model's estimate against the auto-accept threshold decides, as
-  before. The threshold defaults to 85%, is adjustable from 60% to 99% on the Admin page (Rules),
-  and MUST be enforced in code; behaviour at exactly the threshold MUST be fixed in the spec and
-  covered by a test. Whether the fallback stays is decided after confidence has been tested with
-  another model.
+- The model's confidence is a routing input in two places only. First, as the fallback when no
+  eligible ruling votes: the model's estimate against the auto-accept threshold decides, as
+  before, except that at the HS-6 the threshold can't be lower than the confidence floor, so the
+  line is auto-accepted only at a confidence at or above the higher of the two. The threshold
+  defaults to 85%, is adjustable from 60% to 99% on the Admin page (Rules), and MUST be enforced
+  in code; behaviour at exactly the threshold MUST be fixed in the spec and covered by a test.
+  Second, as the confidence floor, which can only stop an HS-6 auto-accept that the ruling vote or
+  the precedent override decided: the decided candidate's confidence (the top candidate's, or that
+  of the candidate the override chose) MUST be at or above the floor, otherwise the line goes to
+  `review` with that confidence and the floor as the reason. The floor never auto-accepts a line
+  on its own; the CN-8 gate and its fallback do not use it. It is a named configuration value with
+  its default fixed in the spec, MUST be enforced in code, and behaviour at exactly the floor MUST
+  be fixed in the spec and covered by a test. Feature 026's threshold analysis on Gemini 3.8 Flash
+  was the test with another model that this principle called for: the fallback stays, bounded by
+  the floor, and the floor is added (1.12.0).
 - A line that was ever flagged MUST NOT become `auto_accept` after an update (for example a
   shipper reply) without an explicit human click.
 - Every HS-6 code shown to the clerk MUST exist in the loaded nomenclature. A code that fails
@@ -182,8 +191,8 @@ tested.
 
 - Tests MUST be written first and seen to fail for the deterministic code that carries the
   guardrails: routing and threshold enforcement, the HS-6 and CN-8 ruling-vote gates and the
-  precedent override, with the HS-6 similarity floor and the fallback when no ruling votes, the
-  flagged-line lock,
+  precedent override, with the HS-6 similarity floor, the confidence floor and the fallback when
+  no ruling votes, the flagged-line lock,
   code-existence validation, schema validators, rule matching, file parsing and caps,
   reciprocal rank fusion, BTI expiry filtering, the single-line scope of `apply_shipper_reply`,
   and the prompt-injection fixtures. These tests are mandatory deliverables and override the
@@ -334,8 +343,9 @@ a listed element needs a spec change.
 - Admin page, for the operator and course evaluators, at its own address (/admin), behind the
   password gate like every page and not linked from the main page, with "← Back to shipment" and
   a section switch at the top:
-  - Rules: the auto-accept threshold, used at either layer only when no eligible ruling votes
-    (60–99, default 85), and the hybrid-search switch (on by default);
+  - Rules: the auto-accept threshold (60–99, default 85), used at either layer only when no
+    eligible ruling votes and, at the HS-6, never below the confidence floor; and the
+    hybrid-search switch (on by default);
   - Data: the EBTI ruling count, the TARIC snapshot date and source, the model, and the
     knowledge-base last-updated date;
   - Cost: tokens and cost for this shipment and for the session;
@@ -467,5 +477,26 @@ to depart from; MAY is optional.
   metal-working coolants in chapters 27 and 34, have rulings to retrieve; the rebuilt store holds
   123,531 valid rulings in 95 chapters of the extract of 2026-11-18. Principle IV and every other
   text are unchanged.
+- 1.12.0 (2026-12-10): the confidence floor at the HS-6 (feature 026; Principles I and VII, and
+  the UI Design Contract's Rules line). An auto-accept that the ruling vote or the precedent
+  override decided also needs the decided candidate's confidence at or above the floor
+  (`CARGOLINT_AUTO_ACCEPT_FLOOR`, default 95), or the line goes to `review`; when no eligible
+  ruling votes, the fallback needs the higher of the threshold and the floor. This closes
+  Principle I's open question on the fallback, which stays, bounded by the floor. Reason: feature
+  026's threshold analysis, the test with another model that Principle I called for
+  (`specs/026-gemini-3-8-flash-default/spec.md`, Background). In the HS-6 eval's re-baseline on
+  Gemini 3.8 Flash (iteration 32: the 120-line set, three runs, family exclusion on) every line
+  had an eligible ruling vote, so the threshold never applied, and the vote gate auto-accepted 5
+  wrong HS-6 codes counted per line by majority (6 with the precedent override on; 2 and 2 on
+  Gemini 2.5 Flash, iteration 23), each following a wrong majority of the rulings. With the
+  override off, Gemini 2.5 Flash had given every HS-6 it auto-accepted a confidence of 95 or 98,
+  so no floor could separate right from wrong; Gemini 3.8 Flash spreads its confidence from 55 to
+  98, and 7 of its 15 wrong auto-accepts over three runs were below 85, against 9 of its 196 right
+  ones. The default was first 92 (2026-12-09): replayed on the stored answers (iteration 33) it
+  left 1 wrong auto-accept by majority and at most 2 in any run, but step 2's one new run
+  (iteration 34) had 3, two of them at exactly 92. The floor of 95, replayed on the stored answers
+  (iteration 35), leaves 1 wrong auto-accept by majority and 1 in every run, override off and on
+  (`MTBTI2025-011`, at 95 in every run), and keeps 48 of 66 right auto-accepts; the fallback's
+  bound changes nothing there, as every line had a vote.
 
-**Version**: 1.11.0 | **Ratified**: 2026-10-14 | **Last Amended**: 2026-11-18
+**Version**: 1.12.0 | **Ratified**: 2026-10-14 | **Last Amended**: 2026-12-10

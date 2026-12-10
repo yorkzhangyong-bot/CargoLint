@@ -226,7 +226,8 @@ fields and totals.
 - "5 nearest eligible rulings" are the k nearest eligible EBTI rulings of the HS-6 gate (constitution 1.5.0: k = 5,
   vote share 0.5, similarity floor 0.40). The override uses the same rulings and adds no new search.
 - The override does not use the model's confidence: the chosen candidate's own estimate is not a routing input, as
-  constitution 1.5.0 states for both layers.
+  constitution 1.5.0 states for both layers. Since constitution 1.12.0 (feature 026) it is one: the chosen candidate's
+  confidence must be at or above the confidence floor, or the line goes to review.
 - "The rulings agree on a code outside the top-3" uses the same OVERRIDE_MIN as the override.
 - HS6_OVERRIDE ships on, at OVERRIDE_MIN 5, after the evals (T027). Each eval compared the switch on and off from
   the same stored model answers. At 5 they met SC-001 to SC-003: right end to end 67 → 69 of 120, the HS-6 eval's
