@@ -10,7 +10,7 @@ from tests.ui import harness as h
 
 pytestmark = pytest.mark.integration
 
-CLEAR = "Brake pads for bicycles, steel"                 # recorded: OK judgement, 8714.91 at 92 %, the floor
+CLEAR = "Brake pads for bicycles, steel"                 # recorded: OK judgement, 8714.91 at 95 %, the floor
 NO_MOTOR = "Plastic toy cars without a motor"            # recorded: OK, 9503.00 at 95 %, CN-8 95030095 at 95 %
 
 

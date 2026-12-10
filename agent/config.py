@@ -36,9 +36,10 @@ DEFAULT_THRESHOLD = 85              # auto-accept at either layer, only when no 
 THRESHOLD_MIN = 60
 THRESHOLD_MAX = 99
 ASK_FLOOR = 50                      # kept, but no longer routes: a vague line always asks the shipper (2026-11-19)
-DEFAULT_AUTO_ACCEPT_FLOOR = 92      # feature 026 (constitution 1.12.0): an HS-6 auto-accept by the ruling vote or the
+DEFAULT_AUTO_ACCEPT_FLOOR = 95      # feature 026 (constitution 1.12.0): an HS-6 auto-accept by the ruling vote or the
                                     # override also needs the decided candidate's confidence at or above it (exactly it
-                                    # passes); CARGOLINT_AUTO_ACCEPT_FLOOR overrides it, 0 to 100
+                                    # passes); CARGOLINT_AUTO_ACCEPT_FLOOR overrides it, 0 to 100. 95, not 92: two wrong
+                                    # auto-accepts sat at exactly 92 in iteration 34 (step 3, 2026-12-10)
 AUTO_ACCEPT_FLOOR_MAX = 100
 
 # CN-8 gate (feature 006, constitution 1.4.0): the vote of the nearest eligible EBTI rulings, each counted once. It is

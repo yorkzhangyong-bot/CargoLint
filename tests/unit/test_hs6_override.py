@@ -163,7 +163,7 @@ def lamp_vote(at_2, candidates=LAMP):
     return R.hs6_ruling_vote(at("9405.21", *countries[:at_2]) + at("8543.70", *countries[at_2:]), candidates)
 
 
-def lamp_cands(store, codes=LAMP, confidences=(95, 92, 20)):   # feature 026: candidate 2 at the floor, 92
+def lamp_cands(store, codes=LAMP, confidences=(98, 95, 20)):   # feature 026: candidate 2 at the floor, 95
     return [Candidate(code=code, subheading_text=store.index.subheading_text(code), confidence=conf,
                       rationale=f"matches {code}") for code, conf in zip(codes, confidences)]
 

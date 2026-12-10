@@ -60,19 +60,20 @@ def test_upload_flow_end_to_end(fake_llm, kb, memory_store, scripted):
     assert len(store.lines) == 12 and all(l.current.status == LineStatus.checked for l in store.lines)
     assert store.shipment.shipper.name == "Yiwu Hengfa Trading" and store.shipment.shipper.known is True
     assert store.shipment.origin == "Shanghai" and store.shipment.mode == "LCL"
-    # feature 004, decision 3: "Plastic toy cars" (line 6) now asks the shipper whether a motor is fitted; the vague rule
-    # of 2026-11-19: "Furniture" (line 9, vague at 58) asks the shipper too. Feature 026 (step 1b): no ruling votes in this
-    # knowledge base, so the fallback needs the floor of 92: the earphones (line 8, 91) and the phone cases (line 12, 88)
-    # go to review
-    assert result.counts == {"auto_accept": 4, "review": 3, "ask_shipper": 5, "needs_action": 8, "accepted": 4, "cn8_to_confirm": 0,
+    # the vague rule of 2026-11-19: "Furniture" (line 9, vague at 58) asks the shipper. Feature 026: no ruling votes in this
+    # knowledge base, so the fallback needs the floor of 95 (step 3; 92 in step 1b): the T-shirts (line 5, 94), the toy
+    # cars (line 6, 93), the earphones (line 8, 91), the O-rings (line 11, 92) and the phone cases (line 12, 88) go to
+    # review. Feature 004's motor question for the toy cars (decision 3) comes once their HS-6 is decided
+    # (tests/integration/test_classify_cn8.py)
+    assert result.counts == {"auto_accept": 2, "review": 6, "ask_shipper": 4, "needs_action": 10, "accepted": 2, "cn8_to_confirm": 0,
                              "taric_to_confirm": 0}   # no snapshot in this knowledge base: every line is not_loaded
     toys = store.get_line(6)
-    assert toys.current.cn8.question == "Ask the shipper for: whether the toy cars incorporate a motor"
-    assert store.effective_route(toys) == "ask_shipper" and "motor" in toys.current.route_reason
+    assert toys.current.cn8 is None and store.effective_route(toys) == "review"
+    assert toys.current.route_reason == "below the auto-accept floor (93 < 95)"
     assert store.get_line(10).current.cn8.cn8 == "87149110" and store.get_line(12).current.cn8 is None   # 12: HS-6 to decide
     assert not store.cn8_pending(store.get_line(10))                   # no ruling offline: written at 95
     assert store.get_line(10).current.taric.rule.value == "not_loaded"
-    assert store.get_line(6).current.taric is None                     # an open CN-8 question: no CN-8, no TARIC step
+    assert store.get_line(6).current.taric is None                     # its HS-6 to decide: no CN-8, no TARIC step
     assert_no_unconfirmed_writes(store)
     assert store.get_line(1).current.candidates[0].history_only is True  # shipper history used for "Parts"
     assert all(s.run_by == "agent" for s in result.check_run.steps)
@@ -81,7 +82,7 @@ def test_upload_flow_end_to_end(fake_llm, kb, memory_store, scripted):
 
     store.set_decision(2, Decision(route=DecisionRoute.accepted, decided_code="9405.21"))
     assert store.get_line(2).current.decision.chosen_how == ChosenHow.top
-    assert store.counts() == {"auto_accept": 4, "review": 2, "ask_shipper": 5, "needs_action": 7, "accepted": 5, "cn8_to_confirm": 0,
+    assert store.counts() == {"auto_accept": 2, "review": 5, "ask_shipper": 4, "needs_action": 9, "accepted": 3, "cn8_to_confirm": 0,
                               "taric_to_confirm": 0}
 
 

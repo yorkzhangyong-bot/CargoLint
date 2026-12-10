@@ -141,7 +141,7 @@ def test_no_generic_texts_on_the_sample():
 def test_long_status_texts_are_cut_but_lock_reasons_are_not(kb):
     store = h._store()
     n = h._clear(store, kb, "Plastic toy cars", "塑料玩具车")
-    h._classify(store, n, [("9503.00", 93)])
+    h._classify(store, n, [("9503.00", 95)])
     attribute = "whether the goods are made of steel, aluminium, plastics or several of these materials"
     h._cn8(store, n, "9503.00", None, attribute=attribute, question=f"Ask the shipper for: {attribute}")
     s = view.line_status(store, store.get_line(n))
@@ -422,7 +422,7 @@ def test_cn8_rows_show_the_whole_label_path(states):
 def test_cn8_rows_confidence_and_precedent_only_on_a_chosen_estimate(states, kb):
     from agent.schemas import Cn8Choice, Precedent
 
-    store, n = one_line(kb, "Plastic toy figures", [("9503.00", 92)])
+    store, n = one_line(kb, "Plastic toy figures", [("9503.00", 95)])
     ruling = Precedent(reference="DE-TOY-0001", member_state="DE", code="9503009590")
     store.set_cn8_result(n, Cn8Choice(hs6="9503.00", options=store.index.cn8_lines("9503.00"), cn8="95030095",
                                       confidence=70, precedent=ruling))
@@ -488,9 +488,9 @@ def test_change_forms(states, name, forms):
 
 @pytest.mark.parametrize("name, kind, first, second", [
     ("review", "a_hs6", "matches the subheading 9405.21",
-     "Top candidate leads (58 %) but is under the 92 % auto-accept floor, so you decide. TARIC runs after your pick."),
+     "Top candidate leads (58 %) but is under the 95 % auto-accept floor, so you decide. TARIC runs after your pick."),
     ("ready_to_accept", "a_hs6", "matches the subheading 8452.90",
-     "Top candidate leads (92 %), but this line was flagged before its update, so it needs your confirmation. TARIC runs "
+     "Top candidate leads (95 %), but this line was flagged before its update, so it needs your confirmation. TARIC runs "
      "after your pick."),
     ("no_candidate", "a_hs6", "", "No valid candidate was found. Type the HS-6 code, or ask the shipper what the goods are."),
     ("cn8_pending", "a_cn8", "The HS-6 is 9503 00; its subheading has 19 CN-8 lines.",
@@ -503,17 +503,17 @@ def test_change_forms(states, name, forms):
      "CN-8."),
     ("taric_missing", "a_cn8", "The HS-6 is 9503 00; its subheading has 19 CN-8 lines.",
      "The TARIC step did not finish for this CN-8. Confirm it to look up TARIC again."),
-    ("ready", "a_change", "Decided: HS-6 9617 00, auto-accepted at 92 % · CN-8 9617 00 00, single CN-8 line · TARIC not "
+    ("ready", "a_change", "Decided: HS-6 9617 00, auto-accepted at 95 % · CN-8 9617 00 00, single CN-8 line · TARIC not "
      "available", "Pick another code to override it. The later steps run again after your pick."),
-    ("accepted", "a_change", "Decided: HS-6 9617 00, auto-accepted at 92 %, accepted by you · CN-8 9617 00 00, confirmed "
+    ("accepted", "a_change", "Decided: HS-6 9617 00, auto-accepted at 95 %, accepted by you · CN-8 9617 00 00, confirmed "
      "by you · TARIC not available", "Pick another code to override it. The later steps run again after your pick."),
-    ("ready_taric", "a_change", "Decided: HS-6 7318 15, auto-accepted at 92 % · CN-8 7318 15 68, written by rule at a model "
+    ("ready_taric", "a_change", "Decided: HS-6 7318 15, auto-accepted at 95 % · CN-8 7318 15 68, written by rule at a model "
      "estimate of 95 % · "
      "TARIC-10 7318 15 68 00, auto-completed", "Pick another code to override it. The later steps run again after your pick."),
-    ("accepted_taric", "a_change", "Decided: HS-6 7318 15, auto-accepted at 92 %, accepted by you · CN-8 7318 15 58, "
+    ("accepted_taric", "a_change", "Decided: HS-6 7318 15, auto-accepted at 95 %, accepted by you · CN-8 7318 15 58, "
      "confirmed by you · TARIC-10 7318 15 58 10, confirmed by you",
      "Pick another code to override it. The later steps run again after your pick."),
-    ("ready_not_loaded", "a_change", "Decided: HS-6 9617 00, auto-accepted at 92 % · CN-8 9617 00 00, single CN-8 line · "
+    ("ready_not_loaded", "a_change", "Decided: HS-6 9617 00, auto-accepted at 95 % · CN-8 9617 00 00, single CN-8 line · "
      "TARIC not loaded", "Pick another code to override it. The later steps run again after your pick."),
 ])
 def test_explain_a(states, name, kind, first, second):
@@ -524,7 +524,7 @@ def test_explain_a(states, name, kind, first, second):
 def test_explain_a_a_ruling_against_the_cn8(kb):
     from agent.schemas import Cn8Choice, Precedent
 
-    store, n = one_line(kb, "Plastic toy figures", [("9503.00", 92)])
+    store, n = one_line(kb, "Plastic toy figures", [("9503.00", 95)])
     ruling = Precedent(reference="DE-TOY-0001", member_state="DE", code="9503007590")
     store.set_cn8_result(n, Cn8Choice(hs6="9503.00", options=store.index.cn8_lines("9503.00"), cn8="95030095",
                                       confidence=95, precedent=ruling))
@@ -536,7 +536,7 @@ def _voted_toys(kb, cn8, gate, written_by=None, majority="95030075"):
     """A toy line whose five nearest rulings voted: three at 9503 00 75 (XI, IE, FR), two at 9503 00 95 (DE, FR)."""
     from agent.schemas import Cn8Choice, VoteCode
 
-    store, n = one_line(kb, "Plastic toy figures", [("9503.00", 92)])
+    store, n = one_line(kb, "Plastic toy figures", [("9503.00", 95)])
     store.set_cn8_result(n, Cn8Choice(hs6="9503.00", options=store.index.cn8_lines("9503.00"), cn8=cn8, confidence=95,
                                       written_by=written_by, gate_reason=gate, majority_cn8=majority, majority_share=0.6,
                                       competing=[VoteCode(cn8="95030075", countries=["XI", "IE", "FR"]),
@@ -563,7 +563,7 @@ def test_feature_006_a_cn8_the_vote_wrote_says_how_many_rulings_agree(kb):
 
     store, line = _voted_toys(kb, "95030075", Cn8Gate.vote_agrees, WrittenBy.rule)
     assert view.explain_a(store, line, "a_change")[0].startswith(
-        "Decided: HS-6 9503 00, auto-accepted at 92 % · CN-8 9503 00 75, written by rule, 3 of 5 nearest rulings agree")
+        "Decided: HS-6 9503 00, auto-accepted at 95 % · CN-8 9503 00 75, written by rule, 3 of 5 nearest rulings agree")
 
 
 @pytest.mark.parametrize("code, how", [("9405.21", "confirmed by you"), ("8543.70", "chosen by you"),
@@ -577,7 +577,7 @@ def test_explain_a_who_decided_the_hs6(kb, code, how):
 
 
 # --------------------------------------------------------------------------- feature 008: the precedent override
-LAMP = [("8543.70", 95), ("9405.21", 92), ("9403.60", 20)]       # the rulings sit at candidate 2, at the floor (026)
+LAMP = [("8543.70", 98), ("9405.21", 95), ("9403.60", 20)]       # the rulings sit at candidate 2, at the floor (026)
 FOUR_AT_2 = [("9405.21", "IE"), ("9405.21", "DE"), ("9405.21", "DE"), ("9405.21", "FR"), ("8543.70", "NL")]
 
 
@@ -732,7 +732,7 @@ def test_explain_b(kb):
     frames = store.get_line(nos["taric_many"])
     assert view.explain_b(store, frames, taric_view_of(store, kb, frames.line_no))[0].startswith("CN-8 is 8714 91 10 (Frames).")
     kb2 = h.make_kb("sample")                                                            # 8518 30: one CN-8 line
-    s2, n2 = one_line(kb2, "Wireless Bluetooth earphones", [("8518.30", 92)])
+    s2, n2 = one_line(kb2, "Wireless Bluetooth earphones", [("8518.30", 95)])
     h._cn8(s2, n2, "8518.30", "85183000", conf=100)
     h._taric(s2, kb2, n2)
     line2 = s2.get_line(n2)
@@ -857,18 +857,18 @@ def row_of(states, name, selected=None):
     ("review", "Review", "orange", "LED台灯 USB供电 / LED desk lamp, USB powered", "9405.21", None, "58%"),
     ("no_candidate", "Review", "orange", "无线蓝牙耳机 / Wireless Bluetooth earphones", "—", None, "—"),
     ("ready", "Ready", "green", "不锈钢保温杯 500ml / Stainless steel vacuum flask, 500 ml", "9617 00 00",
-     "TARIC not available", "92%"),
+     "TARIC not available", "95%"),
     ("accepted", "Accepted", "green", "不锈钢保温杯 500ml / Stainless steel vacuum flask, 500 ml", "9617 00 00",
-     "TARIC not available", "92%"),
+     "TARIC not available", "95%"),
     ("accepted_taric", "Accepted", "green", "不锈钢六角螺栓 / Stainless steel hexagon bolts, threaded", "7318 15 58 10",
-     None, "92%"),
+     None, "95%"),
     ("ics2_term", "Ask shipper", "red", "needs material, product name and use", "8714.91", None, "41%"),
     ("vague_close", "Ask shipper", "red", "needs material, product name and use", "3924.90", None, "41%"),
     ("failed", "Ask shipper", "red", "check failed", "—", None, "—"),
     ("unreadable", "Ask shipper", "red", "needs a readable description", "—", None, "—"),
-    ("cn8_question", "Ask shipper", "red", "needs: whether the toy cars incorporate a motor", "9503.00", None, "93%"),
+    ("cn8_question", "Ask shipper", "red", "needs: whether the toy cars incorporate a motor", "9503.00", None, "95%"),
     ("sent", "Ask shipper", "red", "needs: what exactly the goods are", "3924.10", None, "60%"),
-    ("taric_question", "Ask shipper", "red", "needs: which TARIC subdivision applies", "7318.15", None, "92%"),
+    ("taric_question", "Ask shipper", "red", "needs: which TARIC subdivision applies", "7318.15", None, "95%"),
     ("pending", "Checking…", "gray", "Ceramic coffee mugs", "—", None, "—"),
 ])
 def test_row_row_of(states, name, badge, colour, need, code, note, conf):
@@ -890,7 +890,7 @@ def test_an_overridden_line_shows_the_chosen_candidate(kb):              # featu
     store, nos = h.store_with("hs6_override", kb=kb, hs6_override_min=4)
     line = store.get_line(nos["hs6_override"])
     c = view.row_cells(store, line, view.line_status(store, line))
-    assert (c.badge, c.code, c.note, c.conf) == ("Ready", "9405 21 40", "TARIC not available", "92%")
+    assert (c.badge, c.code, c.note, c.conf) == ("Ready", "9405 21 40", "TARIC not available", "95%")
 
 
 @pytest.mark.parametrize("name, group", [("ics2_term", 0), ("failed", 0), ("review", 1), ("taric_two", 1), ("ready", 2),

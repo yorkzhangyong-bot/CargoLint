@@ -50,7 +50,7 @@ RECORDED: dict[str, dict[str, Any]] = {
         "Plastic toy cars without a motor": {"candidates": [
             {"code": "9503.00", "confidence": 95, "rationale": "toys, without a motor", "history_only": False}]},
         "Brake pads for bicycles, steel": {"candidates": [
-            {"code": "8714.91", "confidence": 92, "rationale": "parts of bicycles", "history_only": False}]},   # 026
+            {"code": "8714.91", "confidence": 95, "rationale": "parts of bicycles", "history_only": False}]},   # 026
         "Spare parts": {"candidates": [
             {"code": "8714.91", "confidence": 41, "rationale": "could be bicycle parts", "history_only": False},
             {"code": "8487.90", "confidence": 39, "rationale": "machinery parts", "history_only": False},
@@ -210,7 +210,7 @@ def build_state(store: LineStore, kb: Any, state: str) -> int:
         return _add(store, "", unreadable=True)
     if state == "cn8_question":
         n = _clear(store, kb, "Plastic toy cars", "塑料玩具车")
-        _classify(store, n, [("9503.00", 93)])
+        _classify(store, n, [("9503.00", 95)])
         _cn8(store, n, "9503.00", None, attribute="whether the toy cars incorporate a motor",
              question="Ask the shipper for: whether the toy cars incorporate a motor")
         return n
@@ -225,7 +225,7 @@ def build_state(store: LineStore, kb: Any, state: str) -> int:
         return n
     if state == "cn8_error":
         n = _clear(store, kb, "Cotton T-shirts, knitted", "纯棉针织T恤")
-        _classify(store, n, [("6109.10", 94)])
+        _classify(store, n, [("6109.10", 95)])
         _cn8(store, n, "6109.10", None, error="invalid output after one retry")
         return n
     if state == "review":
@@ -237,7 +237,7 @@ def build_state(store: LineStore, kb: Any, state: str) -> int:
         n = _clear(store, kb, "Spare parts")
         store.add_version(n, LineVersion(created_by=CreatedBy.shipper_reply, text_en="Steel bobbin cases for industrial sewing machines"))
         _check(store, kb, n)
-        _classify(store, n, [("8452.90", 92), ("8452.30", 5)])   # feature 026: no ruling votes, so at the floor
+        _classify(store, n, [("8452.90", 95), ("8452.30", 5)])   # feature 026: no ruling votes, so at the floor
         return n
     if state == "no_candidate":
         n = _clear(store, kb, "Wireless Bluetooth earphones", "无线蓝牙耳机")
@@ -245,7 +245,7 @@ def build_state(store: LineStore, kb: Any, state: str) -> int:
         return n
     if state in ("cn8_missing", "cn8_pending", "taric_missing"):
         n = _clear(store, kb, "Plastic toy figures")
-        _classify(store, n, [("9503.00", 92)])
+        _classify(store, n, [("9503.00", 95)])
         if state == "cn8_pending":
             _cn8(store, n, "9503.00", "95030095", conf=70, written=False)
         elif state == "taric_missing":
@@ -253,7 +253,7 @@ def build_state(store: LineStore, kb: Any, state: str) -> int:
         return n
     if state in ("taric_two", "taric_one_td", "ready_taric", "accepted_taric"):
         n = _clear(store, kb, "Stainless steel hexagon bolts, threaded", "不锈钢六角螺栓")
-        _classify(store, n, [("7318.15", 92)])
+        _classify(store, n, [("7318.15", 95)])
         _cn8(store, n, "7318.15", "73181568" if state in ("taric_one_td", "ready_taric") else "73181558", conf=95)
         _taric(store, kb, n)
         if state == "accepted_taric":
@@ -270,7 +270,7 @@ def build_state(store: LineStore, kb: Any, state: str) -> int:
         return n
     if state in ("ready", "accepted", "ready_not_loaded"):
         n = _clear(store, kb, "Stainless steel vacuum flask, 500 ml", "不锈钢保温杯 500ml")
-        _classify(store, n, [("9617.00", 92)])
+        _classify(store, n, [("9617.00", 95)])
         _cn8(store, n, "9617.00", "96170000", conf=100)
         if state == "ready_not_loaded":
             store.set_taric_result(n, TaricOutcome(origin=store.shipment.taric_origin, rule=TaricRule.not_loaded))
@@ -283,7 +283,7 @@ def build_state(store: LineStore, kb: Any, state: str) -> int:
         n = _clear(store, kb, "LED desk lamp, USB powered", "LED台灯 USB供电")   # store with the switch on
         vote = Hs6Vote(majority="9405.21", majority_share=0.8, candidate=2,
                        competing=[("9405.21", ["IE", "DE", "DE", "FR"]), ("8543.70", ["NL"])])
-        _classify(store, n, [("8543.70", 95), ("9405.21", 92), ("9403.60", 20)], hs6_vote=vote,   # 026: candidate 2
+        _classify(store, n, [("8543.70", 98), ("9405.21", 95), ("9403.60", 20)], hs6_vote=vote,   # 026: candidate 2
                   ruling_scope=RulingScope(chapters=["85", "94"], not_indexed=[]))
         if state == "hs6_override_cn8":   # the CN-8 left to confirm: "Pick: CN-8"
             _cn8(store, n, "9405.21", "94052140", conf=70, written=False)
