@@ -62,3 +62,9 @@
   120-line set's acceptance from iteration 33 plus one confirmation run (SC-004, SC-010, a deliberate cost
   choice); step 2's runs with a cap of $1.15 (FR-020). The checklist still passes; `scripts/check_spec.py` counts
   twenty FR and ten SC identifiers.
+- Updated on 2026-12-10 for step 3 at the author's request: the default floor is 95 (FR-013, with the reason and the
+  note that Gemini 3.8 Flash's confidences are discrete; FR-014, SC-008, User Story 4, an edge case and the
+  assumptions); SC-004 and SC-010 are measured at 95 by offline replay, with no model call (FR-021); the step 2 and
+  step 3 results in the Background; constitution 1.12.0's amendment entry corrected through `/speckit-constitution`;
+  feature 001's FR-020 note follows. The checklist still passes; `scripts/check_spec.py` counts twenty-one FR and ten
+  SC identifiers.

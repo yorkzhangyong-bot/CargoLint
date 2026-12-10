@@ -84,3 +84,17 @@ data. Suggested order: 20 and 21 together, then 22, then 23; 24 and 25 can run i
 24. **Stale precedent filter.** The HSCodeComp paper finds outdated codes are a major error source for agents. Drop BTIs that are expired or invalidated, and rulings whose code no longer exists in CN 2026, from the store build; report how many were removed, logged at build time and recorded in `data/SOURCES.md`.
 
 25. **Realistic outside set.** The 120-line set is customs-written ruling text; the realistic sets are small (outside 14 lines, coolant 9). The HSCodeComp paper's real errors come from marketing noise ("Aesthetic", "Korean Stationery") and from a title contradicting an attribute ("Nitrile" in the title, "Material: PVC" in the attributes). Grow the outside set with lines of this kind, labelled the way the paper did: two people label each line independently and a third settles disagreements. A candidate source of noisy product texts is the HSCodeComp dataset itself (https://huggingface.co/datasets/ATH-MaaS/HSCodeComp, 632 rows, Apache-2.0); its labels are US HTSUS codes, so only the first 6 digits compare, any line used must be re-labelled for EU CN, and its rulings stay out of the store. Check the dataset card before showing its listing texts in the public demo. People's time; eval runs need approval.
+
+Items 27–32 come from feature 026 (2026-12-10); number 26 is the feature itself.
+
+27. **More generic product nouns.** Candidates for `data/rules/generic_product_nouns.json`, which holds 冷却液 only (feature 026, FR-019), each needing the author's decision and an evaluation line: 润滑油/润滑剂 and 切削液 (2710.19 or 3403), 防冻液 (3820.00 or 2905.31), 清洗剂/清洁剂 (3402, 3405 or 3808.94), 胶水/胶粘剂 (3506, 3505 or 3214), and English nouns such as "coolant" for bilingual lines like "冷却液 / Coolant".
+
+28. **429 retry in the evaluation harness.** Retry OpenRouter's upstream 429 ("temporarily rate-limited upstream") with backoff in `tests/eval/hs6_eval.py`, as feature 026's temporary cost guard did (6 retries, 5–60 s); today a 429 fails the line, and step 2 discarded two coolant attempts ($0.1121) for it.
+
+29. **Vagueness-only evaluation mode.** Re-run only the vagueness judgement on a stored run's rankings, for about $0.28 over the three sets against about $1.34 for a full re-run. The flags are exact; codes and routes are approximate, as the flag and its reason go into the ranking prompt (`tools/classify_hs6.py:240–242`) and cap a vague line's confidence at 59, so lines whose flag changes need re-ranking (about $0.0025 per line-run).
+
+30. **Prompt caching: move the reason line.** Put the ranking prompt's `Description check: <FLAG> — <reason>` line after the candidates, so that runs of the same line share a longer cacheable start: up to about $0.40 saved per full re-run of the three sets; it changes the prompt, so it needs its own evaluation.
+
+31. **Agent-turn cost counted twice.** Structured calls inside an agent turn are counted by the agent's usage callback (`agent/agent.py:164–173`) and again by the tool client's usage sink (`tools/common.py:52`); count each call once. Predates feature 026.
+
+32. **Price table at the charged price.** `data/model_prices.json` lists Gemini 3.8 Flash at $0.825/$4.125 per million tokens, but OpenRouter charged $0.75/$3.75 (Google AI Studio) in feature 026's runs, so the cost figures run about 10 % high; use the charged price or each call's `usage.cost`.

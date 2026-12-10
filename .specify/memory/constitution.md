@@ -477,10 +477,10 @@ to depart from; MAY is optional.
   metal-working coolants in chapters 27 and 34, have rulings to retrieve; the rebuilt store holds
   123,531 valid rulings in 95 chapters of the extract of 2026-11-18. Principle IV and every other
   text are unchanged.
-- 1.12.0 (2026-12-09): the confidence floor at the HS-6 (feature 026; Principles I and VII, and
+- 1.12.0 (2026-12-10): the confidence floor at the HS-6 (feature 026; Principles I and VII, and
   the UI Design Contract's Rules line). An auto-accept that the ruling vote or the precedent
   override decided also needs the decided candidate's confidence at or above the floor
-  (`CARGOLINT_AUTO_ACCEPT_FLOOR`, default 92), or the line goes to `review`; when no eligible
+  (`CARGOLINT_AUTO_ACCEPT_FLOOR`, default 95), or the line goes to `review`; when no eligible
   ruling votes, the fallback needs the higher of the threshold and the floor. This closes
   Principle I's open question on the fallback, which stays, bounded by the floor. Reason: feature
   026's threshold analysis, the test with another model that Principle I called for
@@ -492,8 +492,11 @@ to depart from; MAY is optional.
   override off, Gemini 2.5 Flash had given every HS-6 it auto-accepted a confidence of 95 or 98,
   so no floor could separate right from wrong; Gemini 3.8 Flash spreads its confidence from 55 to
   98, and 7 of its 15 wrong auto-accepts over three runs were below 85, against 9 of its 196 right
-  ones. The floor of 92, replayed on the stored answers (iteration 33), leaves 1 wrong auto-accept
-  by majority and at most 2 in any run, override off and on, and keeps 55 of 66 right
-  auto-accepts; the fallback's bound changes nothing there, as every line had a vote.
+  ones. The default was first 92 (2026-12-09): replayed on the stored answers (iteration 33) it
+  left 1 wrong auto-accept by majority and at most 2 in any run, but step 2's one new run
+  (iteration 34) had 3, two of them at exactly 92. The floor of 95, replayed on the stored answers
+  (iteration 35), leaves 1 wrong auto-accept by majority and 1 in every run, override off and on
+  (`MTBTI2025-011`, at 95 in every run), and keeps 48 of 66 right auto-accepts; the fallback's
+  bound changes nothing there, as every line had a vote.
 
-**Version**: 1.12.0 | **Ratified**: 2026-10-14 | **Last Amended**: 2026-12-09
+**Version**: 1.12.0 | **Ratified**: 2026-10-14 | **Last Amended**: 2026-12-10
