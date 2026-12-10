@@ -37,10 +37,12 @@ def default_ask_for(kind: FlagKind | str) -> list[str]:
 
 
 class RuleSet:
-    def __init__(self, firm: RuleList, ics2_lists: list[RuleList], aliases: list[Alias]) -> None:
+    def __init__(self, firm: RuleList, ics2_lists: list[RuleList], aliases: list[Alias],
+                 generic: RuleList | None = None) -> None:
         self.firm = firm
         self.ics2_lists = ics2_lists
         self.aliases = aliases
+        self.generic = generic   # feature 026: the generic product nouns, None without the list
         self.terms = _terms(self)
 
     @classmethod
@@ -56,7 +58,9 @@ class RuleSet:
         p = d / "ics2_aliases.json"
         if p.exists():
             aliases = [Alias.model_validate(e) for e in json.loads(p.read_text(encoding="utf-8")).get("entries", [])]
-        return cls(firm, ics2, aliases)
+        p = d / "generic_product_nouns.json"
+        generic = RuleList.model_validate(json.loads(p.read_text(encoding="utf-8"))) if p.exists() else None
+        return cls(firm, ics2, aliases, generic)
 
     def caption_facts(self) -> dict:
         return {
@@ -77,7 +81,8 @@ class RuleSet:
 
 def _source_for(list_name: str) -> RuleSource:
     return {"firm_stop_words": RuleSource.firm_stop_words, "ics2_unacceptable": RuleSource.ics2_unacceptable,
-            "ics2_stop_words": RuleSource.ics2_stop_words}.get(list_name, RuleSource.ics2_unacceptable)
+            "ics2_stop_words": RuleSource.ics2_stop_words,
+            "generic_product_nouns": RuleSource.generic_product_nouns}.get(list_name, RuleSource.ics2_unacceptable)
 
 
 # --------------------------------------------------------------------------- matching on the goods name (feature 007)
@@ -209,8 +214,8 @@ def check_rules(text_zh: str, text_en: str, rules: RuleSet) -> RuleMatch | None:
     when it is nothing but listed terms and filler words and either one term ("Parts", "Various goods") or several that
     nothing else in the description identifies ("Toy cars" alone, not "Toy cars, plastic"), or when there is no goods
     name and a listed term appears in the description. The flag cites the first term found, the firm list first
-    (Stop-word), then the ICS2 lists and the bilingual aliases (Vague). Returns None when no rule matches (judgement
-    follows in the tool)."""
+    (Stop-word), then the ICS2 lists and the bilingual aliases (Vague). With no listed term, feature 026's generic
+    product nouns follow (generic_noun_match). Returns None when no rule matches (judgement follows in the tool)."""
     name_zh, name_en = goods_name(text_zh), goods_name(text_en)
     named = bool(name_zh or name_en)
     scope = f"{name_zh} {name_en}" if named else f"{text_zh or ''} {text_en or ''}"
@@ -230,7 +235,7 @@ def check_rules(text_zh: str, text_en: str, rules: RuleSet) -> RuleMatch | None:
         if found and first is None:
             first = t
     if first is None:
-        return None
+        return generic_noun_match(text_zh, text_en, rules)
     if named:
         rest = [w for w, c in zip(words, covered) if not c and w[0].isalpha() and len(w) > 1 and w not in FILLER]
         for filler in CJK_FILLER:
@@ -244,6 +249,30 @@ def check_rules(text_zh: str, text_en: str, rules: RuleSet) -> RuleMatch | None:
     rl = first.rule_list
     return RuleMatch(kind=first.kind, rule_source=_source_for(rl.list), matched_term=first.matched_term, list_name=rl.list,
                      source_doc=rl.source_doc, source_date=rl.source_date, reason=first.reason)
+
+
+def _bare(text: str) -> str:
+    """A text without its spaces and punctuation, in lower case: what a generic product noun is compared with."""
+    return re.sub(r"[\W_]+", "", (text or "").lower())
+
+
+def generic_noun_match(text_zh: str, text_en: str, rules: RuleSet) -> RuleMatch | None:
+    """Feature 026 (step 2): a line that is only a generic product noun, a noun whose HS-6 depends on a composition or
+    use it does not state, is Vague by rule, as feature 001's FR-008 lists are: each language half of the description
+    is empty or a noun of the list, spaces and punctuation aside ("冷却液", "冷却液。"). A noun the rest of the line
+    qualifies ("发动机冷却液", "冷却液，乙二醇型") is left to the judgement. None without the list."""
+    rl = rules.generic
+    if rl is None:
+        return None
+    nouns = {_bare(e.term): e.term for e in rl.entries}
+    halves = [b for b in (_bare(text_zh), _bare(text_en)) if b]
+    if not halves or any(b not in nouns for b in halves):
+        return None
+    term = nouns[halves[0]]
+    return RuleMatch(kind=FlagKind.vague, rule_source=_source_for(rl.list), matched_term=term, list_name=rl.list,
+                     source_doc=rl.source_doc, source_date=rl.source_date,
+                     reason=f"\"{term}\" alone is on the generic product nouns list: its HS code depends on a composition "
+                            "or use the line does not state")
 
 
 def is_pure_stop_word(text_zh: str, text_en: str, match: RuleMatch | None, rules: RuleSet) -> bool:

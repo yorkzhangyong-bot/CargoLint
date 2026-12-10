@@ -1,0 +1,44 @@
+{
+  "note": "Backlog item 22, step 1b. Note texts for the note-text upper-bound test, following item 21 (family-exclusion baseline, docs/reports/021-family-excl.md). Step 1's heading-text notes for 6212, 9619 and 6307 were dropped or replaced: those heading texts are already shown to the model in the nomenclature chunk (ch.text[:900]) for each candidate subheading, so they add no signal. A note is kept only where a genuine EU interpretive text (a CN Explanatory Note, or the reasoning of an EU classification regulation) states the deciding rule. Pet-toys (CNEN to heading 9503) and paper-yarn baskets (Regulation (EU) 2019/927) qualify. Bikini-tops and period-pants were dropped: their rulings decide on the heading/subheading text plus a WCO Harmonised System Explanatory Note (bikini: 'Notes to Chapter 62' + text of 6212; period-pants: 'THE HSEN TO HEADING 9619' + text of 9619 00 50), with no EU CN interpretive note found, so only heading text or a WCO note exists.",
+  "source_and_reuse": "Note texts are quoted verbatim from official EU sources only: the Explanatory Notes to the Combined Nomenclature of the European Union (OJ C 119, 29.3.2019, p. 1, CELEX 52019XC0329(02)) and Commission Implementing Regulation (EU) 2019/927 (OJ L 148, 6.6.2019, p. 19, CELEX 32019R0927). EU law texts are reusable without restriction (Commission Decision 2011/833/EU, CC BY 4.0); source acknowledged.",
+  "notes": [
+    {
+      "id": "paper-baskets-6307",
+      "chapter": "63",
+      "heading": "6307",
+      "right_code": "6307.90",
+      "wrong_code": "4602.90",
+      "deciding_text": "As the paper strips are twisted, they are considered paper yarn (textile yarn) within the meaning of heading 5308. Classification of the article in Chapter 46 is excluded by virtue of Note 1 to Chapter 46 because textile yarns are not considered 'plaiting materials'. Moreover, the yarns are woven together creating a fabric (warp and weft strands). The basket is therefore not an article of paper yarn but an article made of fabric. Made-up textile articles of any textile fabric which are not more specifically described elsewhere in the Nomenclature are classified under Sub-Chapter I of Chapter 63. The article is therefore to be classified under CN code 6307 90 98 as other made-up textile articles.",
+      "oj": "OJ L 148, 6.6.2019, p. 19 (Commission Implementing Regulation (EU) 2019/927, Annex, reasons column (3))",
+      "celex": "32019R0927",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32019R0927",
+      "treatment": [
+        "IEBTIIENEN004-2024-BTI8",
+        "IEBTIIENEN004-2024-BTI5",
+        "IEBTIIENEN004-2024-BTI7"
+      ],
+      "controls": [
+        "IEBTIIENEN004-2026-BTI23"
+      ]
+    },
+    {
+      "id": "pet-toys-6307",
+      "chapter": "63",
+      "heading": "9503",
+      "right_code": "6307.90",
+      "wrong_code": "9503.00",
+      "deciding_text": "This heading does not include: (c) articles which, on account of their design, are intended exclusively for animals (for example, fabric 'mice' containing cat-mint, buffalo hide shoes 'for chewing', plastic bones). See also note 5 to this chapter.",
+      "oj": "OJ C 119, 29.3.2019, p. 1 (Explanatory Notes to the CN, note to heading 9503)",
+      "celex": "52019XC0329(02)",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A52019XC0329%2802%29",
+      "treatment": [
+        "SEBTITV-2026-01096",
+        "CZBTI47/152108/2024-580000-04/01"
+      ],
+      "controls": [
+        "IEBTIIENEN004-2025-BTI38",
+        "IEBTIIENEN004-2026-BTI23"
+      ]
+    }
+  ]
+}

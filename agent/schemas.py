@@ -13,7 +13,7 @@ from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, computed_field, field_validator, model_validator
 
-from agent.config import HS6_VOTE_K, WORDING_MAX_TOKENS
+from agent.config import AUTO_ACCEPT_FLOOR_MAX, DEFAULT_AUTO_ACCEPT_FLOOR, HS6_VOTE_K, WORDING_MAX_TOKENS
 
 CODE_PATTERN = r"^\d{4}\.\d{2}$"
 CODE_RE = re.compile(CODE_PATTERN)
@@ -39,6 +39,7 @@ class RuleSource(str, Enum):
     firm_stop_words = "firm_stop_words"
     ics2_unacceptable = "ics2_unacceptable"
     ics2_stop_words = "ics2_stop_words"
+    generic_product_nouns = "generic_product_nouns"   # feature 026: a line that is only a listed product noun
     judgement = "judgement"
 
 
@@ -118,6 +119,7 @@ class SourceKind(str, Enum):
     bti = "bti"
     ics2_rule = "ics2_rule"
     firm_rule = "firm_rule"
+    generic_rule = "generic_rule"   # feature 026: the generic product nouns list
     shipper_history = "shipper_history"
 
 
@@ -291,6 +293,8 @@ class Hs6Gate(str, Enum):
                                                 # shipment's hs6_override_min rulings; that candidate is decided
     scoped_veto = "scoped_veto"                 # feature 014a (rule (a), 2026-11-19): the gate passed, but the vote of the
                                                 # candidates' chapters has voters and does not agree on the decided code
+    below_floor = "below_floor"                 # feature 026 (constitution 1.12.0): the vote or the override passed, but
+                                                # the decided candidate's confidence is below the shipment's floor
 
 
 class Hs6Vote(BaseModel):
@@ -466,6 +470,9 @@ class Shipment(BaseModel):
     hybrid_search: bool = True
     hs6_override_min: int | None = Field(default=None, ge=1)   # feature 008: None, the switch is off. Otherwise the agreeing
                                                                # rulings the override needs, 1 to HS6_VOTE_K
+    auto_accept_floor: int = Field(default=DEFAULT_AUTO_ACCEPT_FLOOR, ge=0, le=AUTO_ACCEPT_FLOOR_MAX)   # feature 026:
+                                                               # the confidence floor of the vote's and the override's
+                                                               # auto-accepts
     taric_origin: str = Field(default="CN", pattern=ORIGIN_PATTERN)   # feature 004: the goods' origin for TARIC (not `origin`)
     source: SourceFile | None = None
     origin: str | None = None

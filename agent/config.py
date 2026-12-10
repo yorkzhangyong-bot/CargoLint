@@ -36,6 +36,11 @@ DEFAULT_THRESHOLD = 85              # auto-accept at either layer, only when no 
 THRESHOLD_MIN = 60
 THRESHOLD_MAX = 99
 ASK_FLOOR = 50                      # kept, but no longer routes: a vague line always asks the shipper (2026-11-19)
+DEFAULT_AUTO_ACCEPT_FLOOR = 95      # feature 026 (constitution 1.12.0): an HS-6 auto-accept by the ruling vote or the
+                                    # override also needs the decided candidate's confidence at or above it (exactly it
+                                    # passes); CARGOLINT_AUTO_ACCEPT_FLOOR overrides it, 0 to 100. 95, not 92: two wrong
+                                    # auto-accepts sat at exactly 92 in iteration 34 (step 3, 2026-12-10)
+AUTO_ACCEPT_FLOOR_MAX = 100
 
 # CN-8 gate (feature 006, constitution 1.4.0): the vote of the nearest eligible EBTI rulings, each counted once. It is
 # unweighted by design: the product is not tied to one entry country.
@@ -56,6 +61,10 @@ MAX_SCHEMA_RETRIES = 2
 MAX_TOOL_CALLS = 8
 PER_LINE_TIMEOUT_S = 60
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+DEFAULT_CHAT_MODEL = "google/gemini-3.8-flash"   # CARGOLINT_CHAT_MODEL overrides it
+DEFAULT_REASONING = "low"                        # the lowest effort Gemini 3.8 Flash accepts: it always reasons, at low,
+                                                 # medium or high (OpenRouter's model list, 2026-12-08)
+REASONING_EFFORTS = ("minimal", "low", "medium", "high", "xhigh", "max")   # OpenRouter's reasoning efforts
 
 # Retrieval
 RETRIEVAL_K = 6
@@ -97,8 +106,8 @@ class Settings:
     usd_eur: float
     workers: int
     ocr_min_score: float
-    reasoning_off: bool = True   # feature 006: send OpenRouter's reasoning {"enabled": false}; a model without the
-                                 # parameter needs False (CARGOLINT_REASONING other than "off"), as OpenRouter refuses it
+    reasoning: str = DEFAULT_REASONING   # CARGOLINT_REASONING: an effort of REASONING_EFFORTS, "off" or "model"; what the
+                                         # chat calls send is reasoning_parameter
     hs6_override: bool = True    # feature 008: the precedent override at the HS-6, on since the evals (T027);
                                  # CARGOLINT_HS6_OVERRIDE "off" or "false" turns it off
     query_expansion: bool = False   # feature 009: CARGOLINT_QUERY_EXPANSION "on" adds the model's English queries to
@@ -122,10 +131,22 @@ class Settings:
     customs_wording: bool = False   # feature 014a: CARGOLINT_CUSTOMS_WORDING "on" adds the line's customs wording in the
                                     # store's main language to the HS-6 step's ruling searches (rag/translate.py); off by
                                     # default, and off when feature 014a merges (its spec, FR-026)
+    auto_accept_floor: int = DEFAULT_AUTO_ACCEPT_FLOOR   # feature 026: CARGOLINT_AUTO_ACCEPT_FLOOR, the confidence floor a
+                                                         # new shipment is routed with
 
     @property
     def has_key(self) -> bool:
         return bool(self.api_key)
+
+    @property
+    def reasoning_parameter(self) -> dict | None:
+        """OpenRouter's reasoning parameter on every chat call. An effort sends {"effort": <it>, "exclude": true}: the
+        model reasons, the answer carries no reasoning text, and the reasoning tokens are billed as output. "off" sends
+        {"enabled": false}, for a model that can turn thinking off (feature 006: Gemini 2.5 Flash). "model" sends none,
+        for a model without the parameter, which OpenRouter's require_parameters refuses."""
+        if self.reasoning == "model":
+            return None
+        return {"enabled": False} if self.reasoning == "off" else {"effort": self.reasoning, "exclude": True}
 
 
 def release_name_ok(name: str, kind: str | None = None) -> bool:
@@ -179,9 +200,17 @@ def load_settings(env: dict | None = None) -> Settings:
     rulings = (e.get("CARGOLINT_EBTI_RULINGS") or "5000").strip().lower()
     if rulings != "all" and not (re.fullmatch(r"[0-9]+", rulings) and int(rulings) > 0):
         raise ValueError(f"CARGOLINT_EBTI_RULINGS must be a positive integer or all, not {rulings!r}")
+    reasoning = (e.get("CARGOLINT_REASONING") or "").strip().lower() or DEFAULT_REASONING
+    if reasoning not in ("off", "model") + REASONING_EFFORTS:
+        raise ValueError(f"CARGOLINT_REASONING must be off, model or an effort ({', '.join(REASONING_EFFORTS)}), "
+                         f"not {reasoning!r}")
     wording = (e.get("CARGOLINT_CUSTOMS_WORDING") or "").strip().lower() or "off"
     if wording not in ("on", "off"):
         raise ValueError(f"CARGOLINT_CUSTOMS_WORDING must be on or off, not {wording!r}")
+    floor = (e.get("CARGOLINT_AUTO_ACCEPT_FLOOR") or "").strip() or str(DEFAULT_AUTO_ACCEPT_FLOOR)
+    if not (re.fullmatch(r"[0-9]+", floor) and int(floor) <= AUTO_ACCEPT_FLOOR_MAX):
+        raise ValueError(f"CARGOLINT_AUTO_ACCEPT_FLOOR must be an integer from 0 to {AUTO_ACCEPT_FLOOR_MAX}, "
+                         f"not {floor!r}")
     chapters = (e.get("CARGOLINT_EBTI_CHAPTERS") or "").strip().lower() or "all"
     try:
         parse_chapter_setting(chapters)
@@ -192,13 +221,13 @@ def load_settings(env: dict | None = None) -> Settings:
         api_key=e.get("OPENROUTER_API_KEY") or None,
         http_referer=e.get("OPENROUTER_HTTP_REFERER") or None,
         app_title=e.get("OPENROUTER_APP_TITLE") or "CargoLint",
-        chat_model=e.get("CARGOLINT_CHAT_MODEL") or "google/gemini-2.5-flash",
+        chat_model=e.get("CARGOLINT_CHAT_MODEL") or DEFAULT_CHAT_MODEL,
         embed_model=e.get("CARGOLINT_EMBED_MODEL") or "qwen/qwen3-embedding-8b",
         structured_method=e.get("CARGOLINT_STRUCTURED_METHOD") or "json_schema",
         usd_eur=float(e.get("CARGOLINT_USD_EUR") or 0.92),
         workers=int(e.get("CARGOLINT_WORKERS") or 6),
         ocr_min_score=float(e.get("CARGOLINT_OCR_MIN_SCORE") or 0.6),
-        reasoning_off=(e.get("CARGOLINT_REASONING") or "off") == "off",
+        reasoning=reasoning,
         hs6_override=(e.get("CARGOLINT_HS6_OVERRIDE") or "on").strip().lower() not in ("off", "false"),
         query_expansion=expansion == "on",
         app_password=e.get("CARGOLINT_APP_PASSWORD") or "",
@@ -211,6 +240,7 @@ def load_settings(env: dict | None = None) -> Settings:
         ebti_rulings=rulings,
         ebti_chapters=chapters,
         customs_wording=wording == "on",
+        auto_accept_floor=int(floor),
     )
 
 

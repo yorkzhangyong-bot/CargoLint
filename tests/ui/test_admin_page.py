@@ -104,10 +104,10 @@ def test_the_threshold_reroutes_unconfirmed_lines_only(kb, recorder):
     at = admin_app(store, kb)
     accepted = store.get_line(nos["accepted"]).current.model_dump()
     with h.ModelGuard() as guard:
-        at.slider(key="threshold").set_value(95).run()
-    assert store.shipment.threshold == 95 and guard.calls == 0
+        at.slider(key="threshold").set_value(98).run()
+    assert store.shipment.threshold == 98 and guard.calls == 0
     ready = store.get_line(nos["ready"])
-    assert ready.current.computed_route == Route.review                             # 92 % is under 95 now
+    assert ready.current.computed_route == Route.review                             # 95 % is under 98 now
     assert any(r.change == ChangeKind.threshold_recomputed and r.line_no == nos["ready"] for r in store.shipment.audit)
     assert store.get_line(nos["accepted"]).current.model_dump() == accepted          # the clerk's codes are untouched
     at.toggle(key="hybrid").set_value(False).run()

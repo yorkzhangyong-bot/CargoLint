@@ -23,7 +23,7 @@ from tools.parsers import split_mixed
 STATUS_MAX = 44          # status texts are cut here; lock reasons, questions and reason lines never are
 CLOSE_POINTS = 10        # "too close to call": the top two confidences differ by at most this (research R-16)
 RULE_LABEL = {"ics2_unacceptable": "ICS2 unacceptable term", "ics2_stop_words": "ICS2 stop word",
-              "firm_stop_words": "firm stop word"}
+              "firm_stop_words": "firm stop word", "generic_product_nouns": "generic product noun"}   # 026
 UNLOCK = " — update the description and re-check"
 ASK_FACTS = "Please state the exact product name, the material and the intended use."
 ASK_FACTS_ZH = "请说明确切的产品名称、材质和用途。"
@@ -433,7 +433,9 @@ def explain_a(store: Any, line: Any, kind: str) -> tuple[str, str]:
             return "", "No valid candidate was found. Type the HS-6 code, or ask the shipper what the goods are."
         top = v.candidates[0]
         first = cut(top.rationale, 200)
-        passed, gate = hs6_gate(top.confidence, threshold, v.hs6_vote, store.shipment.hs6_override_min, v.hs6_scoped_vote)
+        floor = store.shipment.auto_accept_floor
+        passed, gate = hs6_gate(top.confidence, threshold, v.hs6_vote, store.shipment.hs6_override_min, v.hs6_scoped_vote,
+                                floor, [c.confidence for c in v.candidates])
         if passed:   # the vote or the threshold accepts it, review only because the line was updated (FR-022)
             why = "this line was flagged before its update" if line.ever_flagged else "this line was updated from the shipper's reply"
             if gate == Hs6Gate.vote_override:   # feature 008: the rulings chose the model's candidate 2 or 3
@@ -455,13 +457,22 @@ def explain_a(store: Any, line: Any, kind: str) -> tuple[str, str]:
         if gate == Hs6Gate.scoped_veto:   # feature 014a (rule (a)): the vote of the candidates' chapters sent it to review
             return first, (f"Rulings of the candidates' chapters disagree: model {spaced(top.code)}, their nearest rulings "
                            f"{_hs6_rulings(v.hs6_scoped_vote)}. {after}")
+        if gate == Hs6Gate.below_floor:   # feature 026: the rulings decided, but the model is not confident enough
+            rank = 1 if v.hs6_vote.agrees else v.hs6_vote.candidate
+            chosen = v.candidates[rank - 1]
+            n, m = _hs6_votes(v.hs6_vote, chosen.code)
+            lead = (f"Rulings agree with the top candidate, {spaced(chosen.code)}" if rank == 1
+                    else f"Rulings support candidate {rank}, {spaced(chosen.code)}")
+            return first, (f"{lead} ({n} of {m} nearest rulings), but its confidence ({chosen.confidence} %) is under the "
+                           f"{floor} % auto-accept floor, so you decide. {after}")
         if gate == Hs6Gate.vote_tie:
             return first, f"Rulings split: model {spaced(top.code)}, nearest rulings {_hs6_rulings(v.hs6_vote)}. {after}"
         if gate == Hs6Gate.vote_share_low:
             n, m = _hs6_votes(v.hs6_vote, top.code)
             return first, (f"Rulings too spread: model {spaced(top.code)} has {n} of {m} nearest rulings; "
                            f"{_hs6_rulings(v.hs6_vote)}. {after}")
-        return first, (f"Top candidate leads ({top.confidence} %) but is under the {threshold} % auto-accept threshold, so "
+        bar, name = (floor, "floor") if floor > threshold else (threshold, "threshold")   # feature 026 (step 1b)
+        return first, (f"Top candidate leads ({top.confidence} %) but is under the {bar} % auto-accept {name}, so "
                        "you decide. TARIC runs after your pick.")
     hs6, how = store.decided_code(line)
     c = v.cn8

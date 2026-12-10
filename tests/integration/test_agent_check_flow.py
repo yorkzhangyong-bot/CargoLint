@@ -196,7 +196,7 @@ def test_after_hs6_decision_runs_the_cn8_step_for_that_line_only(fake_llm, kb, m
     s.add_lines([ParsedLine(text_zh="铝合金自行车架", text_en="Aluminium alloy bicycle frames"),
                  ParsedLine(text_zh="塑料玩具车", text_en="Plastic toy cars")], CreatedBy.paste)
     _decided(s, 1, "8714.91")
-    _decided(s, 2, "9503.00", 93)
+    _decided(s, 2, "9503.00", 95)
     calls_before = s.shipment.usage.calls
     after_hs6_decision(s, kb, 1)
     assert s.get_line(1).current.cn8.cn8 == "87149110" and s.get_line(2).current.cn8 is None
@@ -211,7 +211,7 @@ def test_after_a_cn8_confirmation_only_the_taric_step_runs(fake_llm, kb, memory_
 
     s = memory_store
     s.add_lines([ParsedLine(text_zh="塑料玩具车", text_en="Plastic toy cars")], CreatedBy.paste)
-    _decided(s, 1, "9503.00", 93)
+    _decided(s, 1, "9503.00", 95)
     s.set_cn8_result(1, Cn8Choice(hs6="9503.00", options=s.index.cn8_lines("9503.00"), question="Ask the shipper for: a motor",
                                   deciding_attribute="a motor"))
     s.confirm_cn8(1, "95030095")

@@ -212,8 +212,9 @@ test.describe('Retrieval and evidence (014a)', () => {
     await expect(main.countCard('ask').getByRole('heading', { level: 3 })).toHaveText('1');
     // The flagged line is locked, whatever its candidates and vote.
     await expect(line.acceptButton).toBeDisabled();
+    // Feature 026 (FR-019): a bare generic product noun from the list is flagged by rule, and the reason names it.
     await expect(line.root.getByText(/^Reason: /)).toHaveText(
-      /^(Reason: vague description — .+|Reason: candidates too close)$/,
+      /^(Reason: vague description — .+|Reason: candidates too close|Reason: generic product noun '.+')$/,
     );
     await expect(page.getByText('Check failed', { exact: true })).toHaveCount(0);
   });
