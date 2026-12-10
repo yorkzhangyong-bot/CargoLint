@@ -98,3 +98,26 @@ Items 27–32 come from feature 026 (2026-12-10); number 26 is the feature itsel
 31. **Agent-turn cost counted twice.** Structured calls inside an agent turn are counted by the agent's usage callback (`agent/agent.py:164–173`) and again by the tool client's usage sink (`tools/common.py:52`); count each call once. Predates feature 026.
 
 32. **Price table at the charged price.** `data/model_prices.json` lists Gemini 3.8 Flash at $0.825/$4.125 per million tokens, but OpenRouter charged $0.75/$3.75 (Google AI Studio) in feature 026's runs, so the cost figures run about 10 % high; use the charged price or each call's `usage.cost`.
+
+33. **React frontend + FastAPI backend (replace Streamlit).** Streamlit limits the look and the UX of a commercial product. The core (`agent/`, `tools/`, `rag/`) stays and is wrapped by an API, not rewritten. The work is staged, and each stage goes through Spec Kit as its own feature.
+
+    - **Visual reference.** The CargoLint UI mockup. Check screen: a sidebar, the goods-description text box and the file upload, a results table with status chips, and a detail panel with the description check, the HS-6 candidates, the rulings and the tariff (the CN-8 / TARIC-10 pick table with its AD column, the "auto-completed" and "confirmed by you" marks, and "Change the code at"). Admin screen: rules, data, cost, quality and the agent chat.
+    - **New in the UI.** Delete a line, after a confirm, with the deleted line kept in the audit record. A "shipper's reply" box with a re-check on ask-shipper lines. The replace-file confirm says how many accepted lines will be lost and offers "Download CSV first".
+    - **No chat for clerks.** The agent chat stays on the Admin screen.
+    - **Stage 1, API layer.** FastAPI over the existing check flow, with API tests; Streamlit is unchanged. The API covers text input, upload, re-check, edit, delete line, shipper reply, the CN-8 / TARIC-10 pick and CSV export. A check takes about 20–45 s, so the API reports job status by polling or streaming.
+    - **Stage 2, React frontend.** Parity with the current UI plus the new items above, in the mockup's layout. Streamlit stays in parallel until parity is confirmed.
+    - **Stage 3, switch-over.** The browser tests are rewritten for the React UI, traceability is updated and Streamlit is retired.
+    - **Stage 4, deployment.** Two services, with item 14 (EU hosting, Docker, Caddy).
+    - **Out of scope for the first version.** A Shipments page, which needs saved shipments and user accounts.
+    - **Related items to fold in.** 6 (language switch), 7 (one text input), 8 (TARIC subdivision texts), 9 (multi-file), 16 (clear error messages) and 18 (CITES conditions).
+    - **Needs amendment at stage 3.** These places name Streamlit as a requirement. None of them is amended before then.
+      - Constitution: Principle VI ("A Native Streamlit UI That Shows Its Work": native Streamlit components, the one CSS block in `ui/theme.py`, the native-UI test, the rationale); Architecture (the flow's "Streamlit UI", the line store in `st.session_state`); Technology stack ("Streamlit"); UI Design Contract ("Streamlit's visual language", the native Streamlit theme); Out of scope for the MVP ("persistence beyond the Streamlit session"); the build order under Development Workflow ("Streamlit UI").
+      - Feature 001: `contracts/ui.md` ("Contract: Streamlit UI", native Streamlit only, the theme in `.streamlit/config.toml`).
+      - Feature 004: `spec.md` Assumptions, "Where codes are shown" (the UI stays native Streamlit), and `contracts/ui.md`.
+      - Feature 005: `spec.md` Input block (the Admin page as a Streamlit multipage app; a non-Streamlit front end out of scope) and `contracts/ui.md` (native Streamlit components, Streamlit 1.65 session state, a worker thread that never calls Streamlit).
+      - Feature 008: `contracts/override.md` (native Streamlit elements).
+      - Feature 011: the demo on Streamlit Community Cloud (`spec.md`: FR-010, the user stories, the AppTest independent test, the assumptions). Its hosting moves to stage 4.
+      - Feature 012: `spec.md` D3, FR-001 (the theme in `.streamlit/config.toml`), FR-003 (`st.selectbox`), FR-008 (`st.container`), FR-010 (`st.columns`, `st.badge`), FR-011 (`st.expander`, `st.progress`) and FR-016 (native Streamlit), and the clarifications that name Streamlit widgets or Streamlit's 6rem top padding.
+      - Feature 013: `spec.md` FR-022 (native Streamlit elements only) and User Story 3 (Streamlit Community Cloud), and `contracts/ui.md`.
+      - Feature 014a: `contracts/ui.md` (native Streamlit elements).
+      - Wording only ("testable without Streamlit", "no Streamlit import"): the constitution's Principle V and Architecture invariants, `contracts/tools.md` of features 001 and 004, and feature 005's `contracts/view.md` and `contracts/backend.md`. Plans, research notes, tasks and quickstarts name Streamlit as history and stay as they are.
