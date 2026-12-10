@@ -598,7 +598,7 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         ap.error(str(exc))
     settings, found = run_settings(get_settings(), args.model)
-    reasoning = {"enabled": False} if settings.reasoning_off else None   # what the calls carry
+    reasoning = settings.reasoning_parameter   # what the calls carry
     usage = Usage()
     kb = open_knowledge_base(settings, usage_sink=usage.add)
     client = get_client(usage_sink=usage.add, settings=settings)

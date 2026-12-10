@@ -124,7 +124,7 @@ def test_the_vote_gate_measures():
              gated("E", False, "ask_shipper", "ask_shipper", "not_gated")]]    # flagged
     g = ev.gate_measures(runs)
     assert g["gate_runs"] == [{"vote_agrees": 1, "vote_disagrees": 2, "vote_tie": 0, "vote_share_low": 0, "scoped_veto": 0,
-                               "no_rulings": 1, "not_gated": 1}]
+                               "below_floor": 0, "no_rulings": 1, "not_gated": 1}]   # below_floor: feature 026
     assert (g["no_rulings_review_runs"], g["right_auto_runs"], g["lost_runs"]) == ([1], [1], [1])
 
 
@@ -477,10 +477,13 @@ def stub_live_run(monkeypatch, runs):
     queue = iter(runs)
 
     def run_once(rulings, kb, client, as_of, workers, expansion=False, leave_one_out=True, customs_wording=False,
-                 vote_scope="candidates", proposal_scope="all", family_exclusion=False, siblings=None):
+                 vote_scope="candidates", proposal_scope="all", family_exclusion=False, siblings=None, note_texts=None,
+                 precedent_excerpt="description", precedent_excerpt_chars=200, auto_accept_floor=None):
         calls.append({"references": [r["reference"] for r in rulings], "as_of": as_of, "leave_one_out": leave_one_out,
                       "customs_wording": customs_wording, "vote_scope": vote_scope, "proposal_scope": proposal_scope,
-                      "family_exclusion": family_exclusion, "siblings": siblings})
+                      "family_exclusion": family_exclusion, "siblings": siblings, "note_texts": note_texts,
+                      "precedent_excerpt": precedent_excerpt, "precedent_excerpt_chars": precedent_excerpt_chars,
+                      "auto_accept_floor": auto_accept_floor})
         return next(queue), 1.0
 
     monkeypatch.setattr(ev, "run_once", run_once)
@@ -1092,3 +1095,255 @@ def test_the_families_file_matches_the_set_and_has_no_overlap():
             assert member["reference"] not in seen, f"{member['reference']} is in two families"
             seen[member["reference"]] = family["name"]
     assert len(seen) == 35 and len(data["families"]) == 12
+
+
+# --------------------------------------------------------------------------- backlog item 22: the note-text injection
+def test_note_texts_by_reference_maps_each_listed_line_to_its_notes():
+    by_ref = ev.note_texts_by_reference(ev.ROOT / "tests" / "eval" / "hs6_note_texts.json")
+    # baskets: BTI8/BTI5/BTI7 + control BTI23; pet-toys: SEBTITV/CZBTI + controls BTI38, BTI23; BTI23 in two notes
+    assert set(by_ref) == {"IEBTIIENEN004-2024-BTI8", "IEBTIIENEN004-2024-BTI5", "IEBTIIENEN004-2024-BTI7",
+                           "IEBTIIENEN004-2026-BTI23", "SEBTITV-2026-01096", "CZBTI47/152108/2024-580000-04/01",
+                           "IEBTIIENEN004-2025-BTI38"}
+    for ref, text in by_ref.items():
+        assert text.startswith("EU classification note (applies to these goods):\n")
+    assert by_ref["IEBTIIENEN004-2024-BTI8"].count("EU classification note") == 1        # the baskets note only
+    assert "paper strips are twisted" in by_ref["IEBTIIENEN004-2024-BTI8"]
+    assert by_ref["IEBTIIENEN004-2024-BTI5"].count("EU classification note") == 1        # BTI5/BTI7 now baskets treatment too
+    assert "paper strips are twisted" in by_ref["IEBTIIENEN004-2024-BTI7"]
+    assert by_ref["IEBTIIENEN004-2026-BTI23"].count("EU classification note") == 2       # baskets + pet toys, joined
+    assert "intended exclusively for animals" in by_ref["IEBTIIENEN004-2026-BTI23"]
+    assert "paper strips are twisted" in by_ref["IEBTIIENEN004-2026-BTI23"]
+
+
+def test_note_injection_applies_to_the_listed_lines_only(small_index, fake_embeddings, rules, fake_llm):
+    from agent.llm import get_client
+    from rag.loader import KnowledgeBase
+    from rag.retriever import BM25Index, HybridRetriever, InMemoryVectorSearch
+
+    vectors = InMemoryVectorSearch([(c.id, c.text, c.metadata) for c in small_index.chunks], fake_embeddings)
+    kb = KnowledgeBase(small_index, HybridRetriever(bm25=BM25Index([(c.id, c.text) for c in small_index.chunks]),
+                                                    vectors=vectors, chunks=small_index), BTIStore([]), rules,
+                       {"embedding_model": "fake", "built_at": "2026-11-18T00:00:00"}, fake_embeddings)
+    rulings = [{"reference": "LISTED", "chapter": "39", "cn8": "39269097", "language": "en",
+                "description": "alpha goods line"},
+               {"reference": "OTHER", "chapter": "39", "cn8": "39269097", "language": "en",
+                "description": "beta goods line"}]
+    ev.run_once(rulings, kb, get_client(), date(2026, 11, 18), workers=1,
+                note_texts={"LISTED": "EU classification note (applies to these goods):\nDECIDING TEXT"})
+    prompts = fake_llm.prompts_for("RankOut")
+    listed = [p for p in prompts if "alpha goods line" in p]
+    other = [p for p in prompts if "beta goods line" in p]
+    assert len(listed) == 1 and "DECIDING TEXT" in listed[0]            # the note reaches the ranking request
+    assert len(other) == 1 and "DECIDING TEXT" not in other[0]          # and only for the listed line
+
+
+def test_references_filters_the_set_and_notes_reach_run_once(tmp_path, monkeypatch):
+    eval_files_in(tmp_path, monkeypatch)
+    rulings = [{"reference": r, "chapter": "39", "hs6": "3926.90", "cn8": "39269097", "language": "en",
+                "description": f"goods {r}"} for r in ("A", "B", "C")]
+    test_set = tmp_path / "set.json"
+    test_set.write_text(json.dumps({"built_on": "2026-10-23", "rulings": rulings}), encoding="utf-8")
+    monkeypatch.setattr(ev, "SET", test_set)
+    cn8 = tmp_path / "cn8.json"
+    cn8.write_text(json.dumps({"summary": {"iteration": 12}, "rows": [cn8_row(r, "39269097") for r in "ABC"]}),
+                   encoding="utf-8")
+    notes = tmp_path / "notes.json"
+    notes.write_text(json.dumps({"notes": [{"deciding_text": "DECIDING", "treatment": ["A"], "controls": ["C"]}]}),
+                     encoding="utf-8")
+    refs = tmp_path / "refs.json"
+    refs.write_text(json.dumps(["A", "C"]), encoding="utf-8")
+    calls = stub_live_run(monkeypatch, [[{**voted(r, [], top3=["3926.90"]), "route": "review",
+                                          "route_by_confidence": "review", "raw_confidence": 90,
+                                          **ev.override_fields(voted(r, [], top3=["3926.90"]))} for r in "AC"]])
+    assert ev.main(["--tag", "t4", "--cn8", str(cn8), "--notes", str(notes), "--references", str(refs)]) == 0
+    assert calls[0]["references"] == ["A", "C"]                              # only the listed lines run
+    assert set(calls[0]["note_texts"]) == {"A", "C"}                         # both treatment and controls get the note
+    assert "DECIDING" in calls[0]["note_texts"]["A"] and "DECIDING" in calls[0]["note_texts"]["C"]
+
+
+def test_precedent_reasoning_reaches_the_ranking_prompt(small_index, fake_embeddings, rules, fake_llm):
+    from agent.llm import get_client
+    from rag.loader import KnowledgeBase
+    from rag.retriever import BM25Index, HybridRetriever, InMemoryVectorSearch
+
+    bti = BTIStore([{"reference": "NL-1", "code": "3926.90", "member_state": "NL", "valid_from": "2024-01-01",
+                     "valid_to": "2027-01-01", "description": "Protective case for a smartphone",
+                     "reasoning": "GIR 1 and 6. Note 2 to chapter 39."}])
+    bti_vectors = SimpleNamespace(search_by_vector=lambda *a, **k: [("bti:NL-1", 0.99)])
+    kb = KnowledgeBase(small_index, HybridRetriever(bm25=BM25Index([(c.id, c.text) for c in small_index.chunks]),
+                                                    vectors=InMemoryVectorSearch(
+                                                        [(c.id, c.text, c.metadata) for c in small_index.chunks],
+                                                        fake_embeddings),
+                                                    chunks=small_index), bti, rules,
+                       {"embedding_model": "fake", "built_at": "2026-11-18T00:00:00"}, fake_embeddings,
+                       bti_vectors=bti_vectors)
+    rulings = [{"reference": "LISTED", "chapter": "39", "cn8": "39269097", "language": "en",
+                "description": "alpha goods line"}]
+    ev.run_once(rulings, kb, get_client(), date(2026, 11, 18), workers=1, precedent_excerpt="reasoning")
+    prompts = fake_llm.prompts_for("RankOut")
+    assert any("GIR 1 and 6. Note 2 to chapter 39." in p for p in prompts)   # the reasoning is the precedent excerpt
+    assert not any("Protective case for a smartphone" in p for p in prompts)  # the description is not (it is not in the chunk)
+
+
+EXCERPT_PROMPTS = ev.ROOT / "tests" / "fixtures" / "hs6_precedent_excerpt_prompts.json"
+
+
+def excerpt_prompt(small_index, fake_embeddings, rules, fake_llm, mode: str, chars: int) -> str:
+    """The ranking request of one fixture line under --precedent-excerpt `mode` --precedent-excerpt-chars `chars`: two
+    rulings for 3926.90, the shown one longer than every cap in description and reasoning, with line breaks, tabs and
+    runs of spaces, and one for 4202.21 with a short description and no reasoning."""
+    from agent.llm import get_client
+    from rag.loader import KnowledgeBase
+    from rag.retriever import BM25Index, HybridRetriever, InMemoryVectorSearch
+
+    shown = {"description": "\n".join(f"Protective case, part {i}:   moulded plastic shell,\tfitted lining."
+                                      for i in range(40)),
+             "reasoning": "\n".join(f"GIR 1 and 6;  Note {i} to chapter 39." for i in range(40))}
+    valid = {"valid_from": "2024-01-01", "valid_to": "2027-01-01"}
+    bti = BTIStore([{"reference": "NL-1", "code": "3926.90", "member_state": "NL", **valid, **shown},
+                    {"reference": "NL-2", "code": "3926.90", "member_state": "NL", **valid,
+                     "description": "Second case ruling", "reasoning": "GIR 1."},
+                    {"reference": "DE-1", "code": "4202.21", "member_state": "DE", **valid,
+                     "description": "Handbag,   outer surface\nof leather", "reasoning": ""}])
+    hits = [("bti:NL-1", 0.99), ("bti:NL-2", 0.98), ("bti:DE-1", 0.97)]
+    kb = KnowledgeBase(small_index, HybridRetriever(bm25=BM25Index([(c.id, c.text) for c in small_index.chunks]),
+                                                    vectors=InMemoryVectorSearch(
+                                                        [(c.id, c.text, c.metadata) for c in small_index.chunks],
+                                                        fake_embeddings),
+                                                    chunks=small_index), bti, rules,
+                       {"embedding_model": "fake", "built_at": "2026-11-18T00:00:00"}, fake_embeddings,
+                       bti_vectors=SimpleNamespace(search_by_vector=lambda *a, **k: hits))
+    before = len(fake_llm.prompts_for("RankOut"))
+    ev.run_once([{"reference": "LISTED", "chapter": "39", "cn8": "39269097", "language": "en",
+                  "description": "alpha goods line"}], kb, get_client(), date(2026, 11, 18), workers=1,
+                precedent_excerpt=mode, precedent_excerpt_chars=chars)
+    prompts = fake_llm.prompts_for("RankOut")[before:]
+    assert len(prompts) == 1
+    return prompts[0]
+
+
+@pytest.mark.parametrize("chars", [200, 400, 600, 1200])
+@pytest.mark.parametrize("mode", ["description", "reasoning", "description+reasoning"])
+def test_precedent_excerpt_prompts_match_the_old_implementation(small_index, fake_embeddings, rules, fake_llm, mode,
+                                                                 chars):
+    # the recorded prompts were built by the switch's first home, rag.retriever.precedent_codes (prompt_excerpt) at
+    # commit 830e63a, so the runs made with it keep their meaning: iteration 26 is reasoning/200, 28
+    # description+reasoning/600, 29-31 description/400, /600 and /1200 (27 ran e0ccd72's joined cap, which c72091c replaced)
+    recorded = json.loads(EXCERPT_PROMPTS.read_text(encoding="utf-8"))["prompts"]
+    assert excerpt_prompt(small_index, fake_embeddings, rules, fake_llm, mode, chars) == recorded[f"{mode}/{chars}"]
+
+
+# --------------------------------------------------------------------------- feature 026: the confidence floor
+AGREES_TOP = [["9503.00", 4], ["3926.90", 1]]                 # the rulings agree on the top candidate, 9503.00
+ALL_AT_2 = [["3926.90", 5]]                                   # all five at candidate 2: the override's case
+
+
+@pytest.mark.parametrize("counts, confidences, floor, route, gate, on_route, on_gate", [
+    (AGREES_TOP, (91, 60, 20), 92, "review", "below_floor", "review", "below_floor"),
+    (AGREES_TOP, (92, 60, 20), 92, "auto_accept", "vote_agrees", "auto_accept", "vote_agrees"),
+    (AGREES_TOP, (55, 40, 20), 0, "auto_accept", "vote_agrees", "auto_accept", "vote_agrees"),
+    (AGREES_TOP, (55, 40, 20), None, "auto_accept", "vote_agrees", "auto_accept", "vote_agrees"),
+    (ALL_AT_2, (95, 91, 20), 92, "review", "vote_disagrees", "review", "below_floor"),       # candidate 2 at 91
+    (ALL_AT_2, (95, 92, 20), 92, "review", "vote_disagrees", "auto_accept", "vote_override"),
+    ([], (91, 60, 20), 92, "review", "no_rulings", "review", "no_rulings"),       # no vote: the higher of 85 and 92
+    ([], (92, 60, 20), 92, "auto_accept", "no_rulings", "auto_accept", "no_rulings")])
+def test_feature_026_a_row_routed_again_at_a_confidence_floor(counts, confidences, floor, route, gate, on_route, on_gate):
+    """026/FR-015: the stored answers routed at the floor, the switch off and on; the answers and votes stay."""
+    r = {**voted("A", counts, expected="9503.00", confidence=confidences[0]), "confidences": list(confidences)}
+    out = ev.confidence_floor_fields(r, floor)
+    assert (out["route"], out["gate"], out["on"]["route"], out["on"]["gate"]) == (route, gate, on_route, on_gate)
+    assert (out["vote"], out["confidences"], out["top1"], out["hit"]) == (r["vote"], r["confidences"], r["top1"], r["hit"])
+
+
+def floored_coolant_row(reference, confidence):
+    """A coolant row whose five nearest rulings all agree on its top candidate, auto-accepted by the run (no floor)."""
+    return {**coolant_row(reference, "3403.99", "auto_accept", expected="3403.99", top3=["3403.99", "2710.19"],
+                          confidence=confidence),
+            "confidences": [confidence, 40], "flag": "ok", "gate": "vote_agrees",
+            "vote": {"majority": "3403.99", "share": 1.0, "voters": 5, "candidate": None, "counts": [["3403.99", 5]]}}
+
+
+def test_feature_026_a_confidence_floor_replay_makes_no_model_call_and_writes_a_replay_entry(tmp_path, monkeypatch):
+    """026/FR-015: --replay FILE --auto-accept-floor N on a coolant run: its own results file, an entry marked as a
+    replay at the floor in the coolant history, and the report; nothing else is written."""
+    coolant_set_copy(tmp_path, monkeypatch)
+    eval_files_in(tmp_path, monkeypatch)
+    no_model(monkeypatch)
+    source = write_source(tmp_path, [floored_coolant_row("A", 91), floored_coolant_row("B", 95)])
+    assert ev.main(["--replay", source, "--auto-accept-floor", "92", "--tag", "floor92"]) == 0
+    replayed = json.loads((tmp_path / "hs6_eval_coolant_floor92.json").read_text(encoding="utf-8"))["rows"]
+    assert [(r["route"], r["gate"], r["right"]) for r in replayed] == [("review", "below_floor", True),
+                                                                       ("auto_accept", "vote_agrees", True)]
+    entry = json.loads(ev.COOLANT_HISTORY.read_text(encoding="utf-8"))[-1]
+    assert (entry["auto_accept_floor"], entry["floor"], entry["replay"]) == (92, 0.40, {"of": "source.json",
+                                                                                         "auto_accept_floor": 92})
+    assert entry["change"] == "replay of iteration 3 at confidence floor 92; no model call"
+    assert entry["routes_runs"] == [{"auto_accept": 1, "review": 1, "ask_shipper": 0}] and entry["cost_eur"] == 0.0
+    assert entry["gate_runs"][0]["below_floor"] == 1
+    report = ev.COOLANT_REPORT.read_text(encoding="utf-8")
+    assert "Replay of iteration 3 (014a-after) at confidence floor 92, from its stored answers: no model call." in report
+    assert "customs wording off, confidence floor 92, " in report
+    assert not ev.HISTORY.exists() and not ev.COOLANT_OUT.exists()            # no 120-line file, no latest paid run
+
+
+def test_feature_026_a_120_line_replay_at_a_confidence_floor_keeps_the_runs_settings(tmp_path, monkeypatch):
+    """026/FR-015: the 120-line set's replay writes its history and report, with the source's family exclusion."""
+    eval_files_in(tmp_path, monkeypatch)
+    no_model(monkeypatch)
+    rows = [{**r, "route_by_confidence": r["route"]} for r in REPLAYED]
+    source = write_source(tmp_path, rows, set_name="cn8", family_exclusion=True)
+    refs = [r["reference"] for r in json.loads(ev.SET.read_text(encoding="utf-8"))["rulings"]] + list("ABCDE")
+    cn8 = tmp_path / "cn8.json"
+    cn8.write_text(json.dumps({"summary": {"iteration": 12}, "rows": [cn8_row(r, "39269097") for r in refs]}),
+                   encoding="utf-8")
+    assert ev.main(["--replay", source, "--auto-accept-floor", "92", "--cn8", str(cn8)]) == 0
+    entry = json.loads(ev.HISTORY.read_text(encoding="utf-8"))[-1]
+    assert (entry["set"], entry["auto_accept_floor"], entry["family_exclusion"]) == ("cn8", 92, True)
+    report = ev.REPORT.read_text(encoding="utf-8")
+    assert "Replay of iteration 3 (014a-after) at confidence floor 92 and OVERRIDE_MIN 5, from its stored answers" in report
+    assert "| Vetoed | Below floor | No ruling |" in report and not ev.COOLANT_HISTORY.exists()
+
+
+def test_feature_026_a_run_routes_with_the_configured_floor_and_records_it(tmp_path, monkeypatch):
+    """026/FR-015: a run passes CARGOLINT_AUTO_ACCEPT_FLOOR to every pass and keeps it in its entry and report."""
+    from agent.config import get_settings
+
+    coolant_set_copy(tmp_path, monkeypatch)
+    eval_files_in(tmp_path, monkeypatch)
+    items = ev.coolant_items(json.loads(ev.COOLANT_SET.read_text(encoding="utf-8")))
+    rows = [coolant_row(i["reference"], "3403.99", "review", expected=i.get("expected_hs6") or "3403.99",
+                        expected_route=i.get("expected_route")) for i in items]
+    calls = stub_live_run(monkeypatch, [rows])
+    monkeypatch.setenv("CARGOLINT_AUTO_ACCEPT_FLOOR", "90")
+    get_settings.cache_clear()
+    try:
+        assert ev.main(["--set", "coolant", "--tag", "t026", "--expansion", "off", "--customs-wording", "off"]) == 0
+    finally:
+        get_settings.cache_clear()
+    assert calls[0]["auto_accept_floor"] == 90
+    assert json.loads(ev.COOLANT_HISTORY.read_text(encoding="utf-8"))[-1]["auto_accept_floor"] == 90
+    assert "customs wording off, confidence floor 90, " in ev.COOLANT_REPORT.read_text(encoding="utf-8")
+
+
+def test_feature_026_the_confidence_floor_option_is_for_a_replay_from_0_to_100(tmp_path, monkeypatch):
+    """026/FR-015: a run reads CARGOLINT_AUTO_ACCEPT_FLOOR, and a replay's floor is a confidence from 0 to 100."""
+    eval_files_in(tmp_path, monkeypatch)
+    with pytest.raises(SystemExit):
+        ev.main(["--auto-accept-floor", "92"])
+    source = write_source(tmp_path, [floored_coolant_row("A", 91)])
+    for bad in ("-1", "101"):
+        with pytest.raises(SystemExit):
+            ev.main(["--replay", source, "--auto-accept-floor", bad])
+
+
+def test_feature_026_the_gate_table_has_the_floor_column_only_for_an_entry_with_a_floor():
+    """026/FR-015: the entries routed without a floor keep their table as it was."""
+    rows = [{**row(ref, "3926.90", route), "gate": gate, "route_by_confidence": "auto_accept", "vote": None}
+            for ref, route, gate in (("A", "auto_accept", "vote_agrees"), ("B", "review", "below_floor"))]
+    m = ev.gate_measures([rows])
+    assert m["gate_runs"][0]["below_floor"] == 1
+    without, with_floor = ev._gate_table(m), ev._gate_table({**m, "auto_accept_floor": 92})
+    assert "| Vetoed | No ruling |" in "\n".join(without) and "Below floor" not in "\n".join(without)
+    assert "| Vetoed | Below floor | No ruling |" in "\n".join(with_floor)
+    assert (without[-2].count("---"), with_floor[-2].count("---")) == (11, 12)
+    assert with_floor[-1].startswith("| 1 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 0 |")   # the below-floor line in its column

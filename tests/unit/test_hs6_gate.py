@@ -20,6 +20,7 @@ from ui import view
 pytestmark = pytest.mark.unit
 
 T, F = 85, 50
+NO_FLOOR = 0     # feature 026: the store tests pin the vote gate alone; the floor has its own (test_hs6_floor.py)
 TOP3 = ["3926.90", "4202.92", "4202.12"]          # the model's candidates, top first
 
 
@@ -160,7 +161,7 @@ def add_voted(store, kb, confidences, hs6_vote, text="Plastic toy figures"):
 
 
 def voted_line(kb, confidences, hs6_vote):
-    store = h._store()
+    store = h._store(auto_accept_floor=NO_FLOOR)
     n = add_voted(store, kb, confidences, hs6_vote)
     return store, store.get_line(n)
 
@@ -185,7 +186,7 @@ class TestStore:
                                               "candidate 2 — needs a human look")
 
     def test_without_a_ruling_the_threshold_decides_and_only_those_lines_follow_it(self, kb):
-        store = h._store()
+        store = h._store(auto_accept_floor=NO_FLOOR)
         by_threshold = add_voted(store, kb, [90], None)
         by_vote = add_voted(store, kb, [60], TOYS_AGREE)
         assert store.get_line(by_threshold).current.hs6_gate == Hs6Gate.no_rulings
@@ -196,7 +197,7 @@ class TestStore:
     @pytest.mark.parametrize("confidence, hs6_vote, ready", [(60, TOYS_AGREE, True), (98, TOYS_FOR_2ND, False),
                                                              (90, None, True), (80, None, False)])
     def test_a_line_flagged_before_is_ready_to_accept_when_the_gate_passes(self, kb, confidence, hs6_vote, ready):
-        store = h._store()
+        store = h._store(auto_accept_floor=NO_FLOOR)
         n = h._clear(store, kb, "Gift")                                            # a firm stop word: flagged
         cands = [Candidate(code=code, subheading_text=store.index.subheading_text(code), confidence=conf, rationale="r")
                  for code, conf in zip(TOYS, [confidence, 20])]

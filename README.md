@@ -254,8 +254,12 @@ model and its sections in a switch at the top:
    the five (by default 5, all of them) sit at the model's second or third candidate, that candidate is
    decided and auto-accepted with the note "rulings overrode the model: N of M agree on <code>"; the
    same agreement on a code outside the three candidates is only shown as a hint. It is on by default;
-   `CARGOLINT_HS6_OVERRIDE=off` turns it off. Only when no ruling votes does the confidence decide, at
-   or above the threshold. The similarity floor (`HS6_VOTE_MIN_SIMILARITY` in `agent/config.py`) is also block 3's
+   `CARGOLINT_HS6_OVERRIDE=off` turns it off. Since constitution 1.12.0 (feature 026) an auto-accept that
+   the vote or the override decided also needs the decided candidate's confidence at or above the confidence
+   floor, 95 by default (`CARGOLINT_AUTO_ACCEPT_FLOOR`, 0 to 100); below it the line goes to review with
+   that confidence and the floor as the reason. Only when no ruling votes does the confidence decide on its
+   own, at or above the higher of the threshold and the floor. The similarity floor
+   (`HS6_VOTE_MIN_SIMILARITY` in `agent/config.py`) is also block 3's
    test of a relevant ruling, so its caption and the gate never disagree; it is tuned by replaying stored runs at
    other floors (see "Tests and evaluation") and stays 0.40. A line that was ever flagged, or updated by a shipper
    reply, is never auto-accepted — it becomes "ready to accept" and needs the clerk's click.
@@ -756,9 +760,12 @@ What to expect:
 - OCR on phone photos is the weakest input path (RapidOCR, PP-OCR models); quantities and values are
   not read from photos.
 - State lives in the Streamlit session: nothing persists across restarts; one user, one shipment.
-- The chat model, `google/gemini-2.5-flash` by default with thinking off (OpenRouter `reasoning: {enabled: false}`;
-  `CARGOLINT_CHAT_MODEL`, and `CARGOLINT_REASONING=model` for a model without that parameter), is reached through
-  OpenRouter; a 402 (credits) stops checks with a clear message.
+- The chat model, `google/gemini-3.8-flash` by default at its lowest reasoning effort with the reasoning left out of
+  the answer (OpenRouter `reasoning: {effort: "low", exclude: true}`; the model always reasons, and its reasoning
+  tokens are billed as output; `CARGOLINT_CHAT_MODEL`, and `CARGOLINT_REASONING` for another effort, `off` for
+  `reasoning: {enabled: false}` or `model` for a model without that parameter), is reached through OpenRouter; a 402
+  (credits) stops checks with a clear message. The recorded eval results were measured on `google/gemini-2.5-flash`
+  with thinking off.
 - TARIC snapshot: full temporary stops are not applied; the companies behind additional codes are not
   named; Meursing agricultural components and sugar and flour additional duties are not represented, so
   composite agricultural goods show the base duty only; and conditional duties, such as company-specific

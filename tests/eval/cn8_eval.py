@@ -39,8 +39,8 @@ whose top-1 differed. The entry is appended to the history with "repeat": N and 
 run did. --temperature and --seed override the chat model for this run only; agent/llm.py and agent/config.py stay as
 they are. --note keeps a note with the history entry; the report shows it in the stability section.
 
---model names another OpenRouter chat model for this run only (the default is the configured one, Gemini 2.5 Flash
-since feature 006). Thinking stays off (reasoning {"enabled": false}) unless the model has no reasoning parameter, which
+--model names another OpenRouter chat model for this run only (the default is the configured one, agent/config.py).
+The calls keep the configured reasoning (CARGOLINT_REASONING) unless the model has no reasoning parameter, which
 OpenRouter's require_parameters would refuse; a model missing from data/model_prices.json gets its OpenRouter list
 price for the cost tally. The entry keeps the model and the reasoning sent next to its tag.
 """
@@ -100,15 +100,15 @@ def openrouter_model(model_id: str) -> dict | None:
 
 def run_settings(settings: Settings, model: str | None) -> tuple[Settings, dict | None]:
     """This run's settings and, for --model, the model's OpenRouter entry. --model names another chat model for this run
-    only; thinking stays off (agent/config.py) unless the model has no reasoning parameter, which OpenRouter's
-    require_parameters would refuse."""
+    only; the configured reasoning stays (agent/config.py) unless the model has no reasoning parameter, which
+    OpenRouter's require_parameters would refuse."""
     if not model:
         return settings, None
     found = openrouter_model(model)
     if found is None:
         raise SystemExit(f"{model} is not in OpenRouter's model list")
     takes_reasoning = "reasoning" in (found.get("supported_parameters") or [])
-    return replace(settings, chat_model=model, reasoning_off=settings.reasoning_off and takes_reasoning), found
+    return replace(settings, chat_model=model, reasoning=settings.reasoning if takes_reasoning else "model"), found
 
 
 def price_for_run(client: Any, found: dict | None) -> None:
@@ -355,7 +355,7 @@ def main(argv: list[str] | None = None) -> int:
     rulings = data["rulings"]
     as_of = date.fromisoformat(data["built_on"])
     settings, found = run_settings(get_settings(), args.model)
-    reasoning = {"enabled": False} if settings.reasoning_off else None   # what the calls carry
+    reasoning = settings.reasoning_parameter   # what the calls carry
     usage = Usage()
     kb = open_knowledge_base(settings, usage_sink=usage.add)
     overrides = {k: v for k, v in (("temperature", args.temperature), ("seed", args.seed)) if v is not None}

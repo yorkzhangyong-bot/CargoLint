@@ -11,7 +11,7 @@ from tests.ui import harness as h
 pytestmark = pytest.mark.integration
 
 LIMIT_S = 1.0
-KIND_A, KIND_B, KIND_B_ASK, READY = 2, 5, 8, 3        # sample lines: a review line, two TARIC-10 picks, the Ready line
+KIND_A, KIND_B, KIND_B_ASK, READY = 2, 10, 8, 3       # sample lines: review, TARIC-10 pick, review, Ready
 
 
 @pytest.fixture(scope="module")

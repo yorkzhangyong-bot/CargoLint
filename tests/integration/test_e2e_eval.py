@@ -163,7 +163,7 @@ def test_an_override_line_and_its_switch_off_replay(small_index, rules):
     kb = make_kb(small_index, rules, FIG_RULINGS)
     fake = ByHs6({"3926.90": cn8("39269097", "plastic figurines"), "9503.00": cn8("95030035", "plastic figurines")},
                  recorded={"JudgementOut": {FIGS: {"vague": False, "missing": [], "reason": "specific enough"}},
-                           "RankOut": {FIGS: rank(("9503.00", 95), ("3926.90", 60))}})
+                           "RankOut": {FIGS: rank(("9503.00", 98), ("3926.90", 95))}})   # 026: at the floor
     set_client_factory(lambda: fake)
     try:
         r = e2e_eval.run_once(FIG_SET, kb, get_client(), AS_OF, workers=1)[0][0]
