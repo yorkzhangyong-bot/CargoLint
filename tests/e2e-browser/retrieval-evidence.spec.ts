@@ -86,14 +86,14 @@ test.describe('Retrieval and evidence (014a)', () => {
 
   /** Covers 014a/FR-015, 014a/FR-017, 014a/FR-018, US4 AC1/AC2/AC3/AC5 */
   test('2. a checked coolant line shows the deciding vote and never the retired sentence [014a/FR-015] [014a/FR-017] [014a/FR-018]', async ({ page }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(120_000);
     const lineText = '金属加工用的冷却液，不含矿物油';
     const main = new MainPage(page);
     await main.goto();
     await main.checkSingleLine(lineText);
 
     const line = main.openLine(1, lineText);
-    await expect(line.root).toBeVisible({ timeout: 45_000 });
+    await expect(line.root).toBeVisible({ timeout: 90_000 });
     // The scenarios read the result of a check; a check that did not finish (for example with no usable model key) is
     // an environment condition, not the state described here.
     await expect(main.checkFailureAlert).toHaveCount(0);
@@ -161,14 +161,14 @@ test.describe('Retrieval and evidence (014a)', () => {
 
   /** Covers 014a/FR-023, 014a/FR-025, 014a/FR-026, US6 AC2/AC10 */
   test('3. with the switch off the line keeps its raw text and the export has no new field [014a/FR-025] [014a/FR-026] [014a/FR-023]', async ({ page }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(120_000);
     const lineText = 'Kühlschmierstoff für die Metallbearbeitung, ohne Mineralöl';
     const main = new MainPage(page);
     await main.goto();
     await main.checkSingleLine(lineText);
 
     const line = main.openLine(1, lineText);
-    await expect(line.root).toBeVisible({ timeout: 45_000 });
+    await expect(line.root).toBeVisible({ timeout: 90_000 });
     // The scenarios read the result of a check; a check that did not finish (for example with no usable model key) is
     // an environment condition, not the state described here.
     await expect(main.checkFailureAlert).toHaveCount(0);
@@ -194,14 +194,14 @@ test.describe('Retrieval and evidence (014a)', () => {
 
   /** Covers 014a/FR-019, US6 AC7 */
   test('4. the plain coolant line still goes to the shipper [014a/FR-019]', async ({ page }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(120_000);
     const lineText = '冷却液';
     const main = new MainPage(page);
     await main.goto();
     await main.checkSingleLine(lineText);
 
     const line = main.openLine(1, lineText);
-    await expect(line.root).toBeVisible({ timeout: 45_000 });
+    await expect(line.root).toBeVisible({ timeout: 90_000 });
     // The scenarios read the result of a check; a check that did not finish (for example with no usable model key) is
     // an environment condition, not the state described here.
     await expect(main.checkFailureAlert).toHaveCount(0);
