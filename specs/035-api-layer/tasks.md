@@ -766,12 +766,12 @@ to FR-035).
   035/SC-004 (the same diff and the suite), 035/SC-010 (the offline suite: no `live` test selected, the offline
   guard, the key never read); every other FR and SC referenced by a test as `035/FR-###` or under `FEATURE = "035"`;
   `.venv/Scripts/python scripts/check_spec.py specs/035-api-layer` clean (spec FR-030, FR-033, FR-035)
-- [ ] T047 `.venv/Scripts/python -m pytest -q`: green, offline, without a key, the Streamlit tests unchanged (compare
+- [X] T047 `.venv/Scripts/python -m pytest -q`: green, offline, without a key, the Streamlit tests unchanged (compare
   the pass count with T001's plus the new tests); `git ls-files --eol` shows LF for every touched file; `git status`
   shows nothing under `app.py` and `ui/` beyond the seven delegating files; nothing under `C:\ai\CargoLint` changed
   (the store and the snapshot were only read); the traceability check as CI runs it passes with a pull-request body
   holding `Spec-PR: #<n>` and a `spec-change:` line (spec FR-030, FR-031, SC-001, SC-004, SC-010)
-- [ ] T048 Run quickstart.md §1, §2, §3 (the offline part) and §4 by hand and note the results in the pull request
+- [X] T048 Run quickstart.md §1, §2, §3 (the offline part) and §4 by hand and note the results in the pull request
   (spec FR-031)
 - [X] T049 [P] [US6] tests/cost_guard.py and tests/unit/test_cost_guard.py (research R-13; spec FR-035, SC-011):
   `CostGuard(cap: float, prices, usd_eur)` with a shared total and a `CostCapReached` error; `structured_client(real)`,
