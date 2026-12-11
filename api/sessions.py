@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any, Iterator
 
 from agent import agent
-from agent.config import DEFAULT_THRESHOLD
+from agent.config import DEFAULT_THRESHOLD, MAX_LINES
 from agent.schemas import Shipment, Usage
 from agent.store import LineStore
 from ui import jobs
@@ -26,6 +26,14 @@ from ui.jobs import Job
 RESERVED = object()   # the check slot is claimed or handed over, and the started job is not recorded yet
 QUEUED = "Queued: {kind}"
 QUEUED_CROSS = "Queued: check, waiting for another session's check"
+NOT_STARTED = "Not started"
+SHIPMENT_FULL = "the shipment would have more than {cap} lines"
+
+
+@dataclass
+class Placeholder(Job):
+    """A job that never started: a queued edit the store refused, a thread that could not start, a typed check over
+    the shipment cap as it would start. Done and failed from the start; its label is its reason."""
 
 
 def _is_check(entry: tuple) -> bool:
@@ -62,9 +70,8 @@ class Session:
     job: Job | None = None                              # the slot: running, or done and not finished yet
     queue: list = field(default_factory=list)           # the entries waiting, in order (data-model §5)
     queue_refs: list = field(default_factory=list)      # their job references, in the same order
-    jobs: dict = field(default_factory=dict)            # reference → the Job (a placeholder for a refused start)
+    jobs: dict = field(default_factory=dict)            # reference → the Job (a Placeholder for a refused start)
     errors: dict = field(default_factory=dict)          # reference → the page's error sentence, once finished
-    finished: set = field(default_factory=set)
     lock: Any = field(default_factory=threading.Lock)
     counter: int = 0
 
@@ -133,6 +140,8 @@ class Registry:
         queued, or failed when its start was refused). A finer-codes entry for a line that waits already merges into
         that entry (ui.jobs.merge_finer_codes) and shares its reference."""
         if entry[0] == "finer_codes":
+            # The page's merge rule (contracts/api.md §7, data-model §5), kept for the rule's completeness: over HTTP the
+            # branch is not reached, since the decision routes refuse a line a queued entry covers (jobs.activity).
             at = next((i for i, e in enumerate(session.queue) if e[0] == "finer_codes" and e[1] == entry[1]), None)
             if at is not None:
                 jobs.merge_finer_codes(session.queue, entry[1], entry[2])
@@ -145,7 +154,8 @@ class Registry:
 
     def finish_if_done(self, session: Session) -> None:
         """The finishing step of the page's runner, on the next request: fail what an errored job left pending, record
-        the page's error sentence, free the slot and start the next entries."""
+        the page's error sentence, free the slot and start the next entries; clearing `job` makes it idempotent. A
+        deleted session starts nothing more (its store is unreachable) and only passes the check slot on."""
         job = session.job
         if job is None or not job.done:
             return
@@ -153,9 +163,11 @@ class Registry:
         jobs.fail_pending(session.store, job)
         if job.error:
             session.errors[ref] = jobs.error_text(job)
-        session.finished.add(ref)
         session.job = None
-        self.start_next(session)                 # a next check of this session joins the line like any other
+        with self.lock:
+            alive = session.session_id in self.sessions
+        if alive:
+            self.start_next(session)             # a next check of this session joins the line like any other
         with self.lock:
             if self.check_job is job:            # the finished job held the process-wide slot: it passes on
                 self._hand_on_locked()
@@ -186,16 +198,16 @@ class Registry:
 
     def _fail(self, session: Session, ref: str, entry: tuple, text: str) -> None:
         """A start the store or the thread refused: a placeholder job, failed, with the sentence as its error."""
-        placeholder = Job(kind=_entry_kind(entry), message="", is_check=_is_check(entry), line_no=_entry_line(entry))
+        placeholder = Placeholder(kind=_entry_kind(entry), message="", is_check=_is_check(entry), line_no=_entry_line(entry))
         placeholder.done, placeholder.error, placeholder.ended = True, text, placeholder.started
         session.jobs[ref] = placeholder
         session.errors[ref] = text
-        session.finished.add(ref)
 
     def _claim(self, session: Session) -> bool:
-        """Under the registry's lock, nested in the session's: takes the free slot, else joins the line."""
+        """Under the registry's lock, nested in the session's: takes the free slot, or the reservation handed to this
+        session (its own request runs before step 4, which then finds the check started), else joins the line."""
         with self.lock:
-            if self.check_running is None:
+            if self.check_running is None or (self.check_running is session and self.check_job is RESERVED):
                 self.check_running, self.check_job = session, RESERVED
                 return True
             if session not in self.check_waiting:
@@ -204,12 +216,18 @@ class Registry:
 
     def _start_check(self, session: Session, entry: tuple, ref: str) -> None:
         """Starts a check entry while the session holds the reservation and records its job; a start that raises drops
-        the entry, marks its job failed with the error text and hands the reservation on, so no later check waits."""
+        the entry, marks its job failed with the error text, fails the lines it added and hands the reservation on, so
+        no later check waits. Typed lines are counted against the shipment cap again here: a file check parsed while
+        they waited may have filled the shipment (contracts/api.md §3)."""
         try:
-            job = jobs.start_entry(entry, session.store, self.kb)
+            store = session.store
+            if entry[0] == "check" and (len(store.lines) if store.has_shipment() else 0) + len(entry[1]) > MAX_LINES:
+                raise ValueError(SHIPMENT_FULL.format(cap=MAX_LINES))
+            job = jobs.start_entry(entry, store, self.kb)
         except Exception as exc:  # noqa: BLE001 - a thread that cannot start, a store error: the client reads it
             failed = Job(kind="check", message="", is_check=True)
             failed.error = str(exc)
+            jobs.fail_pending(session.store, failed)                       # the typed lines added before the failure
             self._fail(session, ref, entry, jobs.error_text(failed))
             with self.lock:
                 self._hand_on_locked()
@@ -287,6 +305,8 @@ class Registry:
                 return QUEUED_CROSS                                  # waiting for the process-wide slot
             return QUEUED.format(kind=_entry_kind(entry))
         job = session.jobs[ref]
+        if isinstance(job, Placeholder):
+            return session.errors.get(ref) or NOT_STARTED
         if job.done:
             return jobs.finish_label(job, session.store, elapsed=elapsed_of(job))
         return jobs.running_label(job, session.store)
@@ -298,8 +318,10 @@ class Registry:
 @contextmanager
 def session_scope(registry: Registry, session: Session) -> Iterator[Session]:
     """A request's work on its session: under the session's lock, with the finishing step first; afterwards, outside
-    the lock, a reservation the request handed on is started."""
-    with session.lock:
-        registry.finish_if_done(session)
-        yield session
-    registry.start_handed_over()
+    the lock and whether or not the route raised, a reservation the request handed on is started."""
+    try:
+        with session.lock:
+            registry.finish_if_done(session)
+            yield session
+    finally:
+        registry.start_handed_over()

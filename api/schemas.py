@@ -3,7 +3,7 @@ The texts the responses carry come from the view, the decisions module, the jobs
 models only shape them."""
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -90,10 +90,9 @@ class SessionView(BaseModel):
 
 
 class Detail(BaseModel):
-    """FastAPI's own error body: {"detail": "..."}; the replacement refusal adds its confirm data."""
+    """Every refusal's body (contracts/api.md §1): {"detail": "{reason}"}, the app's default 4XX response."""
 
     detail: str
-    confirm: dict[str, Any] | None = None
 
 
 # --------------------------------------------------------------------------- §3 starting a check
@@ -125,6 +124,13 @@ class ConfirmData(BaseModel):
     ready_to_accept: int
     needs_action: int
     csv: str
+
+
+class ConfirmRefused(Detail):
+    """The 409 of checks/file and checks/sample (contracts/api.md §3): the replacement question with the open
+    shipment's counts; the route's other 409, "Wait for the running check", carries no confirm data."""
+
+    confirm: ConfirmData | None = None
 
 
 # --------------------------------------------------------------------------- §5 the list

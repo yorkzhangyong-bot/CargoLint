@@ -20,17 +20,18 @@ The API process's twin of one browser session. In memory only; gone with the pro
 | `session_usage` | `Usage` | the replaced shipments' tokens and cost (`session_usage`) |
 | `job` | `Job \| None` | the job slot (`ui.jobs.Job`): running, or done and not finished yet |
 | `queue` | `list[tuple]` | the queued entries, in order (§5); `ui.jobs`' pure rules run on `(job, queue)` |
-| `jobs` | `dict[str, Job]` | every job started or queued in the session, by reference |
-| `finished` | `set[str]` | the job references already finished (fail_pending, error text, next entry started) |
+| `jobs` | `dict[str, Job]` | every job started or queued in the session, by reference; a `Placeholder` (a `Job` subclass, done and failed from the start) for a start that was refused or raised |
+| `errors` | `dict[str, str]` | reference → the page's error sentence, once finished; a placeholder's reason, which is also its label |
 | `lock` | `threading.Lock` | requests for the session run one at a time under it; the worker thread runs outside it; the registry lock may be taken while it is held (the one nesting order, §2), never the reverse; never nested with another session's |
 
 **Rules**: `store.has_shipment()` is false until the first check. The slot is taken while `job` is not `None` (running,
 or done and not finished) or while `queue` is non-empty (an entry waiting at its head, such as a check waiting for the
 process-wide slot); on the page the queue is non-empty only while a job is held, so this agrees with
 `runner.occupied()` in every state the page reaches. A session with a shipment that has lines refuses a file or sample
-check without `confirm`. `DELETE /session` removes the session from the registry and from `check_waiting`, and leaves
-a running thread to end on its own (its store is unreachable afterwards; the registry's own references to the
-session and the job hand the slot on when it ends, §2). No session expires while the process runs.
+check without `confirm`. `DELETE /session` empties the session's queue under its lock, removes the session from the
+registry and from `check_waiting`, and leaves a running thread to end on its own (its store is unreachable
+afterwards; the registry's own references to the session and the job hand the slot on when it ends, §2, and the
+finishing step starts nothing for a deleted session). No session expires while the process runs.
 
 ## 2. The registry and the process-wide check slot (`api/sessions.py`)
 
@@ -50,7 +51,8 @@ queue holds its own session lock and takes the registry lock: with `check_runnin
 to its session and `check_job` to `RESERVED`, releases the registry lock, starts the entry (`jobs.start_entry`) and
 records the job in `check_job` under the registry lock again (a start that raises drops the entry, marks its job
 `failed` with the error text and hands the reservation on in a `finally`, as step 3 does, so no later check waits
-for ever); otherwise it appends its session to `check_waiting` (if absent) and leaves the entry queued; a session whose own check is done but not handed over yet joins the line
+for ever); a session that holds the reservation handed to it (`check_running` itself, `check_job` `RESERVED`) takes
+it, so its own request between step 3 and step 4 starts the check and never joins the line behind itself; otherwise it appends its session to `check_waiting` (if absent) and leaves the entry queued; a session whose own check is done but not handed over yet joins the line
 like any other. **Handing over**, on every request before it takes its own session lock, in four steps: (1) registry
 lock alone: read `check_running` S and `check_job` J; stop unless J is a done job; (2) S's lock: S's finishing step
 if not finished; (3) registry lock alone: if `check_job` is still J, pop the first waiting session W, set
@@ -58,9 +60,10 @@ if not finished; (3) registry lock alone: if `check_job` is still J, pop the fir
 lock: if W's head entry is a check not started yet, start it and record its job under the registry lock (nested, the
 allowed order; a start that raises is handled as in the claim); if W was deleted or has no check at its head, hand the reservation on under the registry lock as
 step 3 does and repeat for the next session. The slot is never free while a session waits, so a check request from
-a third session between step 3 and step 4 joins the line; `finished` makes the finishing idempotent and step 3's
+a third session between step 3 and step 4 joins the line; clearing `job` makes the finishing idempotent and step 3's
 identity check makes the hand-over idempotent, so two requests racing give one finish and one start. `DELETE
-/session` removes the session from `check_waiting` under the registry lock alone. Re-checks, the steps after a
+/session` removes the session from `check_waiting` under the registry lock alone; the finishing step of a deleted
+session starts none of its queued entries and only passes the slot on. Re-checks, the steps after a
 decision and the reply are not held by the slot.
 
 ## 3. Job reference and job view
@@ -81,7 +84,8 @@ The view (contracts/api.md §4) carries `elapsed_s` (`Job.elapsed` while running
 `jobs.start` sets `started` as it starts the thread, so a prepared job's time excludes its wait, and `ended` as the
 thread ends, so a finished job's time and label stay fixed on every later read; a placeholder's `ended` is its
 `started`), `label` (`jobs.running_label` while running, `jobs.finish_label(job, store, elapsed=ended - started)`
-once done, "Queued: {kind}" or "Queued: check, waiting for another session's check" while queued), `current_tool` (`Job.current_tool`), `steps` (one per `end` or `error` event: `tool`, `summary`, `elapsed_s`,
+once done, a placeholder's reason or "Not started", "Queued: {kind}" or "Queued: check, waiting for another
+session's check" while queued), `current_tool` (`Job.current_tool`), `steps` (one per `end` or `error` event: `tool`, `summary`, `elapsed_s`,
 `ok`, `run_by`), `step_lines` (`Job.step_lines()`), `note`, `text` (`result.text` of a turn), `error`, `line_nos`
 (`new_line_nos`), `line_no`, and the page's error sentence once finished (`jobs.error_text`, `jobs.fail_pending`
 applied); every response body passes through the API's scrub middleware (research R-20).

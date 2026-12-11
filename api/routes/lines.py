@@ -234,7 +234,6 @@ def reply(request: Request, session: CurrentSession, line_no: int, body: ReplyRe
         line_or_404(session, line_no)
         if session.slot_taken():
             raise HTTPException(status_code=409, detail=view.WAIT)                        # a reply is never queued
-        uncovered_or_409(session, line_no)
         reply_ref = session.store.register_reply(text)
         job = jobs.Job(kind="reply_line", message="", is_check=False, line_no=line_no, reply_ref=reply_ref, new_line_nos=[line_no])
         ref, state = registry.start_or_queue(session, ("job", job))

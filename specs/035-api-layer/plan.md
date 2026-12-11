@@ -265,8 +265,9 @@ After the refactor, every rule and page text comes from a Streamlit-free functio
   "Queued: {kind}", "Queued: check, waiting for another session's check", "Origin {XX} kept for the next shipment",
   "line {i}: one line per description", "That is {n} lines; a check takes at most 200 lines. Split the list.", "the
   shipment would have more than 200 lines", "the origin of an open shipment is changed with PUT /session/origin",
-  "write the shipper's reply", "a reply is at most 1500 characters", "[redacted]", and the `line {i}: ` prefix on a
-  description's refusal. FastAPI's own 413 and 422 bodies are FastAPI's.
+  "write the shipper's reply", "a reply is at most 1500 characters", "[redacted]", "Not started" (the label of a job
+  that never started, when no reason was recorded), and the `line {i}: ` prefix on a description's refusal. FastAPI's
+  own 413 and 422 bodies are FastAPI's.
 
 Nothing else: no page rule or page text is re-implemented in `api/`.
 
@@ -307,7 +308,11 @@ session starts: a re-check or the steps after a decision queue behind it, a repl
 (the slot is taken). Re-checks, the steps after a decision and the reply pass the store explicitly and are not
 serialised across sessions. `DELETE /session` removes a waiting session from the line; a deleted session whose check
 runs lets that job end on its own, and the slot is handed on by the next request through the registry's own
-references. Backlog item 36 makes the context per run and removes the slot.
+references; its queued entries never start (the route empties the queue under the session lock, and the finishing
+step starts nothing for a deleted session). A typed-line entry is counted against the shipment cap again as it
+starts, since a file check parsed while it waited may have filled the shipment; over the cap, its job fails at once
+with "The check did not finish: the shipment would have more than 200 lines". Backlog item 36 makes the context per
+run and removes the slot.
 
 **Finishing, the hand-over and the lock order.** Exactly one nesting order: a session lock, then the registry lock;
 never the reverse; the registry lock may be taken alone; session locks are never nested. On any request for a
@@ -319,7 +324,9 @@ entry is started only through a claim: under the registry lock, nested in the se
 is `None` the session takes the slot (`check_running` itself, `check_job` `RESERVED`), starts the entry after
 releasing the registry lock and records the job in `check_job` under it again; if the start raises (a thread that
 cannot start, a store error), the entry is dropped, its job marked `failed` with the error text and, in a `finally`,
-the reservation is handed on as step 3 does, so no later check waits for ever; otherwise the session joins
+the reservation is handed on as step 3 does, so no later check waits for ever, and the typed lines it had added are
+failed as a failed check's are; a session that holds the reservation handed to it takes it (its own request between
+step 3 and step 4 starts the check; it never joins the line behind itself); otherwise the session joins
 `check_waiting` (if absent) and the entry stays queued; a session whose own check is done but not handed over yet
 joins the line like any other. On any request at all, before the request takes its own session lock, the slot is
 handed on in four steps: (1) under the registry lock alone, read `check_running` S and `check_job` J, release; stop
@@ -331,10 +338,12 @@ its job in `check_job` under the registry lock, nested, a start that raises hand
 dropped, its job failed, the reservation handed on in a `finally`); if W was deleted or has no check at its head, hand the
 reservation on under the registry lock as step 3 does, release W's lock and repeat this step for the next session.
 The slot is never free while a session waits, so a third session's check request between step 3 and step 4 joins
-the line and does not start; the `finished` set makes a session's finishing idempotent and step 3 runs only for the
+the line and does not start; clearing the session's `job` makes its finishing idempotent and step 3 runs only for the
 request that still sees J, so two requests racing on the finishing step give one finish and one start; no path takes
-the registry lock before a session lock, so there is no cycle. The status poll is therefore enough to move both
-queues on; a client that never polls leaves its queue waiting, as a closed tab does.
+the registry lock before a session lock, so there is no cycle. A request's work on its session runs inside
+`session_scope`, which starts a reservation the request handed on after releasing the session lock, whether or not
+the route raised. The status poll is therefore enough to move both queues on; a client that never polls leaves its
+queue waiting, as a closed tab does.
 
 **Polling, not streaming (the verdict).** Job status is read by `GET /session/jobs/{jid}`, once a second as the
 page's fragment reads it (`run_every=1`). Streaming (server-sent events or a WebSocket) is not worth it at stage 1:

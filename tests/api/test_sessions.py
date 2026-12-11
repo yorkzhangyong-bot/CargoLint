@@ -80,6 +80,10 @@ def test_the_documentation_pages_are_off_and_the_schema_is_served(client):
     assert client.get("/docs").status_code == 404 and client.get("/redoc").status_code == 404
     schema = client.get("/openapi.json")
     assert schema.status_code == 200 and schema.json()["openapi"].startswith("3.") and "/session" in schema.json()["paths"]
+    paths, models = schema.json()["paths"], schema.json()["components"]["schemas"]
+    refusal = paths["/session/checks/file"]["post"]["responses"]["409"]["content"]["application/json"]["schema"]
+    assert refusal["$ref"].endswith("/ConfirmRefused") and "ConfirmData" in models                 # the replacement refusal (§3)
+    assert paths["/session"]["get"]["responses"]["4XX"]["content"]["application/json"]["schema"]["$ref"].endswith("/Detail")
 
 
 # --------------------------------------------------------------------------- the gate (FR-002)

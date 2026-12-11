@@ -118,7 +118,7 @@ def test_a_taric10_pick_confirms_the_subdivision_and_its_cn8_with_no_job(client,
     assert response.json()["status"]["badge"] == "Accepted" and response.json()["job_id"] is None and not recorder.jobs
 
 
-def test_with_the_slot_taken_the_steps_queue_and_a_second_decision_merges(client, session, planted, recorder):
+def test_with_the_slot_taken_the_steps_queue_and_a_second_decision_on_that_line_is_refused(client, session, planted, recorder):
     store, nos = planted("review", "cn8_pending", "ready")
     recorder.keep_running()
     first = decide(client, session, nos["review"], "hs6", "8543.70")

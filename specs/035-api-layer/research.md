@@ -443,7 +443,8 @@ The session's slot counts as taken while an entry waits at its head (6c), so whi
 else of that session starts: a re-check or the steps after a decision queue behind it in order, a reply or another
 file check is refused (6b). `DELETE /session` removes a waiting session from `check_waiting`; a deleted session whose
 check runs lets that job end on its own, and the slot is handed on by the next request through the registry's own
-references to the session and the job (6d).
+references to the session and the job (6d); its queued entries never start (the route empties the queue, and the
+finishing step starts nothing for a deleted session: the review of round 1 of the code, finding 3).
 
 **The lock order** (the review of round 3, finding 2): exactly one nesting order, a session lock and then the
 registry lock, never the reverse; the registry lock may be taken alone; session locks are never nested; no path
@@ -454,10 +455,13 @@ registry lock, starts the entry through `jobs.start_entry`, and records the job 
 lock again; if the start raises (a thread that cannot start, a store error), the entry is dropped, its job marked
 `failed` with the error text and, in a `finally`, the reservation handed on as step 3 does, so no later check waits
 for ever (the review of round 4, finding 6); otherwise it appends its session to `check_waiting` (if absent) and
-leaves the entry at the head, queued. A session whose own check is done but not handed over yet (`check_running` is that session) joins the line
+leaves the entry at the head, queued; a session that holds the reservation handed to it (`check_running` is that
+session and `check_job` is `RESERVED`) takes it, so its own request between step 3 and step 4 starts the check and
+never joins the line behind itself (the review of round 1 of the code, finding 8). A session whose own check is done but not handed over yet (`check_running` is that session) joins the line
 like any other, so the order stays first come. **Handing over**, on every request, before the request takes its own
 session lock, in four steps: (1) registry lock alone: read `check_running` S and `check_job` J; stop unless J is a
-job whose `done` is set; (2) S's lock: S's finishing step if not finished (`finished` makes it idempotent); (3)
+job whose `done` is set; (2) S's lock: S's finishing step if not finished (clearing `job` makes it idempotent; a
+deleted S starts none of its queued entries and only passes the slot on); (3)
 registry lock alone: if `check_job` is still J, pop the first waiting session W and set `check_running` to W and
 `check_job` to `RESERVED`, or, with no one waiting, clear both; if `check_job` is not J any more, another request
 did this step: stop; (4) W's lock: if W's head entry is a check that has not started, start it through

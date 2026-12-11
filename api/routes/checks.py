@@ -12,16 +12,16 @@ from agent import agent
 from agent.config import MAX_FILE_BYTES, MAX_LINES, MULTIPART_ALLOWANCE_BYTES
 from api import views
 from api.auth import current_session
-from api.schemas import FileCheckStarted, JobStarted, JobView, SampleCheckRequest, TextCheckRequest
-from api.sessions import Session, session_scope
+from api.schemas import ConfirmData, ConfirmRefused, FileCheckStarted, JobStarted, JobView, SampleCheckRequest, TextCheckRequest
+from api.sessions import SHIPMENT_FULL, Session, session_scope
 from tools.parsers import ParseError, check_caps
 from ui import jobs, view
 
 router = APIRouter(prefix="/session")
 CurrentSession = Annotated[Session, Depends(current_session)]
+REPLACE_REFUSED = {409: {"model": ConfirmRefused, "description": "the replacement needs confirmation, or a job runs"}}
 
 TOO_MANY = "That is {n} lines; a check takes at most {cap} lines. Split the list."
-SHIPMENT_FULL = "the shipment would have more than {cap} lines"
 LINE_BREAK = "line {i}: one line per description"
 ORIGIN_OF_OPEN_SHIPMENT = "the origin of an open shipment is changed with PUT /session/origin"
 JOB_NOT_FOUND = "job not found"
@@ -90,17 +90,17 @@ def _check_file_bytes(request: Request, session: Session, data: bytes, name: str
         store = session.store
         if agent.needs_confirmation(store) and not confirm:
             s = view.summary(store, views.statuses_of(session))
-            return JSONResponse(status_code=409, content={
-                "detail": view.replace_question(name),
-                "confirm": {"lines": s.lines, "accepted": s.ready - s.to_accept, "ready_to_accept": s.to_accept,
-                            "needs_action": s.pick + s.ask + s.failed, "csv": CSV_PATH}})
+            refused = ConfirmRefused(detail=view.replace_question(name),
+                                     confirm=ConfirmData(lines=s.lines, accepted=s.ready - s.to_accept, ready_to_accept=s.to_accept,
+                                                         needs_action=s.pick + s.ask + s.failed, csv=CSV_PATH))
+            return JSONResponse(status_code=409, content=refused.model_dump())
         registry.open_for_session(session, reference, checked)
         file_ref = store.register_file(data, name)
         ref, state = registry.start_or_queue(session, ("job", jobs.check_job_for_file(store, file_ref)))
         return {"job_id": ref, "state": state, "file_name": name}
 
 
-@router.post("/checks/file", status_code=202, response_model=FileCheckStarted,
+@router.post("/checks/file", status_code=202, response_model=FileCheckStarted, responses=REPLACE_REFUSED,
              max_body_size=MAX_FILE_BYTES + MULTIPART_ALLOWANCE_BYTES)
 def check_file(request: Request, session: CurrentSession, file: UploadFile,
                origin: Annotated[str | None, Form()] = None, confirm: Annotated[bool, Form()] = False) -> Any:
@@ -109,7 +109,7 @@ def check_file(request: Request, session: CurrentSession, file: UploadFile,
     return _check_file_bytes(request, session, data, name, agent.file_reference(name), origin, confirm)
 
 
-@router.post("/checks/sample", status_code=202, response_model=FileCheckStarted)
+@router.post("/checks/sample", status_code=202, response_model=FileCheckStarted, responses=REPLACE_REFUSED)
 def check_sample(request: Request, session: CurrentSession, body: SampleCheckRequest | None = None) -> Any:
     body = body or SampleCheckRequest()
     return _check_file_bytes(request, session, agent.SAMPLE_PATH.read_bytes(), agent.SAMPLE_PATH.name,

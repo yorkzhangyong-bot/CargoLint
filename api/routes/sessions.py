@@ -34,7 +34,10 @@ def read_session(request: Request, session: CurrentSession) -> dict:
 
 @router.delete("/session", status_code=204)
 def drop_session(request: Request, session: CurrentSession) -> Response:
-    registry_of(request).drop(session.session_id)
+    with session.lock:                       # the queue is emptied first, so nothing of the session starts later
+        session.queue.clear()
+        session.queue_refs.clear()
+        registry_of(request).drop(session.session_id)
     return Response(status_code=204)
 
 

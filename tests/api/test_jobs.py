@@ -104,6 +104,7 @@ def test_a_queued_edit_the_store_refuses_is_dropped_with_its_reason(registry, re
     assert registry.job_state(s, bad) == "failed"
     assert registry.job_error(s, bad) == f"Line {nos['ics2_term']}: re-check not started: write the goods description"
     assert registry.job_error(s, gone) == "Line 99: re-check not started: line 99 not found"
+    assert registry.job_label(s, bad) == registry.job_error(s, bad)                             # a placeholder's label: its reason
     assert registry.job_state(s, good) == "running" and s.job.kind == "recheck"
     assert store.get_line(nos["ics2_term"]).current.version_no == 2
 
@@ -304,18 +305,21 @@ def test_a_start_that_fails_releases_the_slot(registry, recorder, kb, monkeypatc
     plant(registry, a, "ready", kb=kb)
     plant(registry, b, "ready", kb=kb)
     recorder.keep_running()
-    real = jobs.start_entry
+    real = jobs.start
     failures = {"left": 1}
 
-    def start_entry(entry, store, kb):
+    def start_thread(job, store, kb):                                          # the lines are added, then the thread fails
         if failures["left"]:
             failures["left"] -= 1
             raise RuntimeError("can't start thread")
-        return real(entry, store, kb)
-    monkeypatch.setattr(jobs, "start_entry", start_entry)
+        return real(job, store, kb)
+    monkeypatch.setattr(jobs, "start", start_thread)
     ref, state = start(registry, a, ("check", ["Ceramic coffee mugs"]))                            # the claim's start raises
     assert state == "failed" and registry.job_state(a, ref) == "failed"
     assert registry.job_error(a, ref) == "The check did not finish: can't start thread"
+    assert registry.job_label(a, ref) == "The check did not finish: can't start thread"            # a placeholder's label
+    line = a.store.get_line(2)                                                                     # FR-009: the typed line fails
+    assert line.current.status.value == "failed" and line.current.error_reason == "not checked — a step did not run"
     assert a.job is None and registry.check_running is None and registry.check_job is None
     ref_b, state_b = start(registry, b, ("check", ["Wooden chopsticks"]))
     assert state_b == "running" and registry.check_running is b
@@ -329,6 +333,61 @@ def test_a_start_that_fails_releases_the_slot(registry, recorder, kb, monkeypatc
     registry.advance_check_slot()
     assert registry.job_state(a, ref_a2) == "failed" and registry.job_error(a, ref_a2) == "The check did not finish: can't start thread"
     assert registry.check_running is c and c.job is not None and registry.check_job is c.job
+    assert a.store.get_line(3).current.status.value == "failed"                                     # the hand-over's lines too
+
+
+def test_a_typed_check_over_the_cap_when_it_starts_is_failed_with_the_cap(registry, recorder, kb):
+    """A file check parsed in between can fill the shipment: the cap is checked again as the typed entry starts."""
+    s = registry.create()
+    store = h.sample_store(kb)                                                                     # 12 lines
+    s.backend, s.store = store._b, store
+    recorder.keep_running()
+    start(registry, s, ("finer_codes", 1, False))                                                  # holds the session's slot
+    ref, state = start(registry, s, ("check", ["Ceramic coffee mugs"] * 189))                      # 12 + 189 lines
+    assert state == "queued"
+    s.job.done = True
+    finish(registry, s)
+    assert registry.job_state(s, ref) == "failed" and len(store.lines) == 12
+    assert registry.job_error(s, ref) == "The check did not finish: the shipment would have more than 200 lines"
+    assert s.job is None and registry.check_running is None and registry.check_job is None
+
+
+def test_a_dropped_sessions_queued_entries_never_start_and_the_slot_passes_on(registry, recorder, two):
+    a, b = two
+    start(registry, a, ("finer_codes", 1, False))                                                  # behind A's check
+    start(registry, b, ("check", ["Wooden chopsticks"]))
+    assert registry.drop(a.session_id) and a.queue == [("finer_codes", 1, False)]
+    a.job.done = True
+    registry.advance_check_slot()                                                                  # B's next request
+    assert [j.kind for j in recorder.jobs] == ["check", "check"] and a.job is None                 # nothing for a store no one reaches
+    assert registry.check_running is b and registry.check_job is b.job and registry.check_waiting == []
+
+
+def test_the_session_holding_the_reservation_claims_it_and_never_joins_the_line(registry, recorder, two):
+    from api.sessions import RESERVED
+
+    a, b = two
+    start(registry, b, ("check", ["Wooden chopsticks"]))
+    a.job.done = True
+    registry.hand_over()                                                                           # step 3: B holds the reservation
+    assert registry.check_running is b and registry.check_job is RESERVED
+    second, state = start(registry, b, ("check", ["Plastic toy figures"]))                        # B's own request before step 4
+    assert b.job is not None and registry.check_job is b.job and b.job.new_line_nos == [2]         # its head check, by the claim
+    assert state == "queued" and registry.check_waiting == []                                      # B is not in line behind itself
+    registry.start_handed_over()                                                                   # step 4 finds it started
+    assert registry.check_job is b.job and registry.check_waiting == []
+
+
+def test_a_request_that_raises_still_starts_the_handed_over_check(registry, recorder, two):
+    from api.sessions import session_scope
+
+    a, b = two
+    start(registry, b, ("check", ["Wooden chopsticks"]))
+    a.job.done = True
+    with pytest.raises(KeyError):
+        with session_scope(registry, a):                    # the finishing step hands the slot to B; then the route raises
+            raise KeyError("line 99 not found")
+    assert a.job is None and b.job is not None and registry.check_running is b and registry.check_job is b.job
 
 
 class _Recorded:
@@ -417,6 +476,22 @@ def test_a_done_job_reads_its_steps_and_its_text(client, session, recorder, kb):
     assert all(set(s) == {"tool", "summary", "elapsed_s", "ok", "run_by"} and s["ok"] and s["run_by"] == "app" for s in body["steps"])
     assert body["step_lines"] == recorder.jobs[-1].step_lines() and body["text"] == "(script exhausted)"
     assert body["error"] is None and body["note"] is None
+
+
+def test_deleting_a_session_whose_check_runs_drops_its_queue_and_its_place_in_the_line(client, session, recorder):
+    recorder.keep_running()
+    client.post("/session/checks/text", headers=session, json={"descriptions": [LINE]})
+    client.post("/session/checks/text", headers=session, json={"descriptions": ["Wooden chopsticks"]})   # queued behind it
+    other = {SESSION: client.post("/sessions").json()["session_id"]}
+    client.post("/session/checks/text", headers=other, json={"descriptions": ["Gift"]})                 # waits for the slot
+    registry = client.app.state.registry
+    dropped = registry.get(session[SESSION])
+    assert client.delete("/session", headers=session).status_code == 204
+    assert dropped.queue == [] and dropped.queue_refs == [] and registry.check_running is dropped       # its check ends on its own
+    recorder.jobs[0].done = True
+    assert client.get("/session/jobs/j1", headers=other).json()["state"] == "running"                   # the other's check started
+    assert [j.kind for j in recorder.jobs] == ["check", "check"] and registry.check_waiting == []
+    assert registry.check_running is registry.get(other[SESSION])
 
 
 def test_a_queued_job_reads_queued_with_its_label_and_a_waiting_check_names_the_other_session(client, session, recorder):

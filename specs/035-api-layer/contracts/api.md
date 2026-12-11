@@ -36,7 +36,10 @@ API carries of its own"). `{…}` marks a value.
   the store's reason (`agent.check_origin`'s text), prefixed as `view.origin_not_changed` prefixes it ("Origin not
   changed: ") on `PUT /session/origin`, as the page shows it there.
 - **Jobs**: an endpoint that starts or queues a job answers `202` with `{"job_id": "j{n}", "state": "running" |
-  "queued"}` and, where lines were added, `"line_nos": [...]`. The job is read at §4.
+  "queued"}` and, where lines were added, `"line_nos": [...]`; the state is `failed` when the start was refused or
+  raised at once (a queued edit the store refused, a thread that could not start, typed lines over the shipment cap
+  as they start): the job is done from the start, its reason is its `error` and its label (§4), and the lines it had
+  added are failed as a failed check's are. The job is read at §4.
 - **The slot**: the session's slot is taken while a job runs, while a finished job waits for the next request to
   finish it, and while an entry waits at the head of the queue (a check waiting for the process-wide slot).
 - **Finishing**: on any request for a session, a job of that session that is done and not finished yet is finished
@@ -148,7 +151,8 @@ the session state's values.
 - `state`: `queued`, `running`, `done`, `failed` (data-model.md §3). `elapsed_s`: `Job.elapsed` while running; once
   done, the job's final time (`ended - started`, `ended` set as the thread ends), so a finished job's `elapsed_s` and
   label stay fixed on every later read. `label`: `jobs.running_label(job, store)` while running,
-  `jobs.finish_label(job, store, elapsed=...)` with that final time once done ("12 lines checked · 6 tools · 41 s", "Line 3 re-checked · 9 s",
+  `jobs.finish_label(job, store, elapsed=...)` with that final time once done, or, for a job that never started
+  (§1), its reason, else "Not started" ("12 lines checked · 6 tools · 41 s", "Line 3 re-checked · 9 s",
   "Line 3: CN-8 and TARIC updated · 6 s", "Line 3 updated from the shipper's reply · 8 s"; while running, "Re-checking
   line 3 from the shipper's reply… · 4 s" for the reply job); for a queued job, "Queued: {kind}", or "Queued: check,
   waiting for another session's check" when the process-wide slot holds it.
@@ -187,9 +191,11 @@ start its head entry and record its job under the registry lock, nested, or, whe
 its head, to hand the reservation on. A start that fails, the claim's or the hand-over's, marks that job `failed`
 with the error text and hands the reservation on in a `finally`, so no later check waits for ever. The slot is never
 free while a session waits, so a third session's check
-request between the hand-over and the start joins the line. Deleting a waiting session removes it from the line;
-deleting the holding session leaves its job to end, and the slot is handed on through the registry's own
-references.
+request between the hand-over and the start joins the line; a session that holds the reservation claims it itself
+when its own request runs first. Deleting a waiting session removes it from the line; deleting the holding session
+leaves its job to end, and the slot is handed on through the registry's own references; a deleted session's queued
+entries never start (`DELETE /session` empties its queue, and the finishing step starts nothing for a deleted
+session).
 
 **Polling**: once a second is enough (plan, "Polling, not streaming"); the status changes at step boundaries.
 

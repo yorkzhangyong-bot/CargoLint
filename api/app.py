@@ -15,7 +15,7 @@ from fastapi import Depends, FastAPI, Request
 from agent.config import MAX_JSON_BYTES, get_settings
 from api import routes
 from api.auth import advance_check_slot, require_password
-from api.schemas import Health
+from api.schemas import Detail, Health
 from api.sessions import Registry
 from ui import view
 
@@ -150,7 +150,7 @@ def create_app(kb: Any = None) -> FastAPI:
             remove_log_scrub()
 
     app = FastAPI(title="CargoLint API", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None,
-                  max_body_size=MAX_JSON_BYTES,
+                  max_body_size=MAX_JSON_BYTES, responses={"4XX": {"model": Detail, "description": "a refusal (contracts/api.md §1)"}},
                   dependencies=[Depends(require_password), Depends(advance_check_slot)])
     app.add_middleware(ScrubBody)
 
