@@ -5,17 +5,15 @@ address, /admin. Every count, route and code comes from the line store through u
 through background jobs (ui/runner.py)."""
 from __future__ import annotations
 
-import re
 from typing import Any
 
 import streamlit as st
 
-from agent.agent import apply_taric_origin
+from agent.agent import change_origin
 from agent.config import MAX_DESC_CHARS
-from agent.schemas import ORIGIN_PATTERN
-from ui import actions, expand, runner, shipper_email, table, theme, upload, view
+from ui import actions, expand, jobs, runner, shipper_email, table, theme, upload, view
 
-WAIT = "Wait for the running check"
+WAIT = view.WAIT                 # feature 035: the text lives in the view
 WAITS = "Waits for the running check"
 SUBTITLE = "Check invoice and packing-list lines before customs declaration"
 ORIGIN_CAPTION = "Duty and measures follow this country. Changing it re-applies them without a new model call."
@@ -35,20 +33,13 @@ def _file_name(store: Any) -> str | None:
 # --------------------------------------------------------------------------- header (FR-003)
 def _origin_changed(store: Any, kb: Any, previous: str) -> None:
     """A new origin re-applies the TARIC rules with no model call (FR-022). With no shipment open, a valid origin is
-    kept for every new shipment. A refused one puts the field back."""
-    typed = st.session_state.get("origin_field") or ""
-    try:
-        if store.has_shipment():
-            st.toast(view.origin_toast(apply_taric_origin(store, kb, typed)))
-            value = store.shipment.taric_origin
-        else:
-            value = typed.strip().upper()
-            if re.fullmatch(ORIGIN_PATTERN, value) is None:
-                raise ValueError(f"the origin must be two letters, such as CN or US, not {typed!r}")
-    except ValueError as exc:
-        runner.note("error", f"Origin not changed: {exc}")
-        value = store.shipment.taric_origin if store.has_shipment() else previous
-    st.session_state["origin_field"] = value
+    kept for every new shipment. A refused one puts the field back. The rule is agent.change_origin (feature 035)."""
+    change = change_origin(store, kb, st.session_state.get("origin_field") or "", previous)
+    if change.message is not None:
+        st.toast(view.origin_toast(change.message))
+    if change.error is not None:
+        runner.note("error", view.origin_not_changed(change.error))
+    st.session_state["origin_field"] = change.kept
 
 
 def _header(store: Any, kb: Any) -> None:
@@ -106,8 +97,7 @@ def _open_typed_line(job: Any) -> None:
 
 # --------------------------------------------------------------------------- status line (FR-007, D10)
 def _checking() -> bool:
-    job = runner.current_job()
-    return job is not None and not job.done and job.kind == "check"
+    return jobs.is_checking(runner.current_job())
 
 
 def _status(store: Any, s: view.Summary, messages: list[tuple[str, str]]) -> None:

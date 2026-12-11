@@ -128,13 +128,13 @@ def build_context(
                  f"hybrid search {'on' if shipment.hybrid_search else 'off'}):"]
         if counts:
             parts.append("counts: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
-        needs = [l for l in shipment.lines if _needs_action(l)]
+        needs = [l for l in shipment.lines if l.deleted_at is None and _needs_action(l)]   # feature 035: no deleted line
         if needs:
             parts.append("lines needing action:")
             for line in needs[:40]:
                 parts.extend(_version_summary(line, line.current))
         if selected_line_no is not None:
-            sel = next((l for l in shipment.lines if l.line_no == selected_line_no), None)
+            sel = next((l for l in shipment.lines if l.line_no == selected_line_no and l.deleted_at is None), None)
             if sel is not None:
                 parts.append(f"selected line {sel.line_no} in full:")
                 parts.extend(_version_summary(sel, sel.current, full=True))

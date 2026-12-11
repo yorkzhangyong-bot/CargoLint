@@ -19,19 +19,18 @@ from pydantic import ValidationError
 
 from agent.agent import line_taric_view
 from agent.config import MAX_DESC_CHARS
+from agent.decisions import EMPTY_CODE, NOT_READY, availability, malformed_code, steps_after_pick
 from agent.schemas import Decision, DecisionRoute
 from agent.store import LockedError, UnknownCodeError
 from agent.taric_rules import EZT_ONLINE_URL, GROUPS, eu_taric_url
 from ui import actions, runner, view
-from ui.view import OTHER, md_escape
+from ui.view import ESTIMATE, FOLLOW, OTHER, md_escape
 
 GROUP_LABEL = {"duties": "Duties", "trade_defence": "Trade defence", "requirements": "Requirements"}
 TABLE_PX = 250   # a fixed height: one subdivision of 7318 15 58 has about 100 trade-defence rows for China
 A_COLS = [1.15, 4.4, 1.5, 0.95]
 B_COLS = [1.35, 2.9, 1.7, 1.45, 0.95]
 REFUSED = (LockedError, UnknownCodeError, ValueError)
-ESTIMATE = "Confidence is a model estimate, not a calibrated probability."
-FOLLOW = "CN-8 and TARIC-10 follow when you accept this code."
 BAR_GAP = 7      # px: a radio option is 25 px tall at base font 18 and a bar 18 px, so each bar sits beside its option
 
 
@@ -164,7 +163,7 @@ def description(store: Any, kb: Any, line: Any) -> None:
     problem = None
     if act.button("Re-check this line", key=button_key, width="stretch"):
         zh, en = view.split_description(st.session_state.get(area_key) or "")
-        problem = view.edit_problem(zh, en)            # "Write the goods description first." when both are empty
+        problem = view.recheck_problem(zh, en)         # "Write the goods description first." when both are empty
         if problem is None:
             try:
                 runner.start_recheck(store, kb, n, zh, en)
@@ -175,8 +174,6 @@ def description(store: Any, kb: Any, line: Any) -> None:
                 if st.session_state.get("selected_line_no") == n:
                     st.session_state["selected_line_no"] = None
                 st.rerun()
-        elif zh.strip() or en.strip():
-            problem = f"Not re-checked: {problem}"
     act.caption("runs the model again")
     if problem:
         st.error(md_escape(problem))
@@ -211,12 +208,13 @@ def selected_code(line: Any) -> str | None:
     return (st.session_state.get(f"typed_{n}_{vn}") or "").strip() if picked == OTHER else picked
 
 
-def _block2(store: Any, line: Any) -> str | None:
-    """Returns the chosen code; "" while "Other HS-6 code…" holds no code."""
+def _block2(store: Any, line: Any, status: view.LineStatus) -> str | None:
+    """Returns the chosen code; "" while "Other HS-6 code…" holds no code. The radio opens on the page's default pick
+    (view.default_pick): a candidate, or "Other HS-6 code…" holding a typed code."""
     n, vn = line.line_no, line.current.version_no
     st.markdown("**2 HS-6 candidates**")
     rows = {r.value: r for r in view.hs6_rows(store, line)}
-    default, held = view.preselect(store, line, "a_change" if store.decided_code(line)[0] else "a_hs6", "hs6")
+    default = view.default_pick(store, line, status).code
     key, typed_key = f"pick_{n}_{vn}_hs6", f"typed_{n}_{vn}"
     options = [*rows, OTHER]
     _pick(key, default if default in options else OTHER)
@@ -234,7 +232,7 @@ def _block2(store: Any, line: Any) -> str | None:
             st.progress(r.confidence)                  # an int is a percentage, kept exact
     if picked == OTHER:
         if typed_key not in st.session_state:
-            st.session_state[typed_key] = held
+            st.session_state[typed_key] = "" if default in options else default   # a typed code is held; else empty
         st.text_input("Other HS-6 code", key=typed_key, placeholder="e.g. 8452.90", max_chars=7,
                       label_visibility="collapsed")
         return selected_code(line)
@@ -262,22 +260,21 @@ def _block3(store: Any, line: Any, code: str | None, kind: str | None) -> None:
 
 
 # --------------------------------------------------------------------------- 4 Tariff
-def _cn8_list(store: Any, line: Any, code: str) -> None:
-    lines = view.cn8_lines(store, line, code)
-    if not lines:
-        st.caption(f"No CN-8 line under {md_escape(code)}.")
-    for cn8, label in lines:
+def _cn8_list(store: Any, line: Any, code: str, plan: view.Block4Plan) -> None:
+    if plan.caption:                                            # no CN-8 line under the code
+        st.caption(view.no_cn8_caption(md_escape(code)))
+    for cn8, label in view.cn8_lines(store, line, code):
         st.markdown(f"`{cn8}` {md_escape(label)}")
 
 
-def _cn8_pick(store: Any, line: Any, kind: str) -> str | None:
+def _cn8_pick(store: Any, line: Any, kind: str, default: str | None) -> str | None:
     pick_key = _pick_key(line, kind, "cn8")
-    picked = _pick(pick_key, view.preselect(store, line, kind, "cn8")[0])
+    picked = _pick(pick_key, default)
     _a_table(view.cn8_rows(store, line), key=f"cn8_{line.line_no}", pick_key=pick_key, picked=picked)
     return picked
 
 
-def _taric_pick(store: Any, line: Any, kind: str, tv: Any) -> str | None:
+def _taric_pick(store: Any, line: Any, kind: str, tv: Any, default: str | None) -> str | None:
     """The subdivisions with their duty and anti-dumping, to pick one (feature 004 kind b)."""
     if tv is None:
         return None
@@ -286,11 +283,11 @@ def _taric_pick(store: Any, line: Any, kind: str, tv: Any) -> str | None:
     c8 = line.current.cn8
     if c8.precedent is not None:
         _precedent(c8.precedent, key=f"b_{n}_bti")
-    st.caption(f"TARIC snapshot {tv.snapshot_date} · origin {tv.origin}")
+    st.caption(view.tariff_caption(tv))
     if tv.suggestion_error:
         st.caption(f"Suggestion unavailable: {md_escape(tv.suggestion_error)}")
     pick_key = _pick_key(line, kind, "taric10")
-    picked = _pick(pick_key, view.preselect(store, line, kind, "taric10")[0])
+    picked = _pick(pick_key, default)
     rows = view.subdivision_rows(tv)
     for col, name in zip(st.columns(B_COLS, vertical_alignment="bottom"), ("Code", "Description", "Duty", "Anti-dumping", "Pick")):
         col.caption(f"**{name}**")
@@ -304,7 +301,7 @@ def _taric_pick(store: Any, line: Any, kind: str, tv: Any) -> str | None:
         c[3].markdown(_ad_cell(r.anti_dumping))
         _pick_button(c[4], pick_key, r.value, picked)
     if any(r.suggested for r in rows):
-        st.caption("Suggested: a model estimate; it is never written without your confirmation.")
+        st.caption(view.SUGGESTED_CAPTION)
     _measures(tv, picked, key=f"b_{n}")
     return picked
 
@@ -320,72 +317,72 @@ def _tariff(store: Any, kb: Any, line: Any) -> None:
     with st.container(border=True):
         st.markdown(f"**CN-8: {view.spaced(cn8) if cn8 else '—'} · TARIC: {view.spaced(t10) if t10 else '—'}**")
         if sv is not None:
-            duty = next(r.duty for r in view.subdivision_rows(tv) if r.value == t10)
-            st.markdown(f"Third-country duty {md_escape(duty)} · Requirements: {md_escape(view.requirements_text(sv))}")
+            st.markdown(md_escape(view.duty_line(tv, t10)))
         elif cn8 and t is not None and t.rule in view.NOT_8_DIGITS:
             st.markdown(view.NOT_8_DIGITS[t.rule])
         if tv is not None and tv.snapshot_date:
-            st.caption(f"TARIC snapshot {tv.snapshot_date} · origin {tv.origin}")
+            st.caption(view.tariff_caption(tv))
     if sv is not None:
         _measures(tv, t10, key=f"box_{n}")
 
 
-def _decided(store: Any, kb: Any, line: Any) -> tuple[str | None, str | None, Any]:
+def _decided(store: Any, kb: Any, line: Any, plan: view.Block4Plan) -> tuple[str | None, str | None, Any]:
     """A green line: who decided each code, the decided codes, and "Change the code at" CN-8 or TARIC-10."""
     n, vn = line.line_no, line.current.version_no
     _lines(view.explain_a(store, line, "a_change")[0])
-    level_key = f"change_level_{n}_{vn}"
-    if st.session_state.get(level_key) != "TARIC-10":       # the TARIC-10 pick shows the same subdivision itself
+    if plan.show_tariff:                                    # the TARIC-10 pick shows the same subdivision itself
         _tariff(store, kb, line)
     forms = view.change_forms(store, line)
-    level = st.segmented_control("Change the code at", forms, key=level_key) if forms else None
+    level = st.segmented_control("Change the code at", forms, key=f"change_level_{n}_{vn}") if forms else None
     if level == "CN-8":
         _lines(view.CHANGE_NOTE)
-        return "cn8", _cn8_pick(store, line, "a_change"), None
+        return "cn8", _cn8_pick(store, line, "a_change", view.preselect(store, line, "a_change", "cn8")[0]), None
     if level == "TARIC-10":
         tv = line_taric_view(store, kb, n)
-        return "taric10", _taric_pick(store, line, "a_change", tv), tv
+        return "taric10", _taric_pick(store, line, "a_change", tv, view.preselect(store, line, "a_change", "taric10")[0]), tv
     return None, None, None
 
 
 def _block4(store: Any, kb: Any, line: Any, status: view.LineStatus, code: str | None) -> tuple[str | None, str | None, Any]:
-    """Returns the open pick's form ("cn8" or "taric10"), its pick and its TARIC view, or three Nones."""
+    """Returns the open pick's form ("cn8" or "taric10"), its pick and its TARIC view, or three Nones, rendering the
+    parts of view.block4_plan: the segmented control's value is the plan's level (feature 035)."""
     kind = status.kind
+    level = st.session_state.get(f"change_level_{line.line_no}_{line.current.version_no}") if kind == "a_change" else None
+    plan = view.block4_plan(store, line, status, code, change_level=level)
     st.markdown(f"**4 Tariff (Origin {store.shipment.taric_origin})**")
     if not code:
-        st.caption("Choose a candidate, or type the HS-6 code.")
+        st.caption(plan.caption)
         return None, None, None
-    if code != store.decided_code(line)[0]:
-        _cn8_list(store, line, code)
-        if status.colour != "red":
+    if plan.show_cn8_lines:
+        _cn8_list(store, line, code, plan)
+        if plan.show_follow:
             st.caption(FOLLOW)
         return None, None, None
-    if kind == "a_cn8":
+    if plan.form == "cn8" and kind == "a_cn8":
         _lines(*view.explain_a(store, line, kind))
-        return "cn8", _cn8_pick(store, line, kind), None
-    if kind == "b":
+        return "cn8", _cn8_pick(store, line, kind, view.default_pick(store, line, status).picked), None
+    if plan.form == "taric10" and kind == "b":
         tv = line_taric_view(store, kb, line.line_no)
-        return "taric10", _taric_pick(store, line, kind, tv), tv
-    if kind == "a_change":
-        return _decided(store, kb, line)
-    if store.decided_cn8(line):                             # a red line: what is decided so far
+        return "taric10", _taric_pick(store, line, kind, tv, view.default_pick(store, line, status).picked), tv
+    if plan.show_decided:
+        return _decided(store, kb, line, plan)
+    if plan.show_tariff:                                    # a red line: what is decided so far
         _tariff(store, kb, line)
-    else:
-        _cn8_list(store, line, code)
     return None, None, None
 
 
 # --------------------------------------------------------------------------- "Accept" and "Ask shipper"
 def _decide_hs6(store: Any, kb: Any, n: int, code: str) -> str | None:
     if not code:
-        return "type the HS-6 code first, e.g. 8452.90"
+        return EMPTY_CODE
     try:
         store.set_decision(n, Decision(route=DecisionRoute.accepted, decided_code=code))
     except ValidationError:
-        return f"{code!r} is not an HS-6 code; type it as 8452.90"
+        return malformed_code(code)
     except REFUSED as exc:
         return str(exc)
-    runner.queue_finer_codes(n, store, kb)
+    _, taric_only = steps_after_pick(store, store.get_line(n), "hs6")
+    runner.queue_finer_codes(n, store, kb, taric_only=taric_only)
     return None
 
 
@@ -394,8 +391,9 @@ def _confirm_cn8(store: Any, kb: Any, n: int, cn8: str) -> str | None:
         store.confirm_cn8(n, cn8)
     except REFUSED as exc:
         return str(exc)
-    if view.next_step(store, store.get_line(n)) == "TARIC step":
-        runner.queue_finer_codes(n, store, kb, taric_only=True)
+    steps = steps_after_pick(store, store.get_line(n), "cn8")
+    if steps is not None:
+        runner.queue_finer_codes(n, store, kb, taric_only=steps[1])
     return None
 
 
@@ -408,7 +406,7 @@ def _confirm_taric10(store: Any, n: int, code: str) -> str | None:
 
 
 def _accept_ready(store: Any, n: int) -> str | None:
-    return None if actions.accept_ready(store, [n]) else "the line is not ready to accept"
+    return None if actions.accept_ready(store, [n]) else NOT_READY
 
 
 def _ask_shipper(store: Any, n: int) -> str | None:
@@ -427,36 +425,35 @@ def _ask_for_taric(store: Any, n: int, tv: Any) -> str | None:
 Action = Callable[[], str | None]
 
 
+def _availability(store: Any, line: Any, status: view.LineStatus, code: str | None, form: str | None,
+                  picked: str | None, tv: Any):
+    """The rule of agent/decisions.py on this row and its picks (feature 035): what the two buttons do and why not."""
+    return availability(status.colour, status.kind, status.accepted, status.lock_reason, code=code,
+                        decided_hs6=store.decided_code(line)[0], form=form, picked=picked,
+                        decided_cn8=store.decided_cn8(line), decided_taric10=store.decided_taric10(line),
+                        has_taric_view=tv is not None)
+
+
 def _accept(store: Any, kb: Any, line: Any, status: view.LineStatus, code: str | None, form: str | None,
-            picked: str | None) -> tuple[str, Action | None, str | None]:
-    """"Accept": its label, what it writes, and why it is disabled. Another HS-6 is decided first; on the line's own
-    HS-6, the open pick is confirmed, or a Ready line accepted (FR-011)."""
+            picked: str | None, tv: Any) -> tuple[str, Action | None, str | None]:
+    """"Accept": its label, what it writes, and why it is disabled, from the rule. Another HS-6 is decided first; on
+    the line's own HS-6, the open pick is confirmed, or a Ready line accepted (FR-011)."""
     n = line.line_no
-    if status.colour == "red":
-        return "Accept", None, md_escape(status.lock_reason or "")
-    if code != store.decided_code(line)[0]:
-        return "Accept", lambda: _decide_hs6(store, kb, n, code or ""), None
-    changing = status.kind == "a_change"
-    if form == "cn8" and picked and not (changing and picked == store.decided_cn8(line)):
-        return "Accept", lambda: _confirm_cn8(store, kb, n, picked), None
-    if form == "taric10" and picked and not (changing and picked == store.decided_taric10(line)):
-        return "Accept", lambda: _confirm_taric10(store, n, picked), None
-    if changing and not status.accepted:
-        return "Accept", lambda: _accept_ready(store, n), None
-    if changing:
-        return "Accepted", None, "Accepted; pick another code to change it"
-    return "Accept", None, "Pick a code first"
+    a = _availability(store, line, status, code, form, picked, tv)
+    writes = {"decide_hs6": lambda: _decide_hs6(store, kb, n, code or ""),
+              "confirm_cn8": lambda: _confirm_cn8(store, kb, n, picked),
+              "confirm_taric10": lambda: _confirm_taric10(store, n, picked),
+              "accept_ready": lambda: _accept_ready(store, n)}
+    reason = md_escape(a.accept_reason or "") if status.colour == "red" else a.accept_reason
+    return a.accept_label, writes.get(a.accept_action), reason
 
 
-def _ask(store: Any, line: Any, status: view.LineStatus, form: str | None, tv: Any) -> tuple[Action | None, str | None]:
+def _ask(store: Any, line: Any, status: view.LineStatus, code: str | None, form: str | None, picked: str | None,
+         tv: Any) -> tuple[Action | None, str | None]:
     n = line.line_no
-    if status.kind == "c_failed":
-        return None, "The check failed: re-check the line first"
-    if status.colour == "red":
-        return None, "This line asks the shipper already"
-    if form == "taric10" and tv is not None:
-        return lambda: _ask_for_taric(store, n, tv), None
-    return lambda: _ask_shipper(store, n), None
+    a = _availability(store, line, status, code, form, picked, tv)
+    asks = {"ask_shipper": lambda: _ask_shipper(store, n), "ask_for_taric": lambda: _ask_for_taric(store, n, tv)}
+    return asks.get(a.ask_action), a.ask_reason
 
 
 def _decide(store: Any, kb: Any, line: Any, status: view.LineStatus, code: str | None, form: str | None,
@@ -464,8 +461,8 @@ def _decide(store: Any, kb: Any, line: Any, status: view.LineStatus, code: str |
     """"Accept" closes the line and leaves the later steps to a background job; "Ask shipper" keeps it open on its
     question. A refusal shows "Not confirmed: {reason}" and changes nothing."""
     n, vn = line.line_no, line.current.version_no
-    label, accept, accept_help = _accept(store, kb, line, status, code, form, picked)
-    ask, ask_help = _ask(store, line, status, form, tv)
+    label, accept, accept_help = _accept(store, kb, line, status, code, form, picked, tv)
+    ask, ask_help = _ask(store, line, status, code, form, picked, tv)
     a, b, _ = st.columns([1.2, 1.2, 3], vertical_alignment="center")
     reason = None
     if a.button(label, key=f"accept_{n}_{vn}", type="primary", width="stretch", disabled=accept is None,
@@ -489,7 +486,7 @@ def render(store: Any, kb: Any, line: Any, status: view.LineStatus) -> None:
     """The open line's blocks and decisions (FR-011)."""
     _top(line)
     _block1(store, kb, line, status)
-    code = _block2(store, line)
+    code = _block2(store, line, status)
     _block3(store, line, code, status.kind)
     form, picked, tv = _block4(store, kb, line, status, code)
     _decide(store, kb, line, status, code, form, picked, tv)

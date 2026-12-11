@@ -3,53 +3,20 @@
 One job runs at a time in `st.session_state["job"]`; others wait in `job_queue` as data and touch the store only when
 they start, so nothing new appears while a worker reads the store. `finish` adds the chat record of a finished job,
 fails what an errored job left pending, and starts the next entry. The worker thread (ui/jobs.py) never calls
-Streamlit; `activity` and `fail_pending` are pure."""
+Streamlit. Feature 035: the pure rules (`activity`, `fail_pending`, the error texts, the check jobs and their messages,
+the typed lines, the finer-codes merge, the start of a queued entry) live in ui/jobs.py, which the API runs on its own
+session; this module keeps its names and its session-state keys and delegates to them."""
 from __future__ import annotations
 
 from typing import Any
 
 import streamlit as st
 
-from agent.schemas import CreatedBy, ParsedLine
 from ui import jobs
-from ui.view import split_description
+from ui.jobs import activity, fail_pending  # noqa: F401 - the runner's names, pointing at the moved rules (feature 035)
 
 QUEUE = "job_queue"
 MESSAGES = "job_messages"     # (level, text) shown once by the page, then cleared
-
-
-# --------------------------------------------------------------------------- pure parts
-def activity(job: Any, queue: list, line_no: int) -> str | None:
-    """Whether a background job covers this line: "running", "queued", "recheck_queued" or None."""
-    for entry in queue:
-        if entry[0] == "recheck" and entry[1] == line_no:
-            return "recheck_queued"
-    if job is not None and not job.done:
-        if job.kind == "check":
-            return "running"
-        if job.kind in ("finer_codes", "recheck") and job.line_no == line_no:
-            return "running"
-        if job.kind == "reply" and job.new_line_nos and job.new_line_nos[0] == line_no:
-            return "running"
-    for entry in queue:
-        if entry[0] == "finer_codes" and entry[1] == line_no:
-            return "queued"
-    return None
-
-
-def fail_pending(store: Any, job: Any) -> None:
-    """A job that ended with an error fails what it left pending, through the store (Principle V)."""
-    if not job.error or not store.has_shipment():
-        return
-    if job.kind == "check":
-        store.finalize_check()
-    elif job.kind == "recheck" and job.line_no is not None:
-        try:
-            line = store.get_line(job.line_no)
-        except KeyError:
-            return
-        if line.current.status.value == "pending":
-            store.mark_failed(job.line_no, f"re-check failed: {job.error}")
 
 
 # --------------------------------------------------------------------------- session helpers
@@ -89,17 +56,15 @@ def start_check(store: Any, kb: Any, *, file_ref: str | None = None, file_name: 
     """A check of a file (upload or sample) or of typed lines, as an agent turn with its chat record."""
     chat = st.session_state.setdefault("chat", [])
     if file_ref:
-        ref = store.shipment.reference
-        message = f"Check the packing list{(' for ' + ref) if ref else ''}."
-        chat.append({"role": "user", "content": message, "file": file_name})
+        job = jobs.check_job_for_file(store, file_ref)
+        chat.append({"role": "user", "content": job.message, "file": file_name})
     else:
         nos = line_nos or []
-        message = f"Check lines {nos[0]}–{nos[-1]}" if len(nos) > 1 else f"Check line {nos[0]}"
+        job = jobs.check_job_for_lines(nos)
         chat.append({"role": "user", "content": f"[{len(nos)} description{'s' if len(nos) != 1 else ''} added as line"
                                                 f"{'s' if len(nos) != 1 else ''} {nos[0]}{'–' + str(nos[-1]) if len(nos) > 1 else ''}]",
                      "raw": raw or ""})
-    st.session_state["job"] = jobs.start(jobs.Job(kind="check", message=message, is_check=True, file_ref=file_ref,
-                                                  new_line_nos=line_nos), store, kb)
+    st.session_state["job"] = jobs.start(job, store, kb)
 
 
 def check_typed_line(store: Any, kb: Any, text: str) -> int | None:
@@ -116,26 +81,18 @@ def _add_and_check(store: Any, kb: Any, text: str) -> int:
 
     if not store.has_shipment():
         upload.open_shipment(store)
-    zh, en = split_description(text)
-    line = store.add_lines([ParsedLine(text_zh=zh, text_en=en, source_ref=f"typed line {len(store.lines) + 1}")],
-                           CreatedBy.paste)[0]
-    start_check(store, kb, line_nos=[line.line_no], raw=text)
-    return line.line_no
+    line_no = jobs.add_typed_lines(store, [text])[0]
+    start_check(store, kb, line_nos=[line_no], raw=text)
+    return line_no
 
 
 def queue_finer_codes(line_no: int, store: Any, kb: Any, taric_only: bool = False) -> None:
     """Feature 004: the CN-8 and TARIC steps after the clerk's HS-6 decision, or the TARIC step alone after a CN-8
     confirmation, in the background; behind a job, the line waits in the queue."""
     if occupied():
-        q = queue()
-        idx = next((i for i, e in enumerate(q) if e[0] == "finer_codes" and e[1] == line_no), None)
-        if idx is None:
-            q.append(("finer_codes", line_no, taric_only))
-        elif not taric_only:
-            q[idx] = ("finer_codes", line_no, False)   # the full run includes the TARIC step
+        jobs.merge_finer_codes(queue(), line_no, taric_only)
         return
-    st.session_state["job"] = jobs.start(jobs.Job(kind="finer_codes", message="", is_check=False, line_no=line_no,
-                                                  taric_only=taric_only), store, kb)
+    st.session_state["job"] = jobs.start_entry(("finer_codes", line_no, taric_only), store, kb)
 
 
 def start_recheck(store: Any, kb: Any, line_no: int, text_zh: str, text_en: str) -> None:
@@ -146,34 +103,23 @@ def start_recheck(store: Any, kb: Any, line_no: int, text_zh: str, text_en: str)
         queue().append(("recheck", line_no, text_zh, text_en))
         return
     store.update_description(line_no, text_zh, text_en)
-    _start_recheck_job(store, kb, line_no)
-
-
-def _start_recheck_job(store: Any, kb: Any, line_no: int) -> None:
     st.session_state["job"] = jobs.start(jobs.Job(kind="recheck", message="", is_check=False, line_no=line_no), store, kb)
 
 
-def _reason(exc: Exception) -> str:
-    return str(exc.args[0]) if isinstance(exc, KeyError) and exc.args else str(exc)
-
-
 def start_next(store: Any, kb: Any) -> None:
-    """Start the queued entries in order until one holds the slot. A queued edit that the store refuses is dropped."""
+    """Start the queued entries in order until one holds the slot. A queued edit that the store refuses is dropped. A
+    typed line keeps its chat record, so it starts through `_add_and_check`; the other entries through the moved rule."""
     q = queue()
     while q and not occupied():
         entry = q.pop(0)
-        if entry[0] == "finer_codes":
-            queue_finer_codes(entry[1], store, kb, entry[2])
-        elif entry[0] == "check":
+        if entry[0] == "check":
             _add_and_check(store, kb, entry[1])
-        elif entry[0] == "recheck":
-            _, line_no, text_zh, text_en = entry
-            try:
-                store.update_description(line_no, text_zh, text_en)
-            except (ValueError, KeyError) as exc:
-                note("error", f"Line {line_no}: re-check not started: {_reason(exc)}")
-                continue
-            _start_recheck_job(store, kb, line_no)
+            continue
+        started = jobs.start_entry(entry, store, kb)
+        if isinstance(started, str):
+            note("error", started)
+        else:
+            st.session_state["job"] = started
 
 
 # --------------------------------------------------------------------------- finishing
@@ -202,15 +148,6 @@ def _chat_record(job: Any, store: Any) -> dict | None:
     return msg
 
 
-def _error_text(job: Any) -> str:
-    if job.kind == "finer_codes":
-        step = "the TARIC step" if job.taric_only else "the CN-8 and TARIC steps"
-        return f"Line {job.line_no}: {step} did not finish: {job.error}"
-    if job.kind == "check":
-        return f"The check did not finish: {job.error}"
-    return f"Line {job.line_no}: the re-check did not finish: {job.error}" if job.line_no else f"That did not finish: {job.error}"
-
-
 def finish(store: Any, kb: Any, rerun: bool = True) -> None:
     """The job is done: fail what it left pending, add its chat record, start the next queued entry, rerun the app.
     It never changes `selected_line_no`, so no row opens by itself."""
@@ -219,7 +156,7 @@ def finish(store: Any, kb: Any, rerun: bool = True) -> None:
         return
     fail_pending(store, job)
     if job.error:
-        note("error", _error_text(job))
+        note("error", jobs.error_text(job))
     record = _chat_record(job, store)
     if record is not None:
         st.session_state.setdefault("chat", []).append(record)

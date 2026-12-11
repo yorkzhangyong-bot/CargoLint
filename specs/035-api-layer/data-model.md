@@ -20,17 +20,18 @@ The API process's twin of one browser session. In memory only; gone with the pro
 | `session_usage` | `Usage` | the replaced shipments' tokens and cost (`session_usage`) |
 | `job` | `Job \| None` | the job slot (`ui.jobs.Job`): running, or done and not finished yet |
 | `queue` | `list[tuple]` | the queued entries, in order (§5); `ui.jobs`' pure rules run on `(job, queue)` |
-| `jobs` | `dict[str, Job]` | every job started or queued in the session, by reference |
-| `finished` | `set[str]` | the job references already finished (fail_pending, error text, next entry started) |
+| `jobs` | `dict[str, Job]` | every job started or queued in the session, by reference; a `Placeholder` (a `Job` subclass, done and failed from the start) for a start that was refused or raised |
+| `errors` | `dict[str, str]` | reference → the page's error sentence, once finished; a placeholder's reason, which is also its label |
 | `lock` | `threading.Lock` | requests for the session run one at a time under it; the worker thread runs outside it; the registry lock may be taken while it is held (the one nesting order, §2), never the reverse; never nested with another session's |
 
 **Rules**: `store.has_shipment()` is false until the first check. The slot is taken while `job` is not `None` (running,
 or done and not finished) or while `queue` is non-empty (an entry waiting at its head, such as a check waiting for the
 process-wide slot); on the page the queue is non-empty only while a job is held, so this agrees with
 `runner.occupied()` in every state the page reaches. A session with a shipment that has lines refuses a file or sample
-check without `confirm`. `DELETE /session` removes the session from the registry and from `check_waiting`, and leaves
-a running thread to end on its own (its store is unreachable afterwards; the registry's own references to the
-session and the job hand the slot on when it ends, §2). No session expires while the process runs.
+check without `confirm`. `DELETE /session` empties the session's queue under its lock, removes the session from the
+registry and from `check_waiting`, and leaves a running thread to end on its own (its store is unreachable
+afterwards; the registry's own references to the session and the job hand the slot on when it ends, §2, and the
+finishing step starts nothing for a deleted session). No session expires while the process runs.
 
 ## 2. The registry and the process-wide check slot (`api/sessions.py`)
 
@@ -50,7 +51,8 @@ queue holds its own session lock and takes the registry lock: with `check_runnin
 to its session and `check_job` to `RESERVED`, releases the registry lock, starts the entry (`jobs.start_entry`) and
 records the job in `check_job` under the registry lock again (a start that raises drops the entry, marks its job
 `failed` with the error text and hands the reservation on in a `finally`, as step 3 does, so no later check waits
-for ever); otherwise it appends its session to `check_waiting` (if absent) and leaves the entry queued; a session whose own check is done but not handed over yet joins the line
+for ever); a session that holds the reservation handed to it (`check_running` itself, `check_job` `RESERVED`) takes
+it, so its own request between step 3 and step 4 starts the check and never joins the line behind itself; otherwise it appends its session to `check_waiting` (if absent) and leaves the entry queued; a session whose own check is done but not handed over yet joins the line
 like any other. **Handing over**, on every request before it takes its own session lock, in four steps: (1) registry
 lock alone: read `check_running` S and `check_job` J; stop unless J is a done job; (2) S's lock: S's finishing step
 if not finished; (3) registry lock alone: if `check_job` is still J, pop the first waiting session W, set
@@ -58,9 +60,11 @@ if not finished; (3) registry lock alone: if `check_job` is still J, pop the fir
 lock: if W's head entry is a check not started yet, start it and record its job under the registry lock (nested, the
 allowed order; a start that raises is handled as in the claim); if W was deleted or has no check at its head, hand the reservation on under the registry lock as
 step 3 does and repeat for the next session. The slot is never free while a session waits, so a check request from
-a third session between step 3 and step 4 joins the line; `finished` makes the finishing idempotent and step 3's
+a third session between step 3 and step 4 joins the line; clearing `job` makes the finishing idempotent and step 3's
 identity check makes the hand-over idempotent, so two requests racing give one finish and one start. `DELETE
-/session` removes the session from `check_waiting` under the registry lock alone. Re-checks, the steps after a
+/session` empties the session's queue under its lock and removes the session from `check_waiting` under the
+registry lock, nested in it (the allowed order); the finishing step of a deleted
+session starts none of its queued entries and only passes the slot on. Re-checks, the steps after a
 decision and the reply are not held by the slot.
 
 ## 3. Job reference and job view
@@ -77,10 +81,12 @@ page's `reply` and `question` kinds are never started by the API), `message`, `i
 | `done` | `done` is true and `error` is `None` |
 | `failed` | `done` is true and `error` is set; or a queued edit the store refused when it would start (its reason as the error) |
 
-The view (contracts/api.md §4) carries `elapsed_s` (`Job.elapsed`; `jobs.start` sets `started` as it starts the
-thread, so a prepared job's time excludes its wait), `label` (`jobs.running_label` while running,
-`jobs.finish_label` once done, "Queued: {kind}" or "Queued: check, waiting for another session's check" while
-queued), `current_tool` (`Job.current_tool`), `steps` (one per `end` or `error` event: `tool`, `summary`, `elapsed_s`,
+The view (contracts/api.md §4) carries `elapsed_s` (`Job.elapsed` while running; `ended - started` once done:
+`jobs.start` sets `started` as it starts the thread, so a prepared job's time excludes its wait, and `ended` as the
+thread ends, so a finished job's time and label stay fixed on every later read; a placeholder's `ended` is its
+`started`), `label` (`jobs.running_label` while running, `jobs.finish_label(job, store, elapsed=ended - started)`
+once done, a placeholder's reason or "Not started", "Queued: {kind}" or "Queued: check, waiting for another
+session's check" while queued), `current_tool` (`Job.current_tool`), `steps` (one per `end` or `error` event: `tool`, `summary`, `elapsed_s`,
 `ok`, `run_by`), `step_lines` (`Job.step_lines()`), `note`, `text` (`result.text` of a turn), `error`, `line_nos`
 (`new_line_nos`), `line_no`, and the page's error sentence once finished (`jobs.error_text`, `jobs.fail_pending`
 applied); every response body passes through the API's scrub middleware (research R-20).
@@ -176,7 +182,7 @@ job)`.
 | `ui.view.block4_plan(store, line, status, code, change_level=None) -> Block4Plan` | from `ui/expand._block4`, `_decided`, `_tariff` and `_cn8_list`: `form` (`"cn8"` for kind `a_cn8` and for `a_change` with `change_level` "CN-8", `"taric10"` for kind `b` and for `a_change` with `change_level` "TARIC-10", else `None`), `show_cn8_lines` (the pre-selected code is not the decided one, or a red line without a written CN-8), `show_follow` (the same and not red), `show_decided` (kind `a_change`), `show_tariff` (a decided line unless `change_level` is "TARIC-10", or a red line with a written CN-8), `caption` (`CHOOSE_CAPTION` "Choose a candidate, or type the HS-6 code." when `code` is empty; `no_cn8_caption(code)` "No CN-8 line under {code}." when the CN-8 lines shown are empty; else `None`); the page passes its segmented control's value as `change_level`, the API `None` |
 | `ui.view.default_pick(store, line, status) -> DefaultPick` | from `ui/expand._block2` (the opening choice) and `_block4` (the plan's form and its pick), the page's default pick for Accept: `code` = `preselect(store, line, kind, "hs6")`'s value when it is one of `hs6_rows`' candidate values, else the held typed code (`""` when none), with `kind` `"a_change"` when `store.decided_code(line)[0]` is set, else `"a_hs6"`; `form` = `block4_plan(store, line, status, code, change_level=None).form`; `picked` = `preselect(store, line, status.kind, form)[0]` for that form, `None` without one. A view helper, not a rule: it composes three view helpers, and `agent/` imports nothing from `ui/` (the author's ruling on round 3's finding 1). `_block2` opens its radio on `code`, or on "Other HS-6 code…" with the typed field holding `code` when it is not a candidate, and the typed field starts empty when `code` is a candidate; `_block4` takes `picked` as the default of the plan's own form and `preselect(store, line, "a_change", form)[0]` for a "Change the code at" form; the API passes it to `availability` for the detail's actions, `accept` and `ask-shipper` |
 | `agent.decisions.offered_levels(colour, kind, form, change_forms) -> tuple[str, ...]` | new, beside `availability` (§8): the levels a line offers a pick at; the page offers them through its widgets and does not call it; the detail and the decision and ask-shipper endpoints do |
-| `ui.jobs.start`: `started` | `start` sets `job.started = time.perf_counter()` as it starts the thread, so a job prepared at request time (§5's `("job", job)`) counts its elapsed time and finish label from its start; the page builds and starts a job in one call, so nothing changes for it |
+| `ui.jobs.start`: `started`, `ended` | `start` sets `job.started = time.perf_counter()` as it starts the thread, so a job prepared at request time (§5's `("job", job)`) counts its elapsed time and finish label from its start, and `job.ended` as the thread ends (in the `finally`, before `done`), so the API reads a finished job's time as `ended - started` (the review of round 1, finding 1); `jobs.finish_label(job, store, elapsed=None)` takes that final time from the API; the page builds and starts a job in one call, never reads `ended` and passes no `elapsed`, so nothing changes for it |
 | `ui.view.duty_line(taric_view, taric10) -> str \| None` | from `_tariff`: "Third-country duty {duty} · Requirements: {requirements_text}" for the written subdivision, else `None` |
 | `ui.view.tariff_caption(taric_view) -> str` | "TARIC snapshot {date} · origin {XX}" |
 | `ui.view.ESTIMATE`, `ui.view.FOLLOW` | "Confidence is a model estimate, not a calibrated probability."; "CN-8 and TARIC-10 follow when you accept this code." (moved from `ui/expand.py`) |

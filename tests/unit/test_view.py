@@ -1127,3 +1127,159 @@ def test_feature_014a_the_customs_wording_texts():
     assert view.wording_queries_text(line.current) == f" · rulings only, in German: {rewrite}"
     plain = Line(line_no=2, versions=[LineVersion(text_en="LED desk lamp")])            # the switch was off
     assert view.wording_caption(plain) is None and view.wording_queries_text(plain.current) == ""
+
+
+# --------------------------------------------------------------------------- feature 035: the moved display helpers and texts
+# (035/FR-011, 035/FR-013, 035/FR-014, 035/FR-016, 035/FR-023, 035/FR-025, 035/FR-026; data-model §7). Page tests that
+# pin them and must pass unchanged: tests/ui/test_main_page.py `test_an_hs6_to_choose`, `test_a_typed_hs6_holds_it_in_other`,
+# `test_other_hs6_code`, `test_accept_on_a_ready_line_accepts_it`, `test_a_radio_choice_then_accept_updates_the_export`,
+# `test_ask_shipper_at_the_subdivision_step`, `test_a_cn8_to_pick`, `test_a_subdivision_to_pick`,
+# `test_a_suggested_subdivision`, `test_refused_confirmations_change_nothing`, `test_a_decided_line_opens_on_its_codes`,
+# `test_the_change_levels_keep_their_picks`, `test_change_the_taric10`,
+# `test_an_overridden_line_whose_cn8_is_to_pick_says_the_rulings_overrode_the_model`,
+# `test_the_description_field_is_never_cut_and_names_the_original`; every test of tests/ui/test_admin_page.py
+# (`test_quality` included); tests/ui/test_response_time.py `test_accept_an_hs6_picked_and_typed`,
+# `test_accept_a_subdivision_and_ask_the_shipper`.
+import json  # noqa: E402
+
+from agent.config import ROOT  # noqa: E402
+from agent.schemas import Decision, DecisionRoute, TaricSuggestion, Usage  # noqa: E402
+from agent.store import LineStore  # noqa: E402
+
+
+def plan_of(states, name, code=None, change_level=None):
+    store, line = line_of(states, name)
+    s = view.line_status(store, line)
+    code = view.default_pick(store, line, s).code if code is None else code
+    return view.block4_plan(store, line, s, code, change_level=change_level)
+
+
+def parts(p):
+    return p.form, p.show_cn8_lines, p.show_follow, p.show_decided, p.show_tariff, p.caption
+
+
+@pytest.mark.parametrize("name, code, level, expected", [
+    ("review", None, None, (None, True, True, False, False, None)),            # a_hs6: the CN-8 lines, the follow caption
+    ("review", "", None, (None, False, False, False, False, "Choose a candidate, or type the HS-6 code.")),
+    ("review", "9999.99", None, (None, True, True, False, False, "No CN-8 line under 9999.99.")),
+    ("cn8_pending", None, None, ("cn8", False, False, False, False, None)),
+    ("taric_two", None, None, ("taric10", False, False, False, False, None)),
+    ("ready", None, None, (None, False, False, True, True, None)),             # a_change: the decided line, the tariff
+    ("accepted_taric", None, "CN-8", ("cn8", False, False, True, True, None)),
+    ("accepted_taric", None, "TARIC-10", ("taric10", False, False, True, False, None)),
+    ("ics2_term", None, None, (None, True, False, False, False, None)),        # red, no written CN-8: lines, no follow
+])
+def test_block4_plan(states, name, code, level, expected):
+    assert parts(plan_of(states, name, code, level)) == expected
+
+
+def test_block4_plan_on_a_red_line_with_a_written_cn8_shows_the_tariff_box(states):
+    store, line = line_of(states, "ready")
+    red = view.LineStatus("red", "Ask: x", "Update", "c", lock_reason="Locked: x")
+    assert parts(view.block4_plan(store, line, red, store.decided_code(line)[0])) == (None, False, False, False, True, None)
+    assert view.default_pick(store, line, red) == view.DefaultPick("9617.00", None, None)
+    assert view.CHOOSE_CAPTION == "Choose a candidate, or type the HS-6 code."
+    assert view.no_cn8_caption("8518.30") == "No CN-8 line under 8518.30."
+
+
+@pytest.mark.parametrize("name, code, form, picked", [
+    ("review", "9405.21", None, None),
+    ("cn8_pending", "9503.00", "cn8", "95030095"),
+    ("taric_two", "7318.15", "taric10", "7318155810"),
+    ("ready", "9617.00", None, None),
+    ("accepted", "9617.00", None, None),
+    ("accepted_taric", "7318.15", None, None),
+    ("ready_taric", "7318.15", None, None),
+])
+def test_default_pick(states, name, code, form, picked):
+    store, line = line_of(states, name)
+    assert view.default_pick(store, line, view.line_status(store, line)) == view.DefaultPick(code, form, picked)
+
+
+def test_default_pick_the_override_a_typed_code_no_candidate_and_a_suggestion(kb):
+    store, nos = h.store_with("hs6_override", kb=kb, hs6_override_min=4)
+    line = store.get_line(nos["hs6_override"])
+    assert view.default_pick(store, line, view.line_status(store, line)).code == "9405.21"     # the override's candidate
+    store, nos = h.store_with("ready", "review", "taric_two", kb=kb)
+    n = nos["ready"]
+    store.set_decision(n, Decision(route=DecisionRoute.accepted, decided_code="8518.30"))   # not a candidate: typed
+    h._cn8(store, n, "8518.30", "85183000", conf=100)
+    h._taric(store, kb, n)
+    line = store.get_line(n)
+    assert view.default_pick(store, line, view.line_status(store, line)) == view.DefaultPick("8518.30", None, None)
+    m = nos["review"]
+    store.get_line(m).current.candidates = []
+    line = store.get_line(m)
+    assert view.default_pick(store, line, view.line_status(store, line)) == view.DefaultPick("", None, None)
+    t = nos["taric_two"]
+    outcome = store.get_line(t).current.taric
+    store.set_taric_result(t, outcome.model_copy(update={"suggestion": TaricSuggestion(code="7318155890", confidence=70)}))
+    line = store.get_line(t)
+    assert view.default_pick(store, line, view.line_status(store, line)) == view.DefaultPick("7318.15", "taric10", "7318155890")
+
+
+def test_duty_line_tariff_caption_and_the_block_texts(kb):
+    from agent.agent import line_taric_view
+
+    store, nos = h.store_with("accepted_taric", kb=kb)
+    tv = line_taric_view(store, kb, nos["accepted_taric"])
+    sv = next(s for s in tv.subdivisions if s.code == "7318155810")
+    duty = next(r.duty for r in view.subdivision_rows(tv) if r.value == "7318155810")
+    assert view.duty_line(tv, "7318155810") == f"Third-country duty {duty} · Requirements: {view.requirements_text(sv)}"
+    assert view.duty_line(tv, None) is None and view.duty_line(tv, "7318159999") is None
+    assert view.duty_line(None, "7318155810") is None
+    assert view.tariff_caption(tv) == "TARIC snapshot 2026-10-01 · origin CN"
+    assert view.ESTIMATE == "Confidence is a model estimate, not a calibrated probability."
+    assert view.FOLLOW == "CN-8 and TARIC-10 follow when you accept this code."
+
+
+@pytest.mark.parametrize("zh, en, text", [
+    ("", "", "Write the goods description first."),
+    ("  ", "", "Write the goods description first."),
+    ("", "B" * 301, "Not re-checked: the English text is over 300 characters"),
+    ("刹" * 301, "Brake pads", "Not re-checked: the Chinese text is over 300 characters"),
+    ("", "Brake pads for bicycles, steel", None),
+])
+def test_recheck_problem(zh, en, text):
+    assert view.recheck_problem(zh, en) == text
+
+
+def test_cost_view(kb):
+    store, _ = h.store_with("ready", kb=kb)
+    store.add_usage(Usage(total_tokens=1500, cost_eur=0.42, calls=3))
+    c = view.cost_view(store, Usage(total_tokens=1000, cost_eur=0.5, calls=2))
+    assert (c.usage.total_tokens, c.usage.cost_eur, c.lines, c.seconds) == (1500, 0.42, 1, 0.0)
+    assert (c.session.total_tokens, c.session.calls) == (2500, 5) and c.session.cost_eur == pytest.approx(0.92)
+    assert store.shipment.usage.total_tokens == 1500                       # the shipment's own usage is not changed
+    empty = view.cost_view(LineStore(backend={}, index=h.small_index()), None)
+    assert (empty.usage.total_tokens, empty.lines, empty.seconds, empty.session.total_tokens) == (0, 0, 0.0, 0)
+
+
+def test_current_rules(kb):
+    store, _ = h.store_with("ready", kb=kb)
+    assert view.current_rules(store, 70, False) == (85, True, "shipment")
+    store.set_threshold(90)
+    store.set_hybrid(False)
+    assert view.current_rules(store) == (90, False, "shipment")
+    empty = LineStore(backend={}, index=h.small_index())
+    assert view.current_rules(empty) == (85, True, "session")
+    assert view.current_rules(empty, 70, False) == (70, False, "session")
+
+
+def test_audit_filename(kb):
+    store, _ = h.store_with("ready", kb=kb)
+    name = view.audit_filename(store)
+    assert name.startswith("cargolint_audit_INV-TEST_") and name.endswith(".csv")
+    assert "cargolint_audit_" + store.export_filename("csv").removeprefix("cargolint_") == name
+
+
+def test_quality_files_and_the_admin_texts(tmp_path):
+    history = [{"iteration": 3, "change": "x", "top1": 91, "n": 120}]
+    (tmp_path / "history.json").write_text(json.dumps(history), encoding="utf-8")
+    (tmp_path / "results.json").write_text("not json", encoding="utf-8")
+    assert view.quality_files(tmp_path / "history.json", tmp_path / "results.json") == (history, None)
+    assert view.quality_files(tmp_path / "missing.json", tmp_path / "history.json") == (None, history)
+    assert view.HISTORY == ROOT / "tests" / "eval" / "cn8_eval_history.json"
+    assert view.RESULTS == ROOT / "tests" / "eval" / "results.json"
+    assert view.NO_EVALUATION == "No evaluation run yet."
+    assert view.QUALITY_HISTORY == "Full history: tests/eval/cn8_eval_history.json and tests/eval/cn8_eval.md."

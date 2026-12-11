@@ -237,5 +237,5 @@ def test_the_lookup_is_not_connected_to_the_assistant_or_the_screen():
     for pkg in ("agent", "tools"):
         for path in (ROOT / pkg).rglob("*.py"):
             assert not re.search(r"\brag\.taric|from rag import [^\n]*\btaric", path.read_text(encoding="utf-8")), path
-    for path in (ROOT / "app.py", *(ROOT / "ui").rglob("*.py")):
+    for path in (ROOT / "app.py", *(ROOT / "ui").rglob("*.py"), *(ROOT / "api").rglob("*.py")):   # 035: the API too
         assert "lookup_taric" not in path.read_text(encoding="utf-8"), path

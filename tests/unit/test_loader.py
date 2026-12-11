@@ -287,3 +287,99 @@ class TestRebuiltParts:
         meta = loader_mod.build_indexes(small_index, BTIStore([]), load_settings({}), embed=False, store_dir=store)
         assert meta["nomenclature_chunks"] == len(small_index.chunks) and (store / "index_meta.json").exists()
         assert not (store / "release.json").exists()
+
+
+# --------------------------------------------------------------------------- feature 035: the knowledge-base load (035/FR-030, 035/FR-002)
+# research R-09; data-model §7: app.load_kb's sequence, moved here so that the API's start-up runs it too. The page test
+# that pins it and must pass unchanged: tests/ui/test_app_navigation.py (it patches rag.loader.open_knowledge_base and
+# rag.demo_store.fetch_demo_store, so the fetchers are reached through their modules at call time).
+import contextlib  # noqa: E402
+import logging  # noqa: E402
+
+import rag.demo_store  # noqa: E402
+import rag.refresh  # noqa: E402
+from agent.config import load_settings  # noqa: E402
+from rag.refresh import FetchResult, RefreshError  # noqa: E402
+
+
+class Progress:
+    """A progress callback as app.load_kb passes st.spinner: a message in, a context manager out."""
+
+    def __init__(self):
+        self.messages = []
+
+    def __call__(self, message):
+        self.messages.append(message)
+        return contextlib.nullcontext()
+
+
+@pytest.fixture
+def fetchers(monkeypatch):
+    """The fetch decisions, the fetchers and the opener, patched on their modules and recording their calls."""
+    calls = []
+    needed = {"releases": [], "demo": False, "failed": {}}
+    kb = loader_mod.KnowledgeBase(None, None, None, None, {}, None)
+    monkeypatch.setattr(loader_mod, "open_knowledge_base", lambda settings: calls.append(("open", settings)) or kb)
+    monkeypatch.setattr(rag.refresh, "releases_needed",
+                        lambda settings, root=None: calls.append(("releases_needed",)) or needed["releases"])
+    monkeypatch.setattr(rag.refresh, "fetch_releases",
+                        lambda settings, root=None: calls.append(("fetch_releases", settings)) or FetchResult(failed=dict(needed["failed"])))
+    monkeypatch.setattr(rag.demo_store, "demo_store_needed",
+                        lambda url, root=None: calls.append(("demo_needed", url)) or needed["demo"])
+    monkeypatch.setattr(rag.demo_store, "fetch_demo_store",
+                        lambda url, sha256, root=None: calls.append(("fetch_demo_store", url, sha256)))
+    return SimpleNamespace(calls=calls, needed=needed, kb=kb)
+
+
+def test_releases_are_fetched_when_needed_and_their_failures_land_on_the_knowledge_base(fetchers):
+    settings = load_settings({"CARGOLINT_RELEASE_REPO": "owner/name"})
+    fetchers.needed["releases"] = ["taric"]
+    fetchers.needed["failed"] = {"taric": "taric-2026-11-02: the archive could not be downloaded"}
+    progress = Progress()
+    kb = loader_mod.load_knowledge_base(settings, progress=progress)
+    assert kb is fetchers.kb and kb.fetch_failures == {"taric": "taric-2026-11-02: the archive could not be downloaded"}
+    assert [c[0] for c in fetchers.calls] == ["releases_needed", "fetch_releases", "open"]
+    assert fetchers.calls[1][1] is settings and fetchers.calls[2][1] is settings
+    assert progress.messages == ["Downloading the knowledge base releases…"]
+
+
+def test_the_demo_store_is_fetched_without_a_release_repository(fetchers):
+    settings = load_settings({"CARGOLINT_DEMO_STORE_URL": "https://example.invalid/demo.zip",
+                              "CARGOLINT_DEMO_STORE_SHA256": "0" * 64})
+    fetchers.needed["demo"] = True
+    progress = Progress()
+    kb = loader_mod.load_knowledge_base(settings, progress=progress)
+    assert kb.fetch_failures == {}
+    assert fetchers.calls == [("demo_needed", "https://example.invalid/demo.zip"),
+                              ("fetch_demo_store", "https://example.invalid/demo.zip", "0" * 64), ("open", settings)]
+    assert progress.messages == ["Downloading the demo knowledge base…"]
+
+
+def test_with_both_settings_the_releases_win_and_the_log_line_says_so(fetchers, caplog):
+    settings = load_settings({"CARGOLINT_RELEASE_REPO": "owner/name", "CARGOLINT_DEMO_STORE_URL": "https://example.invalid/demo.zip",
+                              "CARGOLINT_DEMO_STORE_SHA256": "0" * 64})
+    fetchers.needed["releases"] = ["ebti", "taric"]
+    with caplog.at_level(logging.INFO):
+        loader_mod.load_knowledge_base(settings)
+    assert [c[0] for c in fetchers.calls] == ["releases_needed", "fetch_releases", "open"]
+    assert any("CARGOLINT_RELEASE_REPO is set" in r.getMessage() and "ignored" in r.getMessage() for r in caplog.records)
+
+
+def test_with_nothing_to_fetch_the_knowledge_base_is_opened_alone(fetchers):
+    settings = load_settings({"CARGOLINT_RELEASE_REPO": "owner/name"})
+    progress = Progress()
+    kb = loader_mod.load_knowledge_base(settings, progress=progress)          # releases set, none needed
+    assert [c[0] for c in fetchers.calls] == ["releases_needed", "open"] and progress.messages == []
+    fetchers.calls.clear()
+    kb = loader_mod.load_knowledge_base(load_settings({}))                     # no setting at all; progress defaults
+    assert kb is fetchers.kb and kb.fetch_failures == {} and fetchers.calls == [("demo_needed", ""), ("open", load_settings({}))]
+
+
+def test_a_refresh_error_propagates(fetchers, monkeypatch):
+    def fail(settings, root=None):
+        raise RefreshError("the release service is not available", exit_code=2)
+    monkeypatch.setattr(rag.refresh, "fetch_releases", fail)
+    fetchers.needed["releases"] = ["ebti"]
+    with pytest.raises(RefreshError, match="not available"):
+        loader_mod.load_knowledge_base(load_settings({"CARGOLINT_RELEASE_REPO": "owner/name"}))
+    assert [c[0] for c in fetchers.calls] == ["releases_needed"]

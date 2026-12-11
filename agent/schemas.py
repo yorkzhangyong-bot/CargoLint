@@ -92,6 +92,7 @@ class ChangeKind(str, Enum):
     reply_applied = "reply_applied"
     version_added = "version_added"
     line_failed = "line_failed"
+    line_deleted = "line_deleted"                # feature 035 (data-model §4): the clerk deleted the line
     cn8_written = "cn8_written"                  # feature 004 (data-model §5)
     cn8_question = "cn8_question"
     cn8_pending = "cn8_pending"                  # the rule leaves the CN-8 to the clerk (T055 closed this audit gap)
@@ -421,6 +422,8 @@ class Line(BaseModel):
     volume_cbm: float | None = None
     value: Money | None = None
     versions: list[LineVersion] = Field(default_factory=list)
+    deleted_at: datetime | None = None   # feature 035: set once by the clerk's deletion, never cleared; the line
+                                         # stays in the shipment and the audit, out of the store's lists
 
     @property
     def current(self) -> LineVersion:

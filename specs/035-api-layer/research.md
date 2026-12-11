@@ -129,12 +129,28 @@ is job plumbing, not a rule; `ui/jobs.py` is Streamlit-free and keeps the harnes
 
 ## R-06: the password gate, the documentation pages, the schema
 
-**Decision**: when `get_settings().app_password` is set, every route depends on `X-CargoLint-Password` and
-compares it with the moved `agent.config.password_matches(entered, expected)` (`hmac.compare_digest`, as
-`app.password_ok` compares it); a missing or wrong header is 401 with the moved `agent.config.WRONG_PASSWORD`
-("Wrong password."); when unset there is no gate. The app is created with `docs_url=None`, `redoc_url=None` and
+**Decision**: when `get_settings().app_password` is set, a pure ASGI middleware, the outermost user middleware
+(`api/auth.py: PasswordGate`), reads `X-CargoLint-Password` from every request on every path and compares it with
+the moved `agent.config.password_matches(entered, expected)` (`hmac.compare_digest`, as `app.password_ok` compares
+it); a missing or wrong header is 401 with the moved `agent.config.WRONG_PASSWORD` ("Wrong password."), answered
+before routing and before the body is read, so an unknown path, a wrong method, `/docs`, a malformed body and a
+chunked body over the limit are 401 too (a FastAPI dependency ran after routing and after the body was parsed: the
+review of round 1 of the code, finding 4; FastAPI's body-limit middleware sits outside the user middlewares with
+the app's `MAX_JSON_BYTES`, 1 MiB, so a request declaring more is 413 before the gate on every path, `checks/file`
+included, since that route's own limit applies only after routing: the review of round 2 of the code, finding 2,
+documented rather than moved); when unset there is no gate. The app is created with `docs_url=None`, `redoc_url=None` and
 `openapi_url=None`, so FastAPI serves no Swagger UI, no ReDoc and no schema of its own; the API's one route `GET
-/openapi.json`, behind the gate like every route, returns `app.openapi()` (the review of round 1, finding 17).
+/openapi.json`, behind the gate like every route, returns `app.openapi()` (the review of round 1, finding 17), with
+`X-CargoLint-Password` declared as an `APIKeyHeader` security scheme (`auto_error=False`, an app-level dependency
+that enforces nothing) so the frontend's builder learns the header from the schema (round 2 of the code, finding 3).
+
+**The host** (the author's decision on feature PR #30, 2026-12-11; the review of round 1 of the code, finding 15,
+point 4): Starlette's `TrustedHostMiddleware` with `allowed_hosts=["127.0.0.1", "localhost"]`, added last so it is
+the outermost user middleware; a request with any other `Host`, with or without a port, is refused with Starlette's
+own 400 (`Invalid host header`, no secret in it) before the gate, the scrub and routing. The API binds 127.0.0.1
+(FR-036), but with the gate unset a page in the clerk's browser could reach it through DNS rebinding and start paid
+checks; the host check closes that. Only those two hosts: the TestClient's default `testserver` is not allowed, so
+the test clients carry the base URL `http://127.0.0.1:8000` (spec FR-037).
 
 **Rationale**: feature 011's gate protects the demo; the API would otherwise be an open door beside it. A header, not
 a query string, keeps the password out of URLs and access logs. The settings keep the value out of reprs
@@ -443,7 +459,8 @@ The session's slot counts as taken while an entry waits at its head (6c), so whi
 else of that session starts: a re-check or the steps after a decision queue behind it in order, a reply or another
 file check is refused (6b). `DELETE /session` removes a waiting session from `check_waiting`; a deleted session whose
 check runs lets that job end on its own, and the slot is handed on by the next request through the registry's own
-references to the session and the job (6d).
+references to the session and the job (6d); its queued entries never start (the route empties the queue, and the
+finishing step starts nothing for a deleted session: the review of round 1 of the code, finding 3).
 
 **The lock order** (the review of round 3, finding 2): exactly one nesting order, a session lock and then the
 registry lock, never the reverse; the registry lock may be taken alone; session locks are never nested; no path
@@ -454,10 +471,13 @@ registry lock, starts the entry through `jobs.start_entry`, and records the job 
 lock again; if the start raises (a thread that cannot start, a store error), the entry is dropped, its job marked
 `failed` with the error text and, in a `finally`, the reservation handed on as step 3 does, so no later check waits
 for ever (the review of round 4, finding 6); otherwise it appends its session to `check_waiting` (if absent) and
-leaves the entry at the head, queued. A session whose own check is done but not handed over yet (`check_running` is that session) joins the line
+leaves the entry at the head, queued; a session that holds the reservation handed to it (`check_running` is that
+session and `check_job` is `RESERVED`) takes it, so its own request between step 3 and step 4 starts the check and
+never joins the line behind itself (the review of round 1 of the code, finding 8). A session whose own check is done but not handed over yet (`check_running` is that session) joins the line
 like any other, so the order stays first come. **Handing over**, on every request, before the request takes its own
 session lock, in four steps: (1) registry lock alone: read `check_running` S and `check_job` J; stop unless J is a
-job whose `done` is set; (2) S's lock: S's finishing step if not finished (`finished` makes it idempotent); (3)
+job whose `done` is set; (2) S's lock: S's finishing step if not finished (clearing `job` makes it idempotent; a
+deleted S starts none of its queued entries and only passes the slot on); (3)
 registry lock alone: if `check_job` is still J, pop the first waiting session W and set `check_running` to W and
 `check_job` to `RESERVED`, or, with no one waiting, clear both; if `check_job` is not J any more, another request
 did this step: stop; (4) W's lock: if W's head entry is a check that has not started, start it through
@@ -563,18 +583,30 @@ own evaluation rather than into this feature.
 It runs in two places only: a pure ASGI response middleware (`api/app.py: ScrubBody`) that buffers each response's
 body (the API streams nothing; the largest body is a 200-line CSV), replaces each value in its raw UTF-8 form, in
 its JSON-escaped form (`json.dumps(value)[1:-1]`, for a value holding `"`, `\` or a control character) and in its
-CSV-quoted form (each `"` doubled, as the `csv` module writes a quoted field) where those differ from the raw form,
-sets `Content-Length` to the new length and sends the body on, JSON, CSV and FastAPI's own error bodies alike; and a
+CSV-quoted form (each `"` doubled, as the `csv` module writes a quoted field) and in its percent-encoded form
+(`urllib.parse.quote(value, safe="")`, as `filename*=` carries a name) where those differ from the raw form, scrubs
+the response headers the same way but `Content-Type` and `Content-Length`, which carry no client data (a password
+such as `json` must not break them), with the percent-encoded `%5Bredacted%5D` inside `filename*` so the ext-value
+stays valid under RFC 8187 (the download's file name carries the client's reference; round 2 of the code, finding
+4), sets `Content-Length`
+to the new length where the response declared one (a 204 keeps none, RFC 9110 §8.6) and sends the body on, JSON,
+CSV and FastAPI's own error bodies alike; and a
 log record factory, `api/app.py: install_log_scrub()` and `remove_log_scrub()`: installed once per process in the
 app's lifespan start-up with `logging.setLogRecordFactory`, wrapping the factory found there and keeping it in a
 module-level reference, idempotent (a factory that is already the scrub wrapper is never wrapped again), and removed
 at the lifespan's shutdown, which restores the original factory (a `TestClient` used as a context manager runs both,
 so every test that installs it removes it, and T020's `client` fixture asserts the original is back); the wrapper
-formats each record's message first (`record.getMessage()`), scrubs the result in the same three forms and stores it
-as `record.msg` with `record.args = ()`, so an argument that is an exception object, or any `%` placeholder, is
-rendered before the scrub and no format error can arise, and, for a record with `exc_info`, sets `exc_text` to the
+formats each record's message first (`record.getMessage()`; a format that fails is rendered as the format string
+with its arguments' repr, so a value inside an argument is still seen and the record flattened, where logging's
+`handleError` would otherwise print the arguments to stderr: round 2 of the code, finding 1), scrubs the result in
+the same forms and, when a value was found, scrubs the message and the string arguments in place with their number kept, and flattens the record to
+the scrubbed text with `record.args = ()` only when a value remains inside a non-string argument (a clean record is
+left as it is; uvicorn's access formatter unpacks five arguments of its own records, so a flattened access record
+raised a format error and was lost: the review of round 1 of the code, finding 7), so an argument that is an
+exception object, or any `%` placeholder, is rendered before the scrub and no format error can arise, and, for a
+record with `exc_info`, sets `exc_text` to the
 scrubbed traceback and clears `exc_info`, so no handler, the root's, uvicorn's or a test's, ever sees a value. No
-route scrubs on its own. `ui/jobs.py`, the tools and the store are not changed:
+route scrubs on its own. `ui/jobs.py`, the tools and the store are not changed by the scrub:
 `jobs.start` keeps writing `str(exc)[:160]` into `job.error`, the tools keep writing `error_reason`, and the scrub
 happens on the way out.
 

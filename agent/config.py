@@ -5,6 +5,7 @@ configuration constants, never by prompt text (constitution Principles I and II)
 """
 from __future__ import annotations
 
+import hmac
 import logging
 import os
 import re
@@ -30,6 +31,10 @@ WORDING_MAX_CHARS = 300              # feature 014a: the customs-wording rewrite
                                      # after the recorded call (rag/translate.py), never in the schema the provider sees
 WORDING_MAX_TOKENS = 512             # feature 014a: the rewrite call's output cap (WordingOut), its only capped call
 SUPPORTED_FILE_KINDS = ("xlsx", "csv", "pdf", "jpg", "jpeg", "png")
+# Feature 035 (research R-17): the API's request bodies are bounded as they are read. An upload may be MAX_FILE_BYTES
+# plus the multipart framing (the boundaries, the part headers and the small form fields); every other body is JSON.
+MULTIPART_ALLOWANCE_BYTES = 65_536
+MAX_JSON_BYTES = 1_048_576
 
 # Routing (FR-020, FR-021)
 DEFAULT_THRESHOLD = 85              # auto-accept at either layer, only when no eligible ruling votes (feature 006)
@@ -247,6 +252,15 @@ def load_settings(env: dict | None = None) -> Settings:
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     return load_settings()
+
+
+# Feature 011's demo password gate, Streamlit-free (feature 035): the page and the API compare the same way and show
+# the same text. The comparison takes constant time; the value is never logged or returned.
+WRONG_PASSWORD = "Wrong password."
+
+
+def password_matches(entered: str, expected: str) -> bool:
+    return hmac.compare_digest((entered or "").encode(), (expected or "").encode())
 
 
 def configure_logging(level: int = logging.INFO) -> None:

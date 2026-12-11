@@ -25,6 +25,7 @@ python -m rag.loader                                      # full EBTI rulings in
 python -m rag.loader --taric                              # one-time TARIC snapshot for digits 9–10 and measures (needs gpg, see below)
 pytest -q                                                 # 950 offline tests, no key needed
 streamlit run app.py
+python -m api                                             # the HTTP interface of feature 035 on 127.0.0.1:8000 (see "The API")
 ```
 
 The loader downloads the EU Combined Nomenclature 2026 (SKOS, 171 MB), the two ICS2 documents and
@@ -196,6 +197,80 @@ model and its sections in a switch at the top:
 - **Cost**: this shipment's and this session's tokens and euros.
 - **Quality**: the latest CN-8 evaluation runs and the HS-6 labelled set, and the audit trail export.
 - **Ask the agent**: the chat, with its sources, retrieval steps and notes.
+
+## The API
+
+Feature 035 (backlog item 33, stage 1) adds a second entry point beside the pages: an HTTP interface over the same
+check flow, served by FastAPI, for the React frontend of stage 2. The Streamlit app is unchanged and stays the product.
+The API holds no routing, gate, floor, lock or code check of its own: every endpoint wraps a function of the store, the
+agent, the jobs module or the view that the pages call too (the endpoint map in `specs/035-api-layer/plan.md`; the
+rules and texts the API needs were moved out of the Streamlit modules first, into `agent/decisions.py`,
+`agent/agent.py`, `ui/jobs.py`, `ui/view.py` and `rag/loader.py`).
+
+```bash
+python -m api                                             # http://127.0.0.1:8000, no setting
+# or: python -m uvicorn api.app:create_app --factory --host 127.0.0.1 --port 8000
+```
+
+The knowledge base loads at start-up through the function the app loads it with (`rag.loader.load_knowledge_base`):
+`store/` and `data/taric.jsonl` must be there, and `OPENROUTER_API_KEY` must be set, or the start-up stops with the
+key's name. When `CARGOLINT_APP_PASSWORD` is set, every request carries it in `X-CargoLint-Password`, as the pages'
+gate asks for it; a missing or wrong one is refused with "Wrong password.". `/docs` and `/redoc` are off (the API
+serves no HTML or JavaScript); the schema is `GET /openapi.json`, behind the gate. The two secret values are scrubbed
+from every response body and every log record of the process.
+
+**Sessions.** `POST /sessions` opens a session and returns an opaque reference, which every `/session/...` request
+carries in `X-CargoLint-Session`, never in a URL. A session holds what a browser session holds today: one shipment
+with its line store, the kept origin, threshold and hybrid switch, the session's cost totals, one job slot with its
+queue, and its jobs. It lives in the process only: nothing is written anywhere, a restart loses it, and no session
+expires at stage 1 (`DELETE /session` drops one). At most one check job, an agent turn, runs in the process at a time:
+a second session's check waits at the head of its queue ("Queued: check, waiting for another session's check") until
+the running one is finished (backlog item 36 removes this slot).
+
+**Jobs.** A check takes 20 to 45 s, so every request that needs the model answers `202` with a job reference, and the
+client polls `GET /session/jobs/{jid}` once a second for the state (queued, running, done, failed), the elapsed time,
+the current step, the steps so far with their summaries and the page's labels; nothing is pushed (streaming is left
+for stage 2 if its UI wants it). One job runs at a time per session: a typed-line check, a re-check or the steps after
+a decision wait in the queue as data; a file or sample check and a shipper's reply are refused with "Wait for the
+running check" while a job runs, as the page disables the drop zone and the chat's input.
+
+| Method and path | What it does |
+|---|---|
+| `GET /health` | the process is up: the model, whether the key is set, the snapshot caption, the open sessions |
+| `GET /openapi.json` | the schema, behind the gate |
+| `POST /sessions` | open a session |
+| `GET /session`, `DELETE /session` | the session (its shipment, origin, rules, status line, job slot, queue, cost); drop it |
+| `POST /session/checks/text` | check 1 to 200 descriptions, one line each, with an optional origin |
+| `POST /session/checks/file` | check an uploaded XLSX, CSV, PDF, JPG or PNG (20 MB); a checked shipment is replaced only with `confirm` |
+| `POST /session/checks/sample` | check the bundled sample invoice (12 lines) |
+| `GET /session/jobs/{jid}` | a job's status, by polling |
+| `GET /session/lines` | the list: every row as the main page shows it, the three counts, the status line |
+| `GET /session/lines/{n}` | the open line's four blocks, the levels it offers and what Accept and Ask shipper would do |
+| `POST /session/lines/{n}/decision` | decide a code at the HS-6, CN-8 or TARIC-10 level, or change the code at that level |
+| `POST /session/lines/{n}/accept` | the page's Accept with the line's default pick |
+| `POST /session/lines/accept-all` | accept every Ready line |
+| `POST /session/lines/{n}/ask-shipper` | send the line to the shipper, at an optional level |
+| `POST /session/lines/{n}/recheck` | a corrected description, re-checked from the stop-word check |
+| `POST /session/lines/{n}/reply` | the shipper's reply for the line, applied by the reply tool and re-checked |
+| `DELETE /session/lines/{n}` | delete a line: out of the list, the counts, the exports and the draft, kept in the audit |
+| `PUT /session/origin` | change the origin: the TARIC rules re-applied with no model call |
+| `GET /session/email?lang=en\|zh` | the shipper email draft |
+| `GET /session/export.csv`, `GET /session/audit.csv` | the main page's CSV and the Admin page's audit trail |
+| `GET /session/rules`, `PUT /session/rules` | the auto-accept threshold and the hybrid switch |
+| `GET /session/cost` | this shipment's and this session's tokens and cost |
+| `GET /admin/data`, `GET /admin/quality` | the Admin page's data statements and quality rows |
+
+Request and response shapes, status codes and texts: `specs/035-api-layer/contracts/api.md`. Descriptions, file
+names and replies are untrusted request data: capped by the existing constants, bounded as the body is read, and
+never a path, a key or an instruction.
+
+**Tests.** `pytest -q tests/api` runs the API's offline tests on the page harness's fakes: every endpoint and its
+refusals, the gate, the queue and the process-wide check slot, the secrets scan, the parsed import scan (no Streamlit,
+routing or page module in `api/`, checked in a fresh process too) and the end-to-end test, which drives the sample
+invoice through the API as a real job and compares every line's route, badge and status text and the counts with the
+Streamlit path driven through the page's own controls (`tests/api/test_e2e_sample.py`). One live smoke,
+`pytest -m live tests/live/test_api_smoke.py -s`, checks one typed line on the configured model behind a cost guard
+capped at $0.03 on both model paths (`tests/cost_guard.py`); it spends credits and runs only when asked.
 
 ## How RAG works in this pipeline
 
@@ -541,7 +616,8 @@ stay deselected. The paid evals are not part of CI: `tests/eval/hs6_eval.py` and
 locally by hand, at about $0.20 (HS-6) and $0.27 (end to end) per run of the 120 lines.
 `.github/workflows/traceability.yml` checks every pull request to main, and again when its description is edited: a
 spec-only pull request's spec, or an implementation pull request's test references to its feature's requirements and
-the `Spec-PR:` and `spec-change:` lines of its description ([docs/qa-platform.md](docs/qa-platform.md#traceability)).
+the `Spec-PR:` and `spec-change:` lines of its description ([docs/qa-platform.md](docs/qa-platform.md#traceability)); the
+API package `api/` counts as the app for the `Spec-PR:` rule (feature 035).
 
 ## QA platform
 
@@ -787,8 +863,9 @@ line's version history; duty calculation from the TARIC measures; SQLite persist
 ## Repository layout
 
 ```
-app.py          Streamlit entry point        ui/        main_page, table, expand, view, actions, shipper_email, upload, runner, jobs (worker turns), admin, chat, replies
-agent/          config, schemas, routing, prompts, llm (client factory + cost), agent (loop + guard), store
+app.py          Streamlit entry point        ui/        main_page, table, expand, view, actions, shipper_email, upload, runner, jobs (worker turns and the queue rules), admin, chat, replies
+api/            the HTTP interface of feature 035: app (factory, gate, scrub), sessions (registry, check slot), auth, schemas, views, routes/
+agent/          config, schemas, routing, prompts, llm (client factory + cost), agent (loop + guard, the shipment and origin rules, the reply function), decisions (Accept and Ask shipper, the offered levels, the steps after a pick), store
 tools/          the seven tools, parsers, ocr, common (context + per-line runner)
 rag/            loader (CLI), nomenclature (SKOS), bti (EBTI), rules (ICS2 PDFs), embeddings, retriever, translate, taric + taric_extract + pgp (TARIC snapshot), demo_store (hosted demo: cut and fetch), refresh + refresh_taric + refresh_ebti (knowledge base releases: publish and fetch)
 scripts/        refresh_taric.py, refresh_ebti.py: the knowledge base refresh commands (feature 013); check_spec.py, check_traceability.py: the traceability job

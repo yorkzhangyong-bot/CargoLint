@@ -60,7 +60,8 @@ its own. The Streamlit app is unchanged in behaviour and stays the product.
   at stage 1 (the verdict below).
 - **The password gate** (research R-06): when `CARGOLINT_APP_PASSWORD` is set, every request needs it in the
   `X-CargoLint-Password` header, compared by the moved `agent.config.password_matches` as `app.password_ok` compares
-  it; the interface's own documentation pages are off and its schema is one gated route.
+  it, in a pure ASGI middleware that answers on every path before routing and before the body is read; the
+  interface's own documentation pages are off and its schema is one gated route.
 - **Offline tests for every endpoint** (`tests/api/`): FastAPI's `TestClient` over an app built with the page
   harness's knowledge base, seeded stores and `ModelGuard` (recorded outputs, scripted agent); the end-to-end test
   drives `data/samples/sample_packing_list.xlsx` through the API as a real job and compares every line with the
@@ -196,7 +197,7 @@ session's slot is taken. Request and response shapes, status codes and texts are
 | `GET /health` | the process is up; what it loaded | `agent/config.py: get_settings` (`chat_model`, `has_key`, read by name); `ui/view.py: snapshot_caption`, `freshness_warning`; `kb.fetch_failures` | none |
 | `GET /openapi.json` | the schema, behind the gate | FastAPI's `app.openapi()` from one gated route; `/docs` and `/redoc` are off | none |
 | `POST /sessions` | open a session | `api/sessions.py` registry (plumbing): `agent/store.py: LineStore(backend={}, index=kb.index)` as `app.py: get_store` builds it | none |
-| `GET /session` | the session: its shipment, origin, rules, job slot and queue | `agent/store.py: has_shipment`, `shipment` (reference, source, `taric_origin`, `threshold`, `hybrid_search`); `ui/view.py: status_line`, `summary`, `current_rules`; `ui/jobs.py: running_label`, `finish_label` | none |
+| `GET /session` | the session: its shipment, origin, rules, job slot and queue | `agent/store.py: has_shipment`, `shipment` (reference, source, `taric_origin`, `threshold`, `hybrid_search`); `ui/view.py: status_line`, `summary`, `current_rules`, `cost_view` (the session's totals); `ui/jobs.py: running_label`, `finish_label` | none |
 | `DELETE /session` | drop a session | the registry (plumbing): drops the session's wait or lets its running check end | none |
 | `POST /session/checks/text` | check one to 200 descriptions | `ui/view.py: split_description`, `edit_problem`; `agent/config.py: MAX_LINES`; `agent/agent.py: check_origin`, `open_shipment` through the API's `open_for_session`; `ui/jobs.py: add_typed_lines`, `check_job_for_lines` | `check` through `jobs.start`; queued as `("check", [texts])` while the slot is taken; waits for the process-wide check slot |
 | `POST /session/checks/file` | check an uploaded file | FastAPI's `max_body_size` on the route (plumbing, research R-17); `tools/parsers.py: check_caps`; `ui/view.py: WAIT`, `replace_question`; `agent/agent.py: needs_confirmation`, `file_reference`, `check_origin`, `open_shipment`; `agent/store.py: register_file`; the confirm data from `ui/view.py: line_status`, `summary`; `ui/jobs.py: check_job_for_file`, `is_checking` | `check` (`file_ref`, the page's message); while another session's check runs, the prepared job waits at the head of the queue as `("job", job)` |
@@ -250,12 +251,30 @@ After the refactor, every rule and page text comes from a Streamlit-free functio
   alike and whatever wrote the text (a tool's error reason stored on a line included), and one log record factory
   scrubs every log record of the process, installed once per process in the lifespan's start-up (idempotent: a scrub
   wrapper is never wrapped twice) and removed at its shutdown, which restores the original factory; the factory
-  formats each record's message first (`record.getMessage()`), scrubs the result and stores it as `record.msg` with
-  `record.args = ()`; both replace the values of `OPENROUTER_API_KEY` and `CARGOLINT_APP_PASSWORD` (read by name from
-  the settings), in their raw, JSON-escaped and CSV-quoted forms, with `[redacted]` through `scrub(text)`; no route
-  scrubs on its own; `ui/jobs.py`, the tools and the store are not changed.
-- **The gate and the session header** (`api/auth.py`): two FastAPI dependencies, the first on
-  `agent.config.password_matches` and `WRONG_PASSWORD`.
+  formats each record's message first (`record.getMessage()`; a format that fails is rendered as the format string
+  with its arguments' repr, so a value inside an argument is still seen, where logging's `handleError` would print
+  the arguments to stderr), scrubs the result and, when a value was found, scrubs
+  the message and the string arguments in place, their number kept (uvicorn's access formatter unpacks five
+  arguments of its own records), and flattens the record to the scrubbed text with no arguments only when a value
+  remains inside a non-string argument (a clean record is left as it is); the response middleware scrubs the
+  headers too, `Content-Type` and `Content-Length` excepted (no client data; a short password must not break them),
+  with the percent-encoded `%5Bredacted%5D` inside `filename*` so the ext-value stays valid (the download's file
+  name carries the client's reference), and keeps `Content-Length` off a response
+  that declared none, the 204; both replace the values of `OPENROUTER_API_KEY` and `CARGOLINT_APP_PASSWORD` (read by name from
+  the settings), in their raw, JSON-escaped, CSV-quoted and percent-encoded forms, with `[redacted]` through
+  `scrub(text)`; no route scrubs on its own; `ui/jobs.py`, the tools and the store are not changed by the scrub.
+- **The gate and the session header** (`api/auth.py`): the gate a pure ASGI middleware (`PasswordGate`), the
+  outermost user middleware, on `agent.config.password_matches` and `WRONG_PASSWORD`, so that an unknown path, a
+  wrong method, `/docs`, a malformed body and a chunked body over the limit are refused with 401 before routing and
+  before the body is read (FastAPI's body-limit middleware sits outside it with the app's `MAX_JSON_BYTES`, 1 MiB: a
+  request declaring more is 413 before the gate on every path, `checks/file` included, since that route's own
+  limit applies only after routing); `X-CargoLint-Password` is declared in the schema as an `APIKeyHeader` security
+  scheme (`auto_error=False`, an app-level dependency that enforces nothing: documentation for the frontend's
+  builder); the session header a FastAPI dependency. The host check sits outside the gate (`api/app.py`):
+  Starlette's `TrustedHostMiddleware` with `allowed_hosts=["127.0.0.1", "localhost"]`, added last so it is the
+  outermost user middleware, refuses a request with any other `Host`, with or without a port, with Starlette's own
+  400 before the gate, the scrub and routing (spec FR-037, the author's decision on feature PR #30; the TestClient's
+  default host `testserver` is refused, so the test clients carry the base URL `http://127.0.0.1:8000`).
 - **Request validation and the mapping** (`api/schemas.py`, `api/views.py`, `api/routes/`): Pydantic models for
   every request and response, the detail assembled from the view's rows, the request's `(level, code)` mapped onto
   the availability rule's inputs, with the offered levels from `agent.decisions.offered_levels` and the default pick
@@ -264,8 +283,9 @@ After the refactor, every rule and page text comes from a Streamlit-free functio
   "Queued: {kind}", "Queued: check, waiting for another session's check", "Origin {XX} kept for the next shipment",
   "line {i}: one line per description", "That is {n} lines; a check takes at most 200 lines. Split the list.", "the
   shipment would have more than 200 lines", "the origin of an open shipment is changed with PUT /session/origin",
-  "write the shipper's reply", "a reply is at most 1500 characters", "[redacted]", and the `line {i}: ` prefix on a
-  description's refusal. FastAPI's own 413 and 422 bodies are FastAPI's.
+  "write the shipper's reply", "a reply is at most 1500 characters", "[redacted]", "Not started" (the label of a job
+  that never started, when no reason was recorded), and the `line {i}: ` prefix on a description's refusal. FastAPI's
+  own 413 and 422 bodies are FastAPI's.
 
 Nothing else: no page rule or page text is re-implemented in `api/`.
 
@@ -306,7 +326,11 @@ session starts: a re-check or the steps after a decision queue behind it, a repl
 (the slot is taken). Re-checks, the steps after a decision and the reply pass the store explicitly and are not
 serialised across sessions. `DELETE /session` removes a waiting session from the line; a deleted session whose check
 runs lets that job end on its own, and the slot is handed on by the next request through the registry's own
-references. Backlog item 36 makes the context per run and removes the slot.
+references; its queued entries never start (the route empties the queue under the session lock, and the finishing
+step starts nothing for a deleted session). A typed-line entry is counted against the shipment cap again as it
+starts, since a file check parsed while it waited may have filled the shipment; over the cap, its job fails at once
+with "The check did not finish: the shipment would have more than 200 lines". Backlog item 36 makes the context per
+run and removes the slot.
 
 **Finishing, the hand-over and the lock order.** Exactly one nesting order: a session lock, then the registry lock;
 never the reverse; the registry lock may be taken alone; session locks are never nested. On any request for a
@@ -318,7 +342,9 @@ entry is started only through a claim: under the registry lock, nested in the se
 is `None` the session takes the slot (`check_running` itself, `check_job` `RESERVED`), starts the entry after
 releasing the registry lock and records the job in `check_job` under it again; if the start raises (a thread that
 cannot start, a store error), the entry is dropped, its job marked `failed` with the error text and, in a `finally`,
-the reservation is handed on as step 3 does, so no later check waits for ever; otherwise the session joins
+the reservation is handed on as step 3 does, so no later check waits for ever, and the typed lines it had added are
+failed as a failed check's are; a session that holds the reservation handed to it takes it (its own request between
+step 3 and step 4 starts the check; it never joins the line behind itself); otherwise the session joins
 `check_waiting` (if absent) and the entry stays queued; a session whose own check is done but not handed over yet
 joins the line like any other. On any request at all, before the request takes its own session lock, the slot is
 handed on in four steps: (1) under the registry lock alone, read `check_running` S and `check_job` J, release; stop
@@ -330,10 +356,12 @@ its job in `check_job` under the registry lock, nested, a start that raises hand
 dropped, its job failed, the reservation handed on in a `finally`); if W was deleted or has no check at its head, hand the
 reservation on under the registry lock as step 3 does, release W's lock and repeat this step for the next session.
 The slot is never free while a session waits, so a third session's check request between step 3 and step 4 joins
-the line and does not start; the `finished` set makes a session's finishing idempotent and step 3 runs only for the
+the line and does not start; clearing the session's `job` makes its finishing idempotent and step 3 runs only for the
 request that still sees J, so two requests racing on the finishing step give one finish and one start; no path takes
-the registry lock before a session lock, so there is no cycle. The status poll is therefore enough to move both
-queues on; a client that never polls leaves its queue waiting, as a closed tab does.
+the registry lock before a session lock, so there is no cycle. A request's work on its session runs inside
+`session_scope`, which starts a reservation the request handed on after releasing the session lock, whether or not
+the route raised. The status poll is therefore enough to move both queues on; a client that never polls leaves its
+queue waiting, as a closed tab does.
 
 **Polling, not streaming (the verdict).** Job status is read by `GET /session/jobs/{jid}`, once a second as the
 page's fragment reads it (`run_every=1`). Streaming (server-sent events or a WebSocket) is not worth it at stage 1:
@@ -495,8 +523,8 @@ specs/035-api-layer/
 api/
 ├── __init__.py
 ├── __main__.py              # python -m api: uvicorn on 127.0.0.1:8000 with the factory
-├── app.py                   # create_app(kb=None): the FastAPI app (docs off, max_body_size), the lifespan that loads the knowledge base and installs the log record factory (removed at shutdown), the scrub middleware, the routers, the gated /openapi.json
-├── auth.py                  # the X-CargoLint-Password dependency (agent.config.password_matches; no gate when the variable is unset) and the X-CargoLint-Session dependency
+├── app.py                   # create_app(kb=None): the FastAPI app (docs off, max_body_size), the lifespan that loads the knowledge base and installs the log record factory (removed at shutdown), the scrub middleware, the gate middleware outside it and the host check outside both, the routers, the gated /openapi.json
+├── auth.py                  # the X-CargoLint-Password gate, a pure ASGI middleware (agent.config.password_matches; no gate when the variable is unset), and the X-CargoLint-Session dependency
 ├── sessions.py              # the registry; Session; the process-wide check slot with its claim, its hand-over and the lock order; open_for_session; the finishing step over ui.jobs' rules
 ├── schemas.py               # Pydantic request and response models (contracts/api.md)
 ├── views.py                 # the list row and the four-block detail assembled from ui.view, ui.shipper_email, agent.line_taric_view, agent.decisions

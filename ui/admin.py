@@ -3,26 +3,15 @@ the cost, the quality and the agent chat, behind a section switch at the top (fe
 happens on the main page."""
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from typing import Any
 
 import streamlit as st
 
-from agent.config import DEFAULT_THRESHOLD, ROOT, THRESHOLD_MAX, THRESHOLD_MIN, get_settings
-from agent.schemas import Usage
+from agent.config import THRESHOLD_MAX, THRESHOLD_MIN, get_settings
 from ui import chat, runner, view
+from ui.view import HISTORY, RESULTS  # noqa: F401 - feature 035: the page's own names, bound from the view's
 
 SECTIONS = ["Rules", "Data", "Cost", "Quality", "Ask the agent"]
-HISTORY = ROOT / "tests" / "eval" / "cn8_eval_history.json"
-RESULTS = ROOT / "tests" / "eval" / "results.json"
-
-
-def _read(path: Path) -> Any:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
 
 
 def _money(eur: float) -> str:
@@ -43,11 +32,9 @@ def _hybrid_changed(store: Any) -> None:
 def _rules(store: Any) -> None:
     """Both values survive a page switch, and every new shipment starts with them (upload.open_shipment). Missing
     values are set before the widgets render: the slider would otherwise start at 60."""
-    has = store.has_shipment()
-    if "threshold" not in st.session_state:
-        st.session_state["threshold"] = store.shipment.threshold if has else DEFAULT_THRESHOLD
-    if "hybrid" not in st.session_state:
-        st.session_state["hybrid"] = store.shipment.hybrid_search if has else True
+    threshold, hybrid, _ = view.current_rules(store)
+    st.session_state.setdefault("threshold", threshold)
+    st.session_state.setdefault("hybrid", hybrid)
     st.slider("Auto-accept threshold, when no ruling can vote", THRESHOLD_MIN, THRESHOLD_MAX, key="threshold",
               format="%d %%", persist_state="session", on_change=_threshold_changed, args=(store,))
     st.caption("Re-routes every unconfirmed line, no model call; clerk-confirmed lines are never touched. An HS-6 is "
@@ -70,37 +57,32 @@ def _data(kb: Any) -> None:
 
 
 def _cost(store: Any) -> None:
-    usage = store.shipment.usage if store.has_shipment() else Usage()
-    s = view.summary(store, {})
+    cost = view.cost_view(store, st.session_state.get("session_usage"))
     st.markdown("**This shipment**")
     c = st.columns(4)
-    c[0].metric("Tokens", f"{usage.total_tokens:,}")
-    c[1].metric("Cost", _money(usage.cost_eur))
-    c[2].metric("Lines", f"{s.lines}")
-    c[3].metric("Check time", f"{s.seconds:.0f} s")
-    total = Usage()
-    total.add(st.session_state.get("session_usage") or Usage())   # the shipments replaced in this session
-    total.add(usage)
+    c[0].metric("Tokens", f"{cost.usage.total_tokens:,}")
+    c[1].metric("Cost", _money(cost.usage.cost_eur))
+    c[2].metric("Lines", f"{cost.lines}")
+    c[3].metric("Check time", f"{cost.seconds:.0f} s")
     st.markdown("**This session**")
     d = st.columns(4)
-    d[0].metric("Tokens", f"{total.total_tokens:,}")
-    d[1].metric("Cost", _money(total.cost_eur))
+    d[0].metric("Tokens", f"{cost.session.total_tokens:,}")
+    d[1].metric("Cost", _money(cost.session.cost_eur))
 
 
 def _quality(store: Any) -> None:
-    history = _read(HISTORY)
-    rows = view.quality_rows(history, _read(RESULTS))
+    history, results = view.quality_files(HISTORY, RESULTS)
+    rows = view.quality_rows(history, results)
     if rows:
         st.table(rows, hide_index=True)
         for caption in view.quality_captions(history):
             st.caption(view.md_escape(caption))
     else:
-        st.markdown("No evaluation run yet.")
+        st.markdown(view.NO_EVALUATION)
     if store.has_shipment():
         st.download_button("Export audit trail", view.audit_csv(store), key="export_audit", mime="text/csv",
-                           file_name="cargolint_audit_" + store.export_filename("csv").removeprefix("cargolint_"),
-                           on_click="ignore")
-    st.caption("Full history: tests/eval/cn8_eval_history.json and tests/eval/cn8_eval.md.")
+                           file_name=view.audit_filename(store), on_click="ignore")
+    st.caption(view.QUALITY_HISTORY)
 
 
 # --------------------------------------------------------------------------- the page

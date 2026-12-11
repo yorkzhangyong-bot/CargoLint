@@ -3,20 +3,22 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from langchain_core.callbacks import BaseCallbackHandler, UsageMetadataCallbackHandler
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from agent.config import MAX_TOOL_CALLS, get_settings
+from agent.config import MAX_TOOL_CALLS, OVERRIDE_MIN, ROOT, get_settings
 from agent.llm import get_chat_model, get_client, load_prices, usage_from_tokens
 from agent.prompts import SYSTEM_PROMPT, build_context
-from agent.schemas import CheckRun, CheckStep, LineStatus, Usage, now
+from agent.schemas import ORIGIN_PATTERN, CheckRun, CheckStep, LineStatus, Shipment, Usage, now
 from tools import TOOLS, load_all
 from tools.common import ToolContext, set_context
 
@@ -375,3 +377,85 @@ def line_taric_view(store: Any, kb: Any, line_no: int) -> Any:
     if taric is None:
         return taric_view([], origin, None, outcome)
     return taric_view(taric.lookup_taric(c.cn8, origin), origin, taric.snapshot.snapshot_date, outcome)
+
+
+# --------------------------------------------------------------------------- feature 035: the shipment and the reply, Streamlit-free
+SAMPLE_PATH = ROOT / "data" / "samples" / "sample_packing_list.xlsx"   # the bundled sample invoice, 12 lines (from ui/upload.py)
+SAMPLE_REFERENCE = "HOL-2026-10-0472"
+
+
+def needs_confirmation(store: Any) -> bool:
+    """A file or sample check replaces a shipment that has lines only once the clerk confirms it (from ui/upload.py)."""
+    return store.has_shipment() and bool(store.lines)
+
+
+def file_reference(name: str) -> str:
+    """The shipment reference of an uploaded file: its name without the extension (from ui/upload.begin)."""
+    return Path(name).stem
+
+
+def open_shipment(store: Any, *, reference: str = "", threshold: int, hybrid: bool, origin: str,
+                  session_usage: Usage | None = None) -> Shipment:
+    """The one way a new shipment opens (feature 035, research R-10; from ui/upload.open_shipment): the old shipment's
+    usage joins `session_usage` when one is given, and the new shipment starts with the threshold and hybrid values,
+    the precedent override switch of feature 008 and the confidence floor of feature 026 from the settings, and the
+    origin; an invalid origin is ignored, so the shipment keeps CN. The page's wrapper passes the session state's
+    values, the API its session's."""
+    if store.has_shipment() and session_usage is not None:
+        session_usage.add(store.shipment.usage)
+    settings = get_settings()
+    shipment = store.new_shipment(reference=reference, threshold=threshold, hybrid=hybrid,
+                                  hs6_override_min=OVERRIDE_MIN if settings.hs6_override else None,
+                                  auto_accept_floor=settings.auto_accept_floor)
+    try:
+        store.set_taric_origin(origin)
+    except ValueError:
+        pass   # an invalid kept origin was refused when it was typed; the shipment keeps CN
+    return shipment
+
+
+def apply_reply_line(store: Any, kb: Any, line_no: int, reply_ref: str) -> str:
+    """Feature 035 (FR-017, research R-03): a shipper's reply applied to one named line by the reply tool's plain
+    function, with no agent turn: the fields extracted, a new version, then check, classify and precedent for that line
+    only and the contradiction rule (constitution Principle V). Its calls go through the usage-recording client the
+    tool context builds, as `recheck_line`'s do. Returns a one-line summary; an unknown line raises KeyError."""
+    from tools.apply_shipper_reply import apply_by_reference
+
+    ctx = ToolContext(store=store, kb=kb, settings=get_settings(), reply_ref=reply_ref, reply_line_no=line_no)
+    out = apply_by_reference(ctx)   # the tool reads the stored reply by its reference; its context is this call's own
+    if out.needs_line:
+        raise KeyError(f"line {line_no} not found")
+    summary = f"Applied to line {out.target_line_no}: version {out.new_version_no}"
+    if out.contradiction_note:
+        summary += f"; contradiction: {out.contradiction_note}"
+    return summary
+
+
+# --------------------------------------------------------------------------- feature 035: the origin rule (from ui/main_page.py)
+def check_origin(value: str) -> str:
+    """The origin as the store takes it: two letters after upper-casing, else the store's own refusal (ValueError with
+    its message). Used with no shipment open, where the store cannot check it (research R-15)."""
+    text = (value or "").strip().upper()
+    if re.fullmatch(ORIGIN_PATTERN, text) is None:
+        raise ValueError(f"the origin must be two letters, such as CN or US, not {value!r}")
+    return text
+
+
+@dataclass(frozen=True)
+class OriginChange:
+    kept: str                  # the origin kept for the next shipment after the change
+    message: str | None        # apply_taric_origin's message when a shipment's origin changed
+    error: str | None          # why the value was refused; the origin and the kept value are unchanged then
+
+
+def change_origin(store: Any, kb: Any, value: str, kept: str) -> OriginChange:
+    """The Origin box's rule (from ui/main_page._origin_changed): with a shipment open, the TARIC rules are re-applied
+    with no model call and the shipment's origin becomes the kept value; without one, a valid value is kept for the
+    next shipment. A refused value leaves both as they are and carries the reason."""
+    try:
+        if store.has_shipment():
+            message = apply_taric_origin(store, kb, value)
+            return OriginChange(store.shipment.taric_origin, message, None)
+        return OriginChange(check_origin(value), None, None)
+    except ValueError as exc:
+        return OriginChange(store.shipment.taric_origin if store.has_shipment() else kept, None, str(exc))

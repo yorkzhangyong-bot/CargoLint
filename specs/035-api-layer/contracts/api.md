@@ -16,17 +16,33 @@ API carries of its own"). `{…}` marks a value.
 - **The gate**: when `CARGOLINT_APP_PASSWORD` is set, every request, `/health` and `/openapi.json` included, carries
   `X-CargoLint-Password: {password}`; a missing or wrong header is `401 {"detail": "Wrong password."}`
   (`agent.config.WRONG_PASSWORD`, the page's text, the same for both cases). The comparison is
-  `agent.config.password_matches`. When the variable is unset or empty, no header is needed. `/docs` and `/redoc` do
-  not exist (404): the interface serves no HTML or JavaScript.
+  `agent.config.password_matches`. The gate is a pure ASGI middleware, the outermost, so it answers on every path
+  before routing and before the body is read: an unknown path, a wrong method, `/docs`, a malformed body and a
+  chunked body over the limit are 401 without the header, and 404, 405, 404, 422 and 413 with it. One limit sits
+  outside the gate: a request whose declared `Content-Length` is over the app's `MAX_JSON_BYTES` (1 MiB) is
+  FastAPI's 413 before the gate, on every path, `checks/file` included, since that route's own limit applies only
+  after routing; a client without the password that uploads a file over 1 MiB gets 413, not 401. `X-CargoLint-Password`
+  is declared in the schema as the API-key security scheme `password` on every operation, for documentation only:
+  it enforces nothing, the middleware is the gate. When the variable is unset or empty, no header is needed.
+  `/docs` and `/redoc` do not exist (404): the interface serves no HTML or JavaScript.
+- **The host** (spec FR-037): a request whose `Host` is not `127.0.0.1` or `localhost`, with or without a port, is
+  refused with Starlette's own `400` and its text body `Invalid host header` (`TrustedHostMiddleware`, the outermost
+  user middleware) before the gate, the scrub and routing; the base above is the only host the API answers, so a
+  page in the clerk's browser cannot reach it through DNS rebinding. The body holds no secret. As for the gate, a
+  declared `Content-Length` over the app's 1 MiB limit is 413 first.
 - **Body limits** (research R-17): FastAPI's `max_body_size`, `MAX_JSON_BYTES` on the app and `MAX_FILE_BYTES +
   MULTIPART_ALLOWANCE_BYTES` on `checks/file` (`checks/sample` takes a small JSON body and stays under the app's
   limit), counted as the body is read, with or without `Content-Length`; a body over the limit is FastAPI's `413` as
   the limit is passed.
 - **The scrub** (research R-20): one response middleware scrubs every body the API sends, JSON and CSV alike and
   whatever wrote the text (a job's error, a line's error reason, a CN-8 error, a TARIC suggestion error, a note
-  column), and one log record factory scrubs every log record of the process: the values of `OPENROUTER_API_KEY`
-  and `CARGOLINT_APP_PASSWORD`, in their raw, JSON-escaped and CSV-quoted forms, become `[redacted]`. No route scrubs
-  on its own.
+  column), and every response header but `Content-Type` and `Content-Length`, which carry no client data (the
+  download's file name carries the client's reference; inside `filename*` the percent-encoded form becomes the
+  percent-encoded `%5Bredacted%5D`, so the ext-value stays valid), and one log record factory scrubs every log
+  record of the process, a record whose format fails included (it is flattened to the scrubbed format string with
+  its arguments): the values of `OPENROUTER_API_KEY` and `CARGOLINT_APP_PASSWORD`, in their raw, JSON-escaped,
+  CSV-quoted and percent-encoded forms, become `[redacted]`. A response that declared no length (the `204` of
+  `DELETE /session`) is sent without `Content-Length`. No route scrubs on its own.
 - **Errors**: `{"detail": "{reason}"}`. `404` an unknown session, line or job (`"session not found"`, `"line {n} not
   found"`, `"job not found"`); `400` an input the existing checks refuse (the parser's message, an empty description, a
   text over its cap, a refused origin with the store's reason); `409` a conflict with the session's state (a job covers
@@ -36,7 +52,10 @@ API carries of its own"). `{…}` marks a value.
   the store's reason (`agent.check_origin`'s text), prefixed as `view.origin_not_changed` prefixes it ("Origin not
   changed: ") on `PUT /session/origin`, as the page shows it there.
 - **Jobs**: an endpoint that starts or queues a job answers `202` with `{"job_id": "j{n}", "state": "running" |
-  "queued"}` and, where lines were added, `"line_nos": [...]`. The job is read at §4.
+  "queued"}` and, where lines were added, `"line_nos": [...]`; the state is `failed` when the start raised at once
+  (a thread that could not start, typed lines over the shipment cap as they start): the job is done from the start,
+  its reason is its `error` and its label (§4), and the typed lines it had added are failed as a failed check's are,
+  their numbers in `line_nos`. The job is read at §4.
 - **The slot**: the session's slot is taken while a job runs, while a finished job waits for the next request to
   finish it, and while an entry waits at the head of the queue (a check waiting for the process-wide slot).
 - **Finishing**: on any request for a session, a job of that session that is done and not finished yet is finished
@@ -52,9 +71,9 @@ API carries of its own"). `{…}` marks a value.
 | Endpoint | Request | Response | Wraps |
 |---|---|---|---|
 | `GET /health` | none | `200 {"status": "ok", "model": "{chat_model}", "has_key": true, "snapshot_caption": "TARIC snapshot {date} · EBTI rulings {date}", "freshness_warning": "{text}" or null, "fetch_failures": {"taric": "{reason}"} or {}, "sessions": {n}}` | `get_settings`, `view.snapshot_caption`, `view.freshness_warning`, `kb.fetch_failures` |
-| `GET /openapi.json` | none | `200` the schema (`app.openapi()`) | one gated route; FastAPI's own schema route is off |
+| `GET /openapi.json` | none | `200` the schema (`app.openapi()`; `X-CargoLint-Password` declared as the API-key security scheme `password` on every operation, documentation only, §1) | one gated route; FastAPI's own schema route is off |
 | `POST /sessions` | none | `201 {"session_id": "{32 hex}"}` | the registry: `LineStore(backend={}, index=kb.index)` |
-| `GET /session` | the header | `200 {"session_id", "shipment": null or {"reference", "file_name" (the source's name or null), "origin", "threshold", "hybrid", "line_count", "created_at"}, "origin": "{kept}", "rules": {"threshold", "hybrid", "source": "shipment" \| "session"}, "status_line": "{view.status_line}", "job": null or the job view of §4, "queue": [{"job_id", "kind", "line_no" or null}], "cost": {"total_tokens", "cost_eur"}}` | `store.has_shipment`, `store.shipment`, `view.summary`, `view.status_line`, `view.current_rules`, the slot and queue |
+| `GET /session` | the header | `200 {"session_id", "shipment": null or {"reference", "file_name" (the source's name or null), "origin", "threshold", "hybrid", "line_count", "created_at"}, "origin": "{kept}", "rules": {"threshold", "hybrid", "source": "shipment" \| "session"}, "status_line": "{view.status_line}", "job": null or the job view of §4, "queue": [{"job_id", "kind", "line_no" or null}], "cost": {"total_tokens", "cost_eur"}}` (`cost` is the session's totals, the `session` object of `GET /session/cost`: the replaced shipments and the open one) | `store.has_shipment`, `store.shipment`, `view.summary`, `view.status_line`, `view.current_rules`, `view.cost_view`, the slot and queue |
 | `DELETE /session` | the header | `204` | the registry: the session leaves `check_waiting` if it waited; a running check ends on its own and the slot is handed on afterwards (§4) |
 
 ## 3. Starting a check
@@ -145,8 +164,11 @@ the session state's values.
  "note": null, "text": null, "error": null, "line_nos": null, "line_no": null, "file_name": "sample_packing_list.xlsx"}
 ```
 
-- `state`: `queued`, `running`, `done`, `failed` (data-model.md §3). `label`: `jobs.running_label(job, store)` while
-  running, `jobs.finish_label(job, store)` once done ("12 lines checked · 6 tools · 41 s", "Line 3 re-checked · 9 s",
+- `state`: `queued`, `running`, `done`, `failed` (data-model.md §3). `elapsed_s`: `Job.elapsed` while running; once
+  done, the job's final time (`ended - started`, `ended` set as the thread ends), so a finished job's `elapsed_s` and
+  label stay fixed on every later read. `label`: `jobs.running_label(job, store)` while running,
+  `jobs.finish_label(job, store, elapsed=...)` with that final time once done, or, for a job that never started
+  (§1), its reason, else "Not started" ("12 lines checked · 6 tools · 41 s", "Line 3 re-checked · 9 s",
   "Line 3: CN-8 and TARIC updated · 6 s", "Line 3 updated from the shipper's reply · 8 s"; while running, "Re-checking
   line 3 from the shipper's reply… · 4 s" for the reply job); for a queued job, "Queued: {kind}", or "Queued: check,
   waiting for another session's check" when the process-wide slot holds it.
@@ -185,9 +207,11 @@ start its head entry and record its job under the registry lock, nested, or, whe
 its head, to hand the reservation on. A start that fails, the claim's or the hand-over's, marks that job `failed`
 with the error text and hands the reservation on in a `finally`, so no later check waits for ever. The slot is never
 free while a session waits, so a third session's check
-request between the hand-over and the start joins the line. Deleting a waiting session removes it from the line;
-deleting the holding session leaves its job to end, and the slot is handed on through the registry's own
-references.
+request between the hand-over and the start joins the line; a session that holds the reservation claims it itself
+when its own request runs first. Deleting a waiting session removes it from the line; deleting the holding session
+leaves its job to end, and the slot is handed on through the registry's own references; a deleted session's queued
+entries never start (`DELETE /session` empties its queue, and the finishing step starts nothing for a deleted
+session).
 
 **Polling**: once a second is enough (plan, "Polling, not streaming"); the status changes at step boundaries.
 
@@ -250,8 +274,10 @@ references.
   else null; `question` = `view.question(store, line, "en")`; `description` = `line.current.display_text`.
 - **block2**: `view.hs6_rows(store, line)` with `label` = `view.candidate_label(row)` and `reasoning_text` =
   `view.reasoning_text(rationale, notes, value)`; `preselected`, `held_code` = `view.preselect(store, line, "a_change"
-  if store.decided_code(line)[0] else "a_hs6", "hs6")`, `other_preselected` true when the pre-selection is
-  "Other HS-6 code…" (`view.OTHER`); `estimate_caption` = `view.ESTIMATE` (Principle III).
+  if store.decided_code(line)[0] else "a_hs6", "hs6")`, where `preselected` is the candidate's value, or null when
+  the pre-selection is "Other HS-6 code…" (`view.OTHER`, a typed code, held in `held_code`) or the line has no
+  candidate (the page opens on "Other HS-6 code…" then too); `other_preselected` true in both null cases;
+  `estimate_caption` = `view.ESTIMATE` (Principle III).
 - **block3**: `votes` = `view.vote_lines(vote, preselected)` when the line has a vote; `captions` =
   `view.rulings_captions(line, preselected)`; `explanation` = `view.explain_a(store, line, "a_hs6")[1]` when the
   status kind is `a_hs6`, else null. The candidates' precedents are in block 2.
@@ -267,7 +293,8 @@ references.
   change forms without another call, `cn8_rows` when "CN-8" is offered and `taric` when the CN-8 is written, with
   the decided codes as their pre-selection; when the plan shows the tariff: `taric` for the decided codes with
   `duty_line` = `view.duty_line(taric_view, taric10)`. `offered_levels` = `agent.decisions.offered_levels(status.colour,
-  status.kind, plan.form, change_forms)` (data-model.md §8): none on a red line; `hs6` on every other line; `cn8` for
+  status.kind, plan.form, change_forms)` (data-model.md §8), or `[]` while a job covers the line (both actions are
+  refused then, below): none on a red line; `hs6` on every other line; `cn8` for
   the block-4 form `cn8` or, on a line of kind `a_change` only, "CN-8" in `change_forms`; `taric10` likewise for the
   form `taric10` and "TARIC-10" (so a kind-`b` line offers no `cn8` even when its HS-6 has several CN-8 lines).
   - `taric`: `{"snapshot_date", "origin", "rule", "suggestion": {"code", "confidence"} or null, "suggestion_error",
@@ -304,7 +331,7 @@ the rule disables the action, and only then calls the store; a store refusal (`L
 
 | Request | `code` | `form` | `picked` | `level`, `offered_levels` |
 |---|---|---|---|---|
-| `decision` with level `hs6` and a code | the request's code (`""` allowed, as the page's empty typed field) | `None` | `None` | `"hs6"`, the line's offered levels |
+| `decision` with level `hs6` and a code | the request's code, stripped as the page's `selected_code` strips a typed one (`""` allowed, as the page's empty typed field) | `None` | `None` | `"hs6"`, the line's offered levels |
 | `decision` with level `cn8` and a code | `store.decided_code(line)[0]` | `"cn8"` | the request's code | `"cn8"`, the line's offered levels |
 | `decision` with level `taric10` and a code | `store.decided_code(line)[0]` | `"taric10"` | the request's code | `"taric10"`, the line's offered levels |
 | `accept` (no pick) | the page's default pick, `view.default_pick(store, line, status)`: `code`, the pre-selected candidate (the top or the override's on a review line, the decided HS-6 when it is a candidate) or else the held typed code (a decided HS-6 the clerk typed; `""` when there is none) | the pick's `form`: block 4's open form with no "Change the code at" level (`"cn8"` for kind `a_cn8`, `"taric10"` for kind `b`, else `None`) | the pick's `picked`: that form's pre-selected CN-8 or subdivision | `None` |

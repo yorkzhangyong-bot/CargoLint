@@ -27,7 +27,7 @@ def write(root: Path, rel: str, text: str) -> Path:
 
 def test_spec_only_means_none_of_the_app_tests_scripts_or_data():
     assert ct.is_spec_only(["specs/998-x/spec.md", "docs/backlog.md", "README.md", ".github/workflows/tests.yml"])
-    for code in ("app.py", "agent/config.py", "tools/check.py", "rag/loader.py", "ui/main_page.py",
+    for code in ("app.py", "agent/config.py", "tools/check.py", "rag/loader.py", "ui/main_page.py", "api/app.py",
                  "tests/unit/test_x.py", "tests/e2e-browser/main-page.spec.ts", "scripts/check_spec.py",
                  "data/rules/ics2_stop_words.json"):
         assert not ct.is_spec_only(["specs/998-x/spec.md", code]), code
@@ -36,9 +36,9 @@ def test_spec_only_means_none_of_the_app_tests_scripts_or_data():
 
 def test_the_spec_pr_rule_fires_for_app_changes_on_any_branch():
     assert ct.pr_rule_problems(["ui/main_page.py"], "Implements it.") == [
-        "a pull request that changes the app (app.py, agent/, tools/, rag/, ui/) needs a 'Spec-PR: #<n>' line in "
+        "a pull request that changes the app (app.py, agent/, tools/, rag/, ui/, api/) needs a 'Spec-PR: #<n>' line in "
         "its description"]
-    assert ct.pr_rule_problems(["app.py"], None) != []
+    assert ct.pr_rule_problems(["app.py"], None) != [] and ct.pr_rule_problems(["api/routes/lines.py"], None) != []
     assert ct.pr_rule_problems(["agent/routing.py"], "Implements it.\nSpec-PR: #7\n") == []
     assert ct.pr_rule_problems(["rag/x.py"], "spec-pr:#12") == []                 # case and spacing tolerated
     # tests, scripts, data, workflows and docs alone need no Spec-PR line

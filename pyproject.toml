@@ -28,14 +28,17 @@ dependencies = [
   "lxml>=5",
   "python-dotenv>=1",
   "requests>=2.32",
+  "fastapi==0.167.0",
+  "python-multipart==0.0.34",
+  "uvicorn==0.56.0",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-timeout>=2.3", "pyyaml>=6"]
+dev = ["pytest>=8", "pytest-timeout>=2.3", "pyyaml>=6", "httpx==0.29.0"]
 eval = ["ragas"]
 
 [tool.setuptools]
-packages = ["agent", "tools", "rag", "ui"]
+packages = ["agent", "tools", "rag", "ui", "api"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
