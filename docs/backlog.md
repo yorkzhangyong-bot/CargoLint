@@ -18,7 +18,7 @@ Future work, in priority order. Each entry is a short sketch, not a spec; run it
 
 5. **015 Input guardrails.** Cap file size at about 2 MB and lines at about 200 per check, add a cheap no-model relevance check that stops files that do not look like an invoice or packing list, count a daily line budget across all inputs (file upload, single-line check, re-checks) with a "demo limit reached" message, and add a short cooldown between checks per session.
 
-   **Milestone after 013-015:** remove the password and open the demo link publicly.
+   **Milestone after 013-015:** remove the password from the check screen and open the demo link publicly. `/admin` stays behind the password (or is disabled) until item 34 lands.
 
 6. **UI language switch EN / DE / 中文.** Let the clerk switch the screen language, needed for Chinese-owned forwarders in Hamburg as the first target customers.
 
@@ -129,3 +129,4 @@ Items 27–32 come from feature 026 (2026-12-10); number 26 is the feature itsel
     - **Timing.** After item 33's stage 2, with its stage 4 (deployment, item 14).
     - **Prerequisite for the Shipments page.** That page needs accounts; item 33 leaves it out of its first version.
     - **GDPR.** Accounts store personal data; they are hosted in the EU, as item 14 plans.
+    - **Needs a constitution amendment.** "Out of scope for the MVP" forbids accounts and multi-user access (`.specify/memory/constitution.md:239`); amend it through `/speckit-constitution`.
