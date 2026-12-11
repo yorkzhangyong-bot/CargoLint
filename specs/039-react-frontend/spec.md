@@ -197,8 +197,8 @@ outputs.
    sample's 12 lines are checked and the cards show 1 line ready to accept, 7 to review and 4 to ask the shipper, as
    the Streamlit page shows for the same sample.
 4. **Given** a running check, **When** the clerk watches, **Then** the running step and the elapsed seconds show and
-   follow the job within two seconds, a line still being checked reads "Checking…" and does not open, and "Accept
-   all" and "Download CSV" are unavailable with the reason "Wait for the running check".
+   follow the job within two seconds, a line still being checked reads "Checking…" and does not open, "Accept all"
+   is hidden, and "Download CSV" is disabled with the reason "Wait for the running check".
 5. **Given** a checked shipment, **When** the clerk drops another file and presses "Check all lines", **Then** a
    confirm names the file and says how many lines, accepted lines, ready lines and lines needing action the open
    shipment holds, with "Download CSV first", "Cancel" and "Replace"; nothing changes before "Replace".
@@ -395,8 +395,9 @@ hostile text shows as text; the Streamlit tests pass unchanged; the feature's wh
   tab's session and its shipment; the password, when one is set, is asked again (the plan's decision).
 - **A job runs.** One job runs at a time per session. A typed check, a re-check and the steps after a decision wait
   in the queue and are shown as waiting; a file or sample check and a shipper's reply are refused with "Wait for the
-  running check", so their controls are disabled with that reason. A line the job covers reads grey and its controls
-  are disabled with "a job is running on this line".
+  running check", so their controls are disabled with that reason. A line whose own step the job runs or holds reads
+  grey; every line the job covers has its controls disabled with "a job is running on this line", and a check covers
+  every line of the shipment, so a line whose own steps are done keeps its chip then.
 - **Another session's check runs.** The API runs one check at a time for all sessions; a check that waits reads
   "Queued: check, waiting for another session's check" and starts by itself.
 - **The API refuses an action.** Every refusal comes with its reason, which the screen shows beside the control:
@@ -579,7 +580,8 @@ hostile text shows as text; the Streamlit tests pass unchanged; the feature's wh
   refusals ("Write the goods description first.", "Not re-checked: …") show at the field. "Apply reply and re-check"
   MUST send the reply box's text for the open line; its refusals (an empty reply, a reply over 1,500 characters)
   show at the box. While the session's job slot is taken, the button is disabled with the reason "Wait for the
-  running check", as the upload is (FR-011), since the API takes no reply then.
+  running check", as the upload is (FR-011), since the API takes no reply then; on a line that a job covers, the
+  reason is the API's of FR-025 instead (User Story 3, scenarios 5 and 6).
 - **FR-027**: While the shipment has a line that asks the shipper with a question, a card under the table, "Email to
   the shipper", MUST show how many questions are ready, the API's draft in English or, after the switch, in Chinese,
   and "Copy email", which puts the draft's text on the clipboard. Nothing is sent.

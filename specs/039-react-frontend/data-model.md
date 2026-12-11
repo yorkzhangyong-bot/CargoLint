@@ -166,6 +166,18 @@ The fixture names: `health`, `session.empty`, `session.checked`, `session.runnin
 `quality.empty`, `origins`, `email.en`, `email.zh`, `refusal.replace`, `refusal.wait`, `refusal.locked`,
 `refusal.session`, `refusal.password`.
 
+The states behind the names with `<state>`, so that each name is one file:
+
+| Names | States |
+|---|---|
+| `detail.<state>` | each state of `harness.CN_STATES`; `ready_taric` (on the US store); and `hs6_override`, `hs6_override_cn8`, `hs6_veto`, `edited_ever_flagged` and `edited_never_flagged`, the other states the page tests use |
+| `detail.<state>.hs6-second` | `review` and `hs6_veto`: the second candidate selected |
+| `detail.<state>.hs6-typed` | `review` with a typed code that has no CN-8 line; `taric_two` with another HS-6 typed, one with CN-8 lines |
+| `detail.<state>.hs6-empty` | `review`: "Other HS-6 code" with an empty field |
+| `detail.<state>.level-cn8`, `detail.<state>.level-taric10` | `accepted_taric`: "Change the code at" CN-8, and TARIC-10 |
+| `detail.<state>.picked` | `cn8_pending` with another CN-8 picked; `taric_two` with its other subdivision picked |
+| `detail.covered` | the line of `ics2_term` while a running check covers every line: its chip stays "Ask shipper", and its actions say "a job is running on this line" |
+
 `session.running` and `job.running` hold a job with finished steps and a running one, for the progress row.
 `session.queued` holds a typed check, a re-check whose Chinese part is empty and the steps after a decision: the three
 `texts` shapes. `job.queued-cross` is the job of a check that waits for another session's check. A 413, the web

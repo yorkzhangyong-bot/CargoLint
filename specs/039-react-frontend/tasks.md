@@ -221,19 +221,22 @@ checks, and the script that reads the front end's tests (research R-05, R-08, R-
   `POST /session/checks/sample`, poll the job to `done` and read 12 lines with the counts 1, 7 and 4; check two typed
   lines the recorded outputs know; `GET /__test__/state` then reports `has_key` false and `real_client_calls` 0; set
   the gate through its test control and get 401 without the password and 200 with it; set a step delay and see a job
-  still `running` after the first poll; stop the process. See them fail (FR-042, FR-047, SC-005)
+  still `running` after the first poll; set a call delay and see a re-check still `running` after the first poll;
+  stop the process. See them fail (FR-042, FR-047, SC-005)
 - [ ] T021 `tests/web/offline_guard.py`: `install()` removes `OPENROUTER_API_KEY` from `os.environ`, clears the
   settings cache, and replaces `agent.llm.OpenRouterRawClient`, `langchain_openai.ChatOpenAI` and
   `rag.embeddings.OpenRouterEmbeddings` by functions that count the attempt and raise, as `tests/conftest.py` does
   inside pytest; it returns the guard, whose `calls` is the count; the module does nothing at import.
   `tests/web/offline_api.py` (`python -m tests.web.offline_api --port N`), whose entry point calls
   `offline_guard.install()` before anything else and does nothing at import: then it removes `CARGOLINT_APP_PASSWORD`
-  from the environment and clears the settings cache; installs `tests.ui.harness.fake_client` as the client factory
-  and, as the chat-model factory, a scripted model that replays the harness's tool-call script for the turn it is
-  given (`SAMPLE_SCRIPT` with the turn's file reference when the request names one, the five steps after parsing
-  otherwise) and sleeps the set delay before each step; builds `api.app.create_app(kb=harness.make_kb("sample"))`;
-  adds to this app instance only the two test controls (`POST /__test__/gate` sets or clears `CARGOLINT_APP_PASSWORD`
-  and clears the settings cache, `POST /__test__/delay` sets the step delay) and `GET /__test__/state` (`has_key`:
+  from the environment and clears the settings cache; installs `tests.ui.harness.fake_client` as the client factory,
+  wrapped so that it sleeps the set call delay before each answer, and, as the chat-model factory, a scripted model
+  that replays the harness's tool-call script for the turn it is given (`SAMPLE_SCRIPT` with the turn's file
+  reference when the request names one, the five steps after parsing otherwise) and sleeps the set step delay before
+  each step; builds `api.app.create_app(kb=harness.make_kb("sample"))`; adds to this app instance only the two test
+  controls (`POST /__test__/gate` sets or clears `CARGOLINT_APP_PASSWORD` and clears the settings cache, `POST
+  /__test__/delay` sets the step delay and the call delay: a re-check, a reply and the steps after a decision make no
+  agent turn, so only the call delay keeps them running long enough to be seen) and `GET /__test__/state` (`has_key`:
   whether a key is in the environment; `real_client_calls`: the guard's count); writes the settings its shipments open
   with (threshold, hybrid, override switch, floor, origin) to `web/test-results/offline-api-<port>.json`, a file per
   port, so that the instance T058 starts on 8019 does not rewrite the file of 8010 that T070 reads; serves with
@@ -578,18 +581,20 @@ unreachable API; the offline suite unchanged but for the assertions the author a
   field holds the current description; "Re-check this line" sends it, and a 400 or 409 shows the `detail` under the
   field; the reply box shows only on a line that asks the shipper, "Apply reply and re-check" sends its text, its
   refusals (an empty reply, a reply over 1,500 characters) show under the box, and while the session shows a job or a
-  queue entry the button is disabled with "Wait for the running check" and sends nothing; "Delete line" opens the
-  confirm with the sentence of contracts/ui.md §4, "Cancel" sends nothing, "Delete" calls the endpoint, and afterwards
-  the panel moves to the next row of the list or closes; a 409 shows its reason; all three are disabled on a covered
-  line (FR-019, FR-024, FR-025, FR-026, FR-037)
+  queue entry the button is disabled with "Wait for the running check" on a line no job covers and sends nothing;
+  "Delete line" opens the confirm with the sentence of contracts/ui.md §4, "Cancel" sends nothing, "Delete" calls the
+  endpoint, and afterwards the panel moves to the next row of the list or closes; a 409 shows its reason; all three
+  are disabled on a covered line (`detail.covered`) with the API's reason, the reply button too (FR-019, FR-024,
+  FR-025, FR-026, FR-037)
 - [ ] T062 [US3] Write `web/e2e/update.spec.ts` against the offline API (the scenarios of spec User Story 3): a
   flagged line re-checked with a clear description the recorded outputs know ends in review; an emptied field shows
   "Write the goods description first."; a reply on a line that asks the shipper re-checks that line only and shows the
   reply's fields; deleting line 3 leaves 11 rows, the cards follow, line 12 then reads "Line 12 · 11 lines" in the
-  panel's head, and the downloaded CSV has 11 lines; during a delayed re-check of the open line its edit, reply and
-  deletion are disabled with "a job is running on this line"; during a delayed check of a typed line, a line that asks
-  the shipper and that the check does not cover has "Apply reply and re-check" disabled with "Wait for the running
-  check" (FR-042, FR-016, FR-026)
+  panel's head, and the downloaded CSV has 11 lines; during a delayed check of a typed line (a step delay), which
+  covers every line of the shipment, a line that asks the shipper opens with its chip, and its edit, reply, deletion
+  and both decision buttons are disabled with "a job is running on this line"; during a delayed re-check of another
+  line (a call delay), which covers that line only, a line that asks the shipper has "Apply reply and re-check"
+  disabled with "Wait for the running check" (FR-042, FR-016, FR-025, FR-026)
 - [ ] T063 [US3] `web/src/features/detail/Block1.tsx` (the field, the re-check, the reply box) and
   `DeleteConfirm.tsx`, wired into `Actions.tsx` and `DetailPanel.tsx`. T061 and T062 pass (FR-019, FR-024, FR-026)
 

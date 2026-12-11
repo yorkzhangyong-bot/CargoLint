@@ -292,8 +292,9 @@ front of it, and a second `vite preview` whose proxy points at a port where noth
   real client was reached.
 - **Two test controls**, routes that exist only on this launcher's app: one sets or clears the demo password (the
   environment variable and the settings cache, as the `gate` fixture of `tests/api/conftest.py` does), one sets a
-  delay per scripted step, so that a running check can be observed. A third route, read-only, reports whether a key
-  is in the environment and how many real clients were reached.
+  delay per scripted step, so that a running check can be observed, and a delay per recorded answer, so that a
+  re-check, a reply or the steps after a decision, which make no agent turn, can be observed too. A third route,
+  read-only, reports whether a key is in the environment and how many real clients were reached.
 - **A real outage** (spec FR-005, R-01). The second preview server (127.0.0.1:4174, `CARGOLINT_API_URL` pointing at
   127.0.0.1:8019) lets one test see what the screen does with no API behind the proxy: the page shows "The API cannot
   be reached"; the test starts a second offline API on port 8019 and the page recovers by itself; the test stops that
