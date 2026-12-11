@@ -309,7 +309,7 @@ machine where the key is set; the fixtures are written and current; Playwright's
 **Purpose**: the request function, the wire types, the reads with their polling, the shell with the gate (plan
 "Project Structure"; data-model.md §1 to §6; research R-03, R-05, R-06)
 
-- [ ] T029 [P] Write `web/src/api/client.test.ts` (`export const FEATURE = '039'`, first): a request goes to `/api`
+- [X] T029 [P] Write `web/src/api/client.test.ts` (`export const FEATURE = '039'`, first): a request goes to `/api`
   plus the path; `X-CargoLint-Session` is on every request to `/api/session` and under `/api/session/` once a session
   is open and on no other (`/api/sessions`, `/api/health`, `/api/origins`, `/api/admin/…`); `X-CargoLint-Password` is
   on every request after `setPassword` and on none before; neither value appears in any request's address; the
@@ -327,18 +327,18 @@ machine where the key is set; the fixtures are written and current; Playwright's
   requests that fail together lead to one read of `/api/health`; a download returns the bytes and the name from
   `Content-Disposition` (`filename*` first, a Chinese name included). See it fail (FR-003, FR-004, FR-005, FR-028,
   FR-037, SC-010)
-- [ ] T030 `web/src/api/client.ts`: the one request function with those rules, `openSession`, `setPassword`,
+- [X] T030 `web/src/api/client.ts`: the one request function with those rules, `openSession`, `setPassword`,
   `download` (FR-003, FR-004, FR-005, FR-028)
-- [ ] T031 [P] `web/src/api/types.ts` and `web/src/api/types.test.ts`: the wire types of data-model.md §5, the
+- [X] T031 [P] `web/src/api/types.ts` and `web/src/api/types.test.ts`: the wire types of data-model.md §5, the
   additions included, with the fixed-set names typed `string`; the test assigns every fixture of
   `web/src/test/fixtures/` to its type, so `npm --prefix web run typecheck` fails on a disagreement (FR-035, SC-004)
-- [ ] T032 [P] Write `web/src/lib/format.test.ts` (first): a code cut into its two-digit groups and into the 4-2-2-2
+- [X] T032 [P] Write `web/src/lib/format.test.ts` (first): a code cut into its two-digit groups and into the 4-2-2-2
   label, the digits for the clipboard; the chip's look for each `colour` and `accepted` and for an unknown colour;
   money (€0.10, three decimals under one cent, zero), tokens with separators, whole seconds; a country's English name,
   and the code alone for XC, XI, XL, XS and XU. See it fail (FR-009, FR-013, FR-017, FR-032)
-- [ ] T033 `web/src/lib/format.ts` and `web/src/lib/path.ts` (the screen from the address, changed with the browser's
+- [X] T033 `web/src/lib/format.ts` and `web/src/lib/path.ts` (the screen from the address, changed with the browser's
   history, `/admin` and `/`) (FR-001, FR-017, FR-032)
-- [ ] T034 Write `web/src/api/queries.test.tsx` (first, with fake timers and `mockApi`): with a job or a queue entry
+- [X] T034 Write `web/src/api/queries.test.tsx` (first, with fake timers and `mockApi`): with a job or a queue entry
   in `GET /session`, `session` and `lines` are read every 1000 ms and never faster, and the open line's detail too
   while a job covers it; with neither, no request is repeated; a 202 makes `session` be read at once; a tracked job
   that left the slot and the queue is read once: `failed` gives its `error`, a typed check of one line gives the line
@@ -350,11 +350,11 @@ machine where the key is set; the fixtures are written and current; Playwright's
   `RequestFailed`, and `session`, `lines` and that line's detail are then read again, so the detail holds what the
   API stored (the second answer, in which the line is accepted). See it fail (FR-005, FR-012, FR-015, FR-023, FR-037,
   SC-007)
-- [ ] T035 `web/src/api/queries.ts` and `web/src/api/mutations.ts`: the query keys and hooks of data-model.md §2, the
+- [X] T035 `web/src/api/queries.ts` and `web/src/api/mutations.ts`: the query keys and hooks of data-model.md §2, the
   polling state, the tracked jobs, the pick's parameters; one mutation per action of plan "Action-to-endpoint map",
   each invalidating the reads it changes, when it is answered and also when its request failed, so that the screen
   shows what the API stored (FR-012, FR-035, FR-037)
-- [ ] T036 Write `web/src/App.test.tsx` and `web/src/features/gate/gate.test.tsx` (first): `/` shows Check shipment
+- [X] T036 Write `web/src/App.test.tsx` and `web/src/features/gate/gate.test.tsx` (first): `/` shows Check shipment
   and `/admin` Admin; the Check shipment header holds no "Admin" entry, the Admin header holds "Check shipment", and
   going there keeps the session (one `POST /sessions` in the whole test); a 401 from `/api/health` shows the password
   field alone, a second 401 the API's `detail`, a 200 the app; a request that fails and an answer of 502 without the
@@ -365,7 +365,7 @@ machine where the key is set; the fixtures are written and current; Playwright's
   "Dismiss" and with that read's next answer, and a read whose request fails shows the box with "The request failed:
   no answer came back."; a lost session shows `session-lost` until dismissed; `freshness_warning` and
   `fetch_failures` show as the boxes of contracts/ui.md §2. See them fail (FR-001, FR-003, FR-004, FR-005, FR-037)
-- [ ] T037 `web/src/main.tsx`, `web/src/App.tsx` and `web/src/features/gate/` (`PasswordGate.tsx`,
+- [X] T037 `web/src/main.tsx`, `web/src/App.tsx` and `web/src/features/gate/` (`PasswordGate.tsx`,
   `ApiUnreachable.tsx`, `FailedRequest.tsx`, `SessionLost.tsx`, `KbNotices.tsx`): the query client, the header, the
   screen from the address, the gate and the notices, the box of a failed read among them (FR-001, FR-003, FR-004,
   FR-005, FR-037)

@@ -1,0 +1,250 @@
+// The one request function of the React UI (feature 039; data-model.md §1, §5; research R-01, R-03, R-14). Every
+// request goes to the UI's own address under /api, which the web server forwards to the API. The session reference
+// lives in the tab's sessionStorage and travels as X-CargoLint-Session to /api/session and below it, never in an
+// address; the demo password lives in this module's memory only and travels as X-CargoLint-Password.
+//
+// What comes back is one of three: the API's answer; an ApiError for an answer of the API's that is not 2xx (a 500 with
+// the API's JSON detail included); or, when no answer of the API's came (the request failed, or a status of 500 or above
+// whose body is not the API's JSON detail, as the web server answers for a stopped API), a read of /api/health decides:
+// ApiUnreachable when that gets no answer of the API's either, RequestFailed when it is answered. That read only decides
+// where a failure is shown; no rule of the product depends on it.
+import type { ConfirmData, SessionOpened } from "./types"
+
+const SESSION_KEY = "cargolint.session"
+const SESSION_HEADER = "X-CargoLint-Session"
+const PASSWORD_HEADER = "X-CargoLint-Password"
+const SESSION_NOT_FOUND = "session not found"
+
+export class ApiError extends Error {
+  status: number
+  detail: string
+  confirm: ConfirmData | null
+
+  constructor(status: number, detail: string, confirm: ConfirmData | null = null) {
+    super(detail)
+    this.name = "ApiError"
+    this.status = status
+    this.detail = detail
+    this.confirm = confirm
+  }
+}
+
+export class ApiUnreachable extends Error {
+  constructor() {
+    super("The API cannot be reached")
+    this.name = "ApiUnreachable"
+  }
+}
+
+/** A request that got no answer of the API's while the API itself answers: `status` is the answer that came, if any. */
+export class RequestFailed extends Error {
+  status: number | null
+
+  constructor(status: number | null) {
+    super(status === null ? "no answer came back" : `the API answered ${status}`)
+    this.name = "RequestFailed"
+    this.status = status
+  }
+}
+
+export interface RequestOptions {
+  method?: string
+  json?: unknown
+  form?: FormData
+  query?: Record<string, string | undefined>
+}
+
+let password: string | null = null
+let opening: Promise<string> | null = null
+let healthRead: Promise<boolean> | null = null
+const lostListeners = new Set<() => void>()
+
+export function setPassword(value: string | null): void {
+  password = value
+}
+
+/** Called when the API answered "session not found" and a new session was opened in its place. */
+export function onSessionLost(listener: () => void): () => void {
+  lostListeners.add(listener)
+  return () => lostListeners.delete(listener)
+}
+
+/** For the tests: forget the password, the shared reads and the listeners. */
+export function resetClient(): void {
+  password = null
+  opening = null
+  healthRead = null
+  lostListeners.clear()
+}
+
+function needsSession(path: string): boolean {
+  return path === "/session" || path.startsWith("/session/")
+}
+
+function headers(extra: Record<string, string> = {}): Record<string, string> {
+  return password === null ? extra : { ...extra, [PASSWORD_HEADER]: password }
+}
+
+/** The JSON body of a response, or undefined when it has none or it is not JSON. */
+async function jsonOf(response: Response): Promise<unknown> {
+  const text = await response.text()
+  if (!text) return undefined
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+function detailOf(body: unknown): string | null {
+  if (body && typeof body === "object" && typeof (body as { detail?: unknown }).detail === "string") {
+    return (body as { detail: string }).detail
+  }
+  return null
+}
+
+/** Whether a response is an answer of the API's: below 500, or a 5xx that carries the API's JSON detail. */
+async function apiAnswer(response: Response): Promise<{ ok: boolean; body: unknown }> {
+  const body = await jsonOf(response)
+  return { ok: response.status < 500 || detailOf(body) !== null, body }
+}
+
+/** One read of /api/health, shared by the requests that fail together: whether the API answers at all. */
+function healthAnswers(): Promise<boolean> {
+  if (healthRead === null) {
+    healthRead = (async () => {
+      try {
+        const response = await fetch("/api/health", { headers: headers() })
+        return (await apiAnswer(response)).ok
+      } catch {
+        return false
+      } finally {
+        queueMicrotask(() => {
+          healthRead = null
+        })
+      }
+    })()
+  }
+  return healthRead
+}
+
+async function noAnswer(path: string, status: number | null): Promise<never> {
+  if (path === "/health") throw new ApiUnreachable()
+  if (await healthAnswers()) throw new RequestFailed(status)
+  throw new ApiUnreachable()
+}
+
+/** Opens a session with the API and keeps its reference in the tab's storage; parallel callers share one request. */
+export function openSession(): Promise<string> {
+  if (opening === null) {
+    opening = (async () => {
+      try {
+        const opened = await send<SessionOpened>("/sessions", { method: "POST" }, null)
+        sessionStorage.setItem(SESSION_KEY, opened.session_id)
+        return opened.session_id
+      } finally {
+        opening = null
+      }
+    })()
+  }
+  return opening
+}
+
+async function sessionRef(): Promise<string> {
+  return sessionStorage.getItem(SESSION_KEY) ?? (await openSession())
+}
+
+function urlOf(path: string, query?: Record<string, string | undefined>): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query ?? {})) {
+    if (value !== undefined) params.set(key, value)
+  }
+  const search = params.toString()
+  return `/api${path}${search ? `?${search}` : ""}`
+}
+
+async function fetchOrNoAnswer(path: string, url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init)
+  } catch {
+    return noAnswer(path, null)
+  }
+}
+
+async function send<T>(path: string, options: RequestOptions, session: string | null, raw = false): Promise<T> {
+  const extra: Record<string, string> = session === null ? {} : { [SESSION_HEADER]: session }
+  let body: BodyInit | undefined
+  if (options.json !== undefined) {
+    extra["Content-Type"] = "application/json"
+    body = JSON.stringify(options.json)
+  } else if (options.form !== undefined) {
+    body = options.form
+  }
+  const init: RequestInit = { method: options.method ?? "GET", headers: headers(extra), body }
+  const response = await fetchOrNoAnswer(path, urlOf(path, options.query), init)
+  if (response.ok) {
+    if (raw) return response as T
+    return (await jsonOf(response)) as T
+  }
+  const answer = await apiAnswer(response)
+  if (!answer.ok) return noAnswer(path, response.status)
+  const detail = detailOf(answer.body)
+  const confirm = (answer.body as { confirm?: ConfirmData | null } | undefined)?.confirm ?? null
+  throw new ApiError(response.status, detail ?? (response.statusText || String(response.status)), confirm)
+}
+
+async function withSession<T>(path: string, options: RequestOptions, raw: boolean): Promise<T> {
+  if (!needsSession(path)) return send<T>(path, options, null, raw)
+  try {
+    return await send<T>(path, options, await sessionRef(), raw)
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 404 || error.detail !== SESSION_NOT_FOUND) throw error
+    sessionStorage.removeItem(SESSION_KEY)
+    const fresh = await openSession()
+    for (const listener of lostListeners) listener()
+    return send<T>(path, options, fresh, raw)
+  }
+}
+
+/** A request to the API at `path` (the API's own path; the browser sends it under /api). */
+export function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return withSession<T>(path, options, false)
+}
+
+const FILENAME_STAR = /filename\*\s*=\s*([^']*)'[^']*'([^;]+)/i
+const FILENAME = /filename\s*=\s*"?([^";]+)"?/i
+
+/** The file name of a download: `filename*` first (RFC 5987, a Chinese name included), then `filename`. */
+export function fileNameOf(disposition: string | null, fallback = "download"): string {
+  if (disposition) {
+    const star = FILENAME_STAR.exec(disposition)
+    if (star) {
+      try {
+        return decodeURIComponent(star[2].trim())
+      } catch {
+        // a broken encoding: the plain name below
+      }
+    }
+    const plain = FILENAME.exec(disposition)
+    if (plain) return plain[1].trim()
+  }
+  return fallback
+}
+
+/** A download through the request function, so that the session reference stays in a header: its bytes and name. */
+export async function download(path: string): Promise<{ name: string; blob: Blob }> {
+  const response = await withSession<Response>(path, {}, true)
+  return { name: fileNameOf(response.headers.get("content-disposition")), blob: await response.blob() }
+}
+
+/** Saves a downloaded file under its name through a temporary object address; the name is never markup. */
+export function saveFile(name: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = name
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}

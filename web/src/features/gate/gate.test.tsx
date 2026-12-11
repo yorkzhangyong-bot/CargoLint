@@ -1,0 +1,129 @@
+// The gate and the shell's notices (tasks T036; contracts/ui.md §2): the password field, the API that cannot be reached,
+// the box of a read that failed while the API answers, the lost session, the knowledge base's notices.
+import { act, render, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { beforeEach, describe, expect, it } from "vitest"
+
+import { resetClient } from "@/api/client"
+import { createQueryClient, resetQueries } from "@/api/queries"
+import App from "@/App"
+import health from "@/test/fixtures/health.json"
+import linesEmpty from "@/test/fixtures/lines.empty.json"
+import origins from "@/test/fixtures/origins.json"
+import sessionEmpty from "@/test/fixtures/session.empty.json"
+import { json, mockApi, type MockTable, sequence } from "@/test/mockApi"
+
+export const FEATURE = "039"
+
+const opened = json({ session_id: "s".repeat(32) }, 201)
+
+function table(extra: MockTable = {}): MockTable {
+  return {
+    "GET /api/health": json(health),
+    "POST /api/sessions": opened,
+    "GET /api/session": json(sessionEmpty),
+    "GET /api/session/lines": json(linesEmpty),
+    "GET /api/origins": json(origins),
+    ...extra,
+  }
+}
+
+beforeEach(() => {
+  sessionStorage.clear()
+  resetClient()
+  resetQueries()
+  window.history.pushState(null, "", "/")
+})
+
+describe("the password gate (FR-003)", () => {
+  it("shows the field alone on a 401, the API's text on a second 401, and the app on a 200", async () => {
+    const mock = mockApi(table({
+      "GET /api/health": (r) => (r.headers["x-cargolint-password"] === "right pass" ? json(health)
+        : json({ detail: "Wrong password." }, 401)),
+    }))
+    render(<App />)
+    const gate = await screen.findByTestId("gate")
+    expect(screen.queryByTestId("check-screen")).toBeNull()
+    expect(screen.queryByTestId("nav-check")).toBeNull()
+    expect(within(gate).queryByTestId("gate-error")).toBeNull()
+    await userEvent.type(screen.getByLabelText("Demo password"), "wrong")
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }))
+    expect(await screen.findByTestId("gate-error")).toHaveTextContent("Wrong password.")
+    await userEvent.clear(screen.getByLabelText("Demo password"))
+    await userEvent.type(screen.getByLabelText("Demo password"), "right pass")
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }))
+    expect(await screen.findByTestId("check-screen")).toBeInTheDocument()
+    expect(mock.requests.filter((r) => r.path !== "/api/health").every((r) => r.headers["x-cargolint-password"] === "right pass"))
+      .toBe(true)
+  })
+})
+
+describe("the API cannot be reached (FR-005)", () => {
+  for (const [name, reply] of [["a request that fails", { reject: true }], ["a 502 without the API's JSON",
+    { status: 502, text: "<html>Bad gateway</html>", headers: { "content-type": "text/html" } }]] as const) {
+    it(`${name} at the start shows the notice alone, and a later answer of /api/health removes it`, async () => {
+      mockApi(table({ "GET /api/health": sequence(reply, json(health)) }))
+      render(<App />)
+      const notice = await screen.findByTestId("api-unreachable")
+      expect(notice).toHaveTextContent("The API cannot be reached. Start it with python -m api")
+      expect(screen.queryByTestId("check-screen")).toBeNull()
+      expect(await screen.findByTestId("check-screen", {}, { timeout: 4000 })).toBeInTheDocument()
+      expect(screen.queryByTestId("api-unreachable")).toBeNull()
+    })
+
+    it(`${name} on another request shows the notice when /api/health gets no answer either`, async () => {
+      mockApi(table({ "GET /api/health": sequence(json(health), reply, json(health)), "GET /api/session": reply }))
+      render(<App />)
+      expect(await screen.findByTestId("api-unreachable")).toBeInTheDocument()
+      expect(screen.queryByTestId("request-failed")).toBeNull()
+    })
+  }
+})
+
+describe("a read that failed while the API answers (FR-037)", () => {
+  it("shows the box with the status, which goes with Dismiss, and no notice", async () => {
+    mockApi(table({ "GET /api/session": { status: 500, text: "Internal Server Error" } }))
+    render(<App />)
+    const box = await screen.findByTestId("request-failed")
+    expect(box).toHaveTextContent("The request failed: the API answered 500. Its terminal shows the error.")
+    expect(screen.queryByTestId("api-unreachable")).toBeNull()
+    await userEvent.click(within(box).getByRole("button", { name: "Dismiss" }))
+    expect(screen.queryByTestId("request-failed")).toBeNull()
+  })
+
+  it("says that no answer came back when the read's request failed, and goes with that read's next answer", async () => {
+    mockApi(table({ "GET /api/session": sequence({ reject: true }, json(sessionEmpty)) }))
+    const client = createQueryClient()
+    render(<App client={client} />)
+    expect(await screen.findByTestId("request-failed")).toHaveTextContent("The request failed: no answer came back.")
+    expect(screen.queryByTestId("api-unreachable")).toBeNull()
+    await act(() => client.invalidateQueries({ queryKey: ["session"] }))
+    await waitFor(() => expect(screen.queryByTestId("request-failed")).toBeNull())
+  })
+})
+
+describe("the lost session and the knowledge base's notices (FR-004, FR-005)", () => {
+  it("shows the lost session until it is dismissed", async () => {
+    sessionStorage.setItem("cargolint.session", "o".repeat(32))
+    mockApi(table({
+      "GET /api/session": (r) => (r.headers["x-cargolint-session"] === "o".repeat(32)
+        ? json({ detail: "session not found" }, 404) : json(sessionEmpty)),
+    }))
+    render(<App />)
+    const lost = await screen.findByTestId("session-lost")
+    expect(lost).toHaveTextContent("The session was lost because the API was restarted.")
+    await userEvent.click(within(lost).getByRole("button", { name: "Dismiss" }))
+    expect(screen.queryByTestId("session-lost")).toBeNull()
+  })
+
+  it("shows the freshness warning and each release that could not be fetched", async () => {
+    mockApi(table({
+      "GET /api/health": json({ ...health, freshness_warning: "TARIC snapshot is 100 days old (limit 40 days).",
+        fetch_failures: { taric: "the release could not be downloaded" } }),
+    }))
+    render(<App />)
+    expect(await screen.findByTestId("kb-warning")).toHaveTextContent("TARIC snapshot is 100 days old (limit 40 days).")
+    expect(screen.getByTestId("kb-failure")).toHaveTextContent(
+      "Knowledge base release: taric: the release could not be downloaded")
+  })
+})
