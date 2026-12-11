@@ -125,17 +125,18 @@ def decide(request: Request, session: CurrentSession, line_no: int, body: Decisi
         uncovered_or_409(session, line_no)
         store = session.store
         inputs = _rule_inputs(session, kb, line)
+        code = body.code.strip()                               # as the page's selected_code strips a typed code
         if body.level == "hs6":
-            a = _availability(store, line, inputs, code=body.code, form=None, picked=None, level="hs6")
+            a = _availability(store, line, inputs, code=code, form=None, picked=None, level="hs6")
         else:
-            a = _availability(store, line, inputs, code=store.decided_code(line)[0], form=body.level, picked=body.code,
+            a = _availability(store, line, inputs, code=store.decided_code(line)[0], form=body.level, picked=code,
                               level=body.level)
         if a.accept_action is None:
             raise HTTPException(status_code=409, detail=a.accept_reason)
-        _, steps = _write(store, line_no, a.accept_action, body.code)
+        _, steps = _write(store, line_no, a.accept_action, code)
         job_id, job_state = _steps(registry, session, line_no, steps)
         decision = store.get_line(line_no).current.decision
-        return {"line_no": line_no, "level": body.level, "code": body.code, "action": a.accept_action,
+        return {"line_no": line_no, "level": body.level, "code": code, "action": a.accept_action,
                 "chosen_how": decision.chosen_how.value if decision is not None and decision.chosen_how else None,
                 "job_id": job_id, "job_state": job_state, "status": row_of(session, line_no)}
 

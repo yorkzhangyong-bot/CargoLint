@@ -360,10 +360,10 @@ def _block4(store: Any, kb: Any, line: Any, status: view.LineStatus, code: str |
         return None, None, None
     if plan.form == "cn8" and kind == "a_cn8":
         _lines(*view.explain_a(store, line, kind))
-        return "cn8", _cn8_pick(store, line, kind, view.preselect(store, line, kind, "cn8")[0]), None
+        return "cn8", _cn8_pick(store, line, kind, view.default_pick(store, line, status).picked), None
     if plan.form == "taric10" and kind == "b":
         tv = line_taric_view(store, kb, line.line_no)
-        return "taric10", _taric_pick(store, line, kind, tv, view.preselect(store, line, kind, "taric10")[0]), tv
+        return "taric10", _taric_pick(store, line, kind, tv, view.default_pick(store, line, status).picked), tv
     if plan.show_decided:
         return _decided(store, kb, line, plan)
     if plan.show_tariff:                                    # a red line: what is decided so far

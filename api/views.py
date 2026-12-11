@@ -203,7 +203,7 @@ def line_detail(registry: Registry, session: Session, kb: Any, line: Any) -> dic
     plan = view.block4_plan(store, line, status, pick.code)
     tv = agent.line_taric_view(store, kb, n)
     change_forms = view.change_forms(store, line) if plan.show_decided else []
-    offered = decisions.offered_levels(status.colour, status.kind, plan.form, change_forms)
+    offered = () if activity is not None else decisions.offered_levels(status.colour, status.kind, plan.form, change_forms)
     block4: dict = {"origin": store.shipment.taric_origin,
                     "plan": {"form": plan.form, "show_cn8_lines": plan.show_cn8_lines, "show_follow": plan.show_follow,
                              "show_decided": plan.show_decided, "show_tariff": plan.show_tariff, "caption": plan.caption},

@@ -273,3 +273,22 @@ def test_every_decision_is_refused_while_a_job_covers_the_line(client, session, 
                      ask(client, session, n)):
         assert (response.status_code, response.json()) == (409, {"detail": JOB_RUNNING})
     assert snapshot(store, n) == before and len(recorder.jobs) == 1
+
+
+def test_a_typed_code_is_stripped_as_the_page_strips_it(client, session, planted, recorder):
+    store, nos = planted("review")
+    n = nos["review"]
+    response = decide(client, session, n, "hs6", " 8452.90 ")
+    assert response.status_code == 200, response.text
+    assert (response.json()["code"], response.json()["chosen_how"]) == ("8452.90", "typed")
+    assert store.get_line(n).current.decision.decided_code == "8452.90"
+
+
+def test_a_decision_accept_or_ask_on_an_unknown_or_deleted_line_is_not_found(client, session, planted, recorder):
+    store, nos = planted("review", "ready")
+    store.delete_line(nos["ready"])
+    for n in (9, nos["ready"]):
+        for response in (decide(client, session, n, "hs6", "8543.70"), client.post(f"/session/lines/{n}/accept", headers=session),
+                         ask(client, session, n)):
+            assert (response.status_code, response.json()) == (404, {"detail": f"line {n} not found"})
+    assert not recorder.jobs

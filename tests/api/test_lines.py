@@ -249,6 +249,7 @@ def test_a_covered_line_reads_both_actions_unavailable(client, session, planted,
     assert body["status"]["activity"] == "running" and body["status"]["badge"] == "Review"   # nothing left to run: its own status
     assert body["actions"] == {"accept_action": None, "accept_label": "Accept", "accept_reason": JOB_RUNNING,
                                "ask_action": None, "ask_reason": JOB_RUNNING}
+    assert body["block4"]["offered_levels"] == []                                             # no pick while a job covers it
 
 
 def test_an_unknown_or_deleted_line_is_not_found(client, session, planted):

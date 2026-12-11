@@ -281,7 +281,8 @@ session).
   change forms without another call, `cn8_rows` when "CN-8" is offered and `taric` when the CN-8 is written, with
   the decided codes as their pre-selection; when the plan shows the tariff: `taric` for the decided codes with
   `duty_line` = `view.duty_line(taric_view, taric10)`. `offered_levels` = `agent.decisions.offered_levels(status.colour,
-  status.kind, plan.form, change_forms)` (data-model.md §8): none on a red line; `hs6` on every other line; `cn8` for
+  status.kind, plan.form, change_forms)` (data-model.md §8), or `[]` while a job covers the line (both actions are
+  refused then, below): none on a red line; `hs6` on every other line; `cn8` for
   the block-4 form `cn8` or, on a line of kind `a_change` only, "CN-8" in `change_forms`; `taric10` likewise for the
   form `taric10` and "TARIC-10" (so a kind-`b` line offers no `cn8` even when its HS-6 has several CN-8 lines).
   - `taric`: `{"snapshot_date", "origin", "rule", "suggestion": {"code", "confidence"} or null, "suggestion_error",
@@ -318,7 +319,7 @@ the rule disables the action, and only then calls the store; a store refusal (`L
 
 | Request | `code` | `form` | `picked` | `level`, `offered_levels` |
 |---|---|---|---|---|
-| `decision` with level `hs6` and a code | the request's code (`""` allowed, as the page's empty typed field) | `None` | `None` | `"hs6"`, the line's offered levels |
+| `decision` with level `hs6` and a code | the request's code, stripped as the page's `selected_code` strips a typed one (`""` allowed, as the page's empty typed field) | `None` | `None` | `"hs6"`, the line's offered levels |
 | `decision` with level `cn8` and a code | `store.decided_code(line)[0]` | `"cn8"` | the request's code | `"cn8"`, the line's offered levels |
 | `decision` with level `taric10` and a code | `store.decided_code(line)[0]` | `"taric10"` | the request's code | `"taric10"`, the line's offered levels |
 | `accept` (no pick) | the page's default pick, `view.default_pick(store, line, status)`: `code`, the pre-selected candidate (the top or the override's on a review line, the decided HS-6 when it is a candidate) or else the held typed code (a decided HS-6 the clerk typed; `""` when there is none) | the pick's `form`: block 4's open form with no "Change the code at" level (`"cn8"` for kind `a_cn8`, `"taric10"` for kind `b`, else `None`) | the pick's `picked`: that form's pre-selected CN-8 or subdivision | `None` |

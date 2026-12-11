@@ -45,13 +45,14 @@ def imports_of(path: Path, package: str) -> set[str]:
     return found
 
 
-def violations(root: Path, package_root: Path | None = None) -> list[str]:
+def violations(root: Path, package_root: Path | None = None, modules: tuple[str, ...] = FORBIDDEN_MODULES,
+               names: tuple[str, ...] = FORBIDDEN_NAMES) -> list[str]:
     """The forbidden imports under `root` (every *.py), as "file: import"."""
     package_root = package_root or root.parent
     out = []
     for path in sorted(root.rglob("*.py")):
         for name in sorted(imports_of(path, package_of(path, package_root))):
-            if any(name == m or name.startswith(m + ".") for m in FORBIDDEN_MODULES) or name.rsplit(".", 1)[-1] in FORBIDDEN_NAMES:
+            if any(name == m or name.startswith(m + ".") for m in modules) or name.rsplit(".", 1)[-1] in names:
                 out.append(f"{path.relative_to(package_root).as_posix()}: {name}")
     return out
 
@@ -80,9 +81,17 @@ def test_the_api_package_imports_no_streamlit_routing_gate_or_page_module():
 
 
 def test_importing_the_application_in_a_fresh_process_loads_no_streamlit():
-    code = "import api.app, sys; assert 'streamlit' not in sys.modules, sorted(m for m in sys.modules if 'streamlit' in m)"
+    """The lifespan imports rag.loader lazily: the subprocess imports it too."""
+    code = ("import api.app, rag.loader, sys; "
+            "assert 'streamlit' not in sys.modules, sorted(m for m in sys.modules if 'streamlit' in m)")
     done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stderr[-2000:]
+
+
+@pytest.mark.parametrize("package", ["agent", "rag", "tools"])
+def test_the_streamlit_free_packages_import_no_streamlit(package):
+    """The refactor's T019 grep, kept as a test: nothing under agent/, rag/ or tools/ imports Streamlit (FR-030)."""
+    assert violations(ROOT / package, ROOT, modules=("streamlit",), names=()) == []
 
 
 # --------------------------------------------------------------------------- the dynamic part (T044): the adversarial fixtures

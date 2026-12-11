@@ -265,7 +265,20 @@ def test_the_secrets_never_reach_the_detail_the_exports_or_a_failed_job(client, 
         "quality": client.get("/admin/quality", headers=secrets),
         "refused": client.post(f"/session/lines/{nos['sent']}/decision", headers=headers, json={"level": "hs6", "code": "8452.90"}),
         "wrong": client.get("/session", headers={**headers, PASSWORD: "wrong"}),
+        "rules_put": client.put("/session/rules", headers=headers, json={"threshold": 90}),
+        "origin_put": client.put("/session/origin", headers=headers, json={"origin": "US"}),
+        "accept": client.post(f"/session/lines/{nos['ready']}/accept", headers=headers),
+        "accept_all": client.post("/session/lines/accept-all", headers=headers),
+        "ask": client.post(f"/session/lines/{nos['taric_two']}/ask-shipper", headers=headers, json={}),
+        "reply": client.post(f"/session/lines/{nos['sent']}/reply", headers=headers, json={"text": "steel bobbin cases"}),
+        "delete_line": client.delete(f"/session/lines/{n}", headers=headers),
+        "file": client.post("/session/checks/file", headers=headers, files={"file": ("PL.xlsx", h.SAMPLE_XLSX.read_bytes())},
+                            data={"confirm": "true"}),
+        "sample": client.post("/session/checks/sample", headers=headers, json={"confirm": True}),
+        "dropped": client.delete("/session", headers=headers),
     }
+    written = ("rules_put", "origin_put", "accept", "accept_all", "ask", "reply", "delete_line", "file", "sample", "dropped")
+    assert [responses[k].status_code for k in written] == [200, 200, 200, 200, 200, 202, 200, 202, 202, 204]
     for name, response in responses.items():
         _assert_clean(response.text), name
         _assert_clean(str(response.headers))
