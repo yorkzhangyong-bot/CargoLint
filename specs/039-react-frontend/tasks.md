@@ -140,7 +140,7 @@ green; nothing under `app.py` or `ui/` changed.
 **Purpose**: the Node package with its exact versions, the look's tokens, the proxy and the two test runners (plan
 "Dependencies"; research R-01, R-09, R-11)
 
-- [ ] T012 Scaffold `web/` from the repository root with `npx shadcn@4.24.1 init --template vite --base base --preset
+- [X] T012 Scaffold `web/` from the repository root with `npx shadcn@4.24.1 init --template vite --base base --preset
   nova --name web --yes --no-monorepo --no-rtl`; then in `web/package.json`: name the package `cargolint-web`, remove
   `eslint`, `@eslint/js`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`, `globals`, `typescript-eslint`,
   `prettier`, `prettier-plugin-tailwindcss` and `@fontsource-variable/geist` with their scripts and config files
@@ -156,25 +156,25 @@ green; nothing under `app.py` or `ui/` changed.
   run build && playwright test`); add `web/package-lock.json` to the change set (it is committed with the rest when
   the coordinator says so); confirm with `git status` that `web/node_modules/` and `web/dist/` are ignored and
   `web/src/lib/` is not, and that the root `package.json` and `package-lock.json` are untouched (FR-002, FR-040)
-- [ ] T013 `web/vite.config.ts`: the React and Tailwind plugins, the `@` alias, `server` and `preview` with host
+- [X] T013 `web/vite.config.ts`: the React and Tailwind plugins, the `@` alias, `server` and `preview` with host
   `127.0.0.1`, ports 5173 and 4173 and `strictPort`, `server.proxy["/api"]` with the target
   `process.env.CARGOLINT_API_URL ?? "http://127.0.0.1:8000"`, the rewrite that removes `/api`, and `changeOrigin` left
   at its default; the Vitest settings (environment `jsdom`, `setupFiles` `./src/test/setup.ts`, tests
   `src/**/*.test.{ts,tsx}`) (FR-006, FR-035, FR-040)
-- [ ] T014 [P] `web/src/index.css` and `web/index.html`: Tailwind with the tokens of contracts/ui.md §1 as theme
+- [X] T014 [P] `web/src/index.css` and `web/index.html`: Tailwind with the tokens of contracts/ui.md §1 as theme
   variables (page background, the card with its two borders and its two shadows, control, accent, the four text
   colours, destructive, warning, the five chip looks), the two font packages imported and the font stack `"Inter
   Variable", "Noto Sans SC Variable", system-ui, sans-serif` at 14 px, no dark variant, no link to another host;
   `<html lang="en">` and the title "CargoLint" (FR-002, FR-006, FR-039)
-- [ ] T015 [P] Add the shadcn components with `npx shadcn@4.24.1 add alert badge button card collapsible combobox
+- [X] T015 [P] Add the shadcn components with `npx shadcn@4.24.1 add alert badge button card collapsible combobox
   input label popover radio-group skeleton slider sonner switch table tabs textarea toggle-group tooltip --yes` in
   `web/` (they land in `web/src/components/ui/`); in `sonner.tsx` remove the `next-themes` import and fix the theme to
   light, and remove `next-themes` from `web/package.json` if the CLI added it (FR-002, FR-038)
-- [ ] T016 [P] `web/src/test/setup.ts` (the jest-dom matchers for Vitest, the cleanup after each test) and
+- [X] T016 [P] `web/src/test/setup.ts` (the jest-dom matchers for Vitest, the cleanup after each test) and
   `web/src/test/mockApi.ts`: `mockApi(table)` replaces `fetch` by a table of `"METHOD /api/path"` → a fixture or a
   function, records every request (method, path, query, headers, body) and fails the test on a request the table does
   not know or that does not start with `/api/` (FR-041, FR-006)
-- [ ] T017 [P] `web/playwright.config.ts` and `web/e2e/fixtures.ts`: `testDir` `e2e`, one worker, the list and JUnit
+- [X] T017 [P] `web/playwright.config.ts` and `web/e2e/fixtures.ts`: `testDir` `e2e`, one worker, the list and JUnit
   reporters (`test-results/junit.xml`), `baseURL` `http://127.0.0.1:4173`, Chromium; `webServer` with three entries:
   `${process.env.PYTHON ?? "python"} -m tests.web.offline_api --port 8010` run in the repository root and waited for
   at `http://127.0.0.1:8010/health`; `npm run preview` with `CARGOLINT_API_URL=http://127.0.0.1:8010`, waited for at

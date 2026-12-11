@@ -1,0 +1,55 @@
+import { defineConfig, devices } from "@playwright/test"
+
+// The React UI's browser tests (feature 039; tasks T017, T026; research R-08): three programs started here, all on
+// 127.0.0.1 — the offline API (the page harness's knowledge base, the recorded outputs, a scripted agent; no key and no
+// model), `vite preview` in front of it, and a second `vite preview` whose proxy points at a port where nothing listens
+// until the outage test starts an API there. One worker: the API runs one check at a time for all sessions.
+const python = process.env.PYTHON ?? "python"
+const API_PORT = 8010
+const OUTAGE_PORT = 8019
+
+function envWith(extra: Record<string, string>): Record<string, string> {
+  const env: Record<string, string> = {}
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined) env[key] = value
+  }
+  return { ...env, ...extra }
+}
+
+export default defineConfig({
+  testDir: "e2e",
+  workers: 1,
+  fullyParallel: false,
+  reporter: [["list"], ["junit", { outputFile: "test-results/junit.xml" }]],
+  use: {
+    baseURL: "http://127.0.0.1:4173",
+    trace: "retain-on-failure",
+  },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }],
+  webServer: [
+    {
+      name: "offline-api",
+      command: `${python} -m tests.web.offline_api --port ${API_PORT}`,
+      cwd: "..",
+      url: `http://127.0.0.1:${API_PORT}/health`,
+      reuseExistingServer: false,
+      timeout: 180_000,
+    },
+    {
+      name: "preview",
+      command: "npm run preview",
+      url: "http://127.0.0.1:4173",
+      env: envWith({ CARGOLINT_API_URL: `http://127.0.0.1:${API_PORT}` }),
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      name: "preview-outage",
+      command: "npm run preview -- --port 4174",
+      url: "http://127.0.0.1:4174",
+      env: envWith({ CARGOLINT_API_URL: `http://127.0.0.1:${OUTAGE_PORT}` }),
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
+})
