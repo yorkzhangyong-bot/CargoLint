@@ -241,7 +241,7 @@ passes unchanged at T019.
 
 ### Implementation of the refactor (each a commit; the page tests named above pass unchanged after each)
 
-- [ ] T012 agent/schemas.py, agent/store.py and agent/prompts.py: `ChangeKind.line_deleted = "line_deleted"`;
+- [X] T012 agent/schemas.py, agent/store.py and agent/prompts.py: `ChangeKind.line_deleted = "line_deleted"`;
   `Line.deleted_at: datetime | None = None`; `LineStore.lines` returns `[l for l in self.shipment.lines if
   l.deleted_at is None]`; `get_line` raises `KeyError(f"line {line_no} not found")` for a deleted line;
   `delete_line(line_no) -> Line` as data-model.md §4 defines it; `set_threshold` (both loops), `recompute_routes`,
@@ -250,7 +250,7 @@ passes unchanged at T019.
   with `deleted_at`; make T003 pass and keep tests/unit/test_store.py, tests/unit/test_export.py,
   tests/integration/test_followup.py, tests/unit/test_fence.py and tests/adversarial/test_fencing_coverage.py green
   (spec FR-018)
-- [ ] T013 agent/agent.py: `open_shipment(store, *, reference="", threshold, hybrid, origin, session_usage=None) ->
+- [X] T013 agent/agent.py: `open_shipment(store, *, reference="", threshold, hybrid, origin, session_usage=None) ->
   Shipment`, `SAMPLE_PATH`, `SAMPLE_REFERENCE`, `needs_confirmation(store)`, `file_reference(name)` (data-model.md §7;
   research R-10) and `apply_reply_line(store, kb, line_no, reply_ref) -> str` beside `recheck_line` (research R-03);
   ui/view.py: `WAIT` and `replace_question(name)`; ui/upload.py: `open_shipment(store, reference="")` reduced to the
@@ -266,7 +266,7 @@ passes unchanged at T019.
   give the kind its two texts; ui/runner.py `activity`: `("finer_codes", "recheck", "reply_line")`; make T004, T005
   and the `reply_line` part of T011 pass; the page tests named in T004 pass unchanged (`.venv/Scripts/python -m
   pytest -q tests/ui tests/integration/test_upload_flow.py`) (spec FR-017, FR-030)
-- [ ] T014 ui/jobs.py and ui/runner.py: move `activity`, `fail_pending` and `_error_text` (as `error_text`) into
+- [X] T014 ui/jobs.py and ui/runner.py: move `activity`, `fail_pending` and `_error_text` (as `error_text`) into
   ui/jobs.py and add `check_job_for_file`, `check_job_for_lines`, `add_typed_lines` (`source_ref` with the new line's
   number), `merge_finer_codes`, `start_entry` (accepting `("check", text)`, `("check", [texts])`, `("job", job)`,
   `("recheck", …)` and `("finer_codes", …)`) and `is_checking` as data-model.md §7 defines them, pure over `(job,
@@ -277,7 +277,7 @@ passes unchanged at T019.
   `_add_and_check`, `queue_finer_codes`, `start_recheck`, `start_next` and `finish` to the moved functions;
   ui/main_page.py `_checking` calls `jobs.is_checking`; make T006 pass with tests/unit/test_runner.py unchanged and
   green (spec FR-007, FR-009, FR-030)
-- [ ] T015 agent/decisions.py: `Availability`, `availability(...)` with `level` and `offered_levels` (the level check
+- [X] T015 agent/decisions.py: `Availability`, `availability(...)` with `level` and `offered_levels` (the level check
   on both actions), `offered_levels(colour, kind, form, change_forms)` (the "change the code at" levels for kind
   `a_change` only), `EMPTY_CODE`, `malformed_code`, `NOT_READY`, `LEVEL_NOT_OFFERED`, `next_step` (moved from
   ui/view.py with `_taric_step_missing`) and `steps_after_pick` as data-model.md §7 and §8 define them, on plain values and the store, importing nothing
@@ -291,11 +291,11 @@ passes unchanged at T019.
   `EMPTY_CODE` and `malformed_code(code)`, `_accept_ready` returns `NOT_READY`, `_decide_hs6` and `_confirm_cn8` queue
   what `steps_after_pick` returns; make T007 pass with the page tests named in T007 unchanged and green (spec FR-013
   to FR-015, FR-030)
-- [ ] T016 agent/agent.py `check_origin(value) -> str` and `change_origin(store, kb, value, kept) -> OriginChange`;
+- [X] T016 agent/agent.py `check_origin(value) -> str` and `change_origin(store, kb, value, kept) -> OriginChange`;
   ui/view.py `origin_not_changed(error)`; ui/main_page.py `_origin_changed` calling `change_origin` (the toast through
   `view.origin_toast(message)`, the note through `view.origin_not_changed(error)`, `kept` written back to
   `origin_field`); make T008 pass with the page tests named in T008 unchanged and green (spec FR-019, FR-030)
-- [ ] T017 ui/view.py: `default_pick(store, line, status) -> DefaultPick(code, form, picked)` (data-model.md §7: the
+- [X] T017 ui/view.py: `default_pick(store, line, status) -> DefaultPick(code, form, picked)` (data-model.md §7: the
   page's default pick for Accept, a view helper since it composes `preselect`, `hs6_rows` and `block4_plan`),
   `block4_plan` with `Block4Plan` (its `change_level` and `caption`), `CHOOSE_CAPTION`,
   `no_cn8_caption`, `duty_line`, `tariff_caption`, `ESTIMATE`, `FOLLOW`, `recheck_problem`, `cost_view` with
@@ -312,7 +312,7 @@ passes unchanged at T019.
   own `HISTORY` and `RESULTS` names bound from the view's and passing them at call time, `NO_EVALUATION` and
   `QUALITY_HISTORY` from the view; make T009 pass with the page tests named in T009 unchanged and green (spec FR-011,
   FR-013, FR-016, FR-023, FR-025, FR-026, FR-030)
-- [ ] T018 rag/loader.py `load_knowledge_base(settings, progress=None)` as data-model.md §7 and research R-09 define it,
+- [X] T018 rag/loader.py `load_knowledge_base(settings, progress=None)` as data-model.md §7 and research R-09 define it,
   reaching `rag.demo_store.fetch_demo_store` and `rag.refresh.fetch_releases` through their modules at call time;
   app.py `load_kb` returns `load_knowledge_base(get_settings(), progress=st.spinner)` under its cache (the inner
   spinners and the log line move with the sequence) and `password_ok` calls `agent.config.password_matches` and shows
@@ -320,7 +320,7 @@ passes unchanged at T019.
   `WRONG_PASSWORD = "Wrong password."` and `password_matches(entered, expected)` (`hmac.compare_digest`) with their
   comments; make T010 and the caps and gate part of T011 pass with tests/ui/test_app_navigation.py unchanged and green
   (spec FR-002, FR-028, FR-030)
-- [ ] T019 The refactor's checkpoint: `.venv/Scripts/python -m pytest -q` is green with every pre-existing test
+- [X] T019 The refactor's checkpoint: `.venv/Scripts/python -m pytest -q` is green with every pre-existing test
   unchanged (compare with T001's count plus the new tests); `git diff main --stat` shows, under `app.py` and `ui/`,
   only `app.py`, `ui/upload.py`, `ui/runner.py`, `ui/jobs.py`, `ui/expand.py`, `ui/main_page.py` and `ui/admin.py`;
   `grep -rn "import streamlit\|from streamlit" agent rag` finds nothing; the refactor is committed on its own, before
