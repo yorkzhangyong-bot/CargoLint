@@ -432,7 +432,38 @@ def test_a_queued_job_reads_queued_with_its_label_and_a_waiting_check_names_the_
     assert (body["state"], body["label"]) == ("queued", "Queued: check, waiting for another session's check")
 
 
-def test_a_check_that_fails_leaves_every_unchecked_line_failed(client, session, joined_jobs, guard, monkeypatch):
+class _Clock:
+    """A fake perf_counter for ui.jobs: time passes only when the test says so."""
+
+    def __init__(self, now: float = 1000.0) -> None:
+        self.now = now
+
+    def perf_counter(self) -> float:
+        return self.now
+
+
+def test_a_done_job_keeps_its_elapsed_time_and_its_label(client, session, planted, guard, joined_jobs, monkeypatch):
+    """FR-008: a finished job stays readable as it ended; the time and the label do not grow with the clock."""
+    clock = _Clock()
+    monkeypatch.setattr(jobs, "time", clock)
+    real = jobs.run_job
+
+    def run_and_tick(job, store, kb):
+        clock.now += 2.4                                                                       # the thread's work
+        real(job, store, kb)
+    monkeypatch.setattr(jobs, "run_job", run_and_tick)
+    store, nos = planted("review")
+    n = nos["review"]
+    assert client.post(f"/session/lines/{n}/decision", headers=session, json={"level": "hs6", "code": "8543.70"}).status_code == 200
+    joined_jobs[-1].thread.join(30)
+    first = client.get("/session/jobs/j1", headers=session).json()
+    assert first["state"] == "done" and (first["elapsed_s"], first["label"]) == (2.4, f"Line {n}: CN-8 and TARIC updated · 2 s")
+    clock.now += 61
+    second = client.get("/session/jobs/j1", headers=session).json()
+    assert (second["elapsed_s"], second["label"]) == (first["elapsed_s"], first["label"])
+
+
+def test_a_check_that_fails_leaves_every_unchecked_line_failed(client, session, guard, joined_jobs, monkeypatch):
     def boom(*args, **kwargs):
         raise RuntimeError("the model never answered")
     monkeypatch.setattr(jobs, "run_turn", boom)
@@ -448,7 +479,7 @@ def test_a_check_that_fails_leaves_every_unchecked_line_failed(client, session, 
     assert [r["need"] for r in rows] == ["check failed", "check failed"]
 
 
-def test_polling_a_real_thread_to_its_end(client, session, joined_jobs, guard):
+def test_polling_a_real_thread_to_its_end(client, session, guard, joined_jobs):
     assert client.post("/session/checks/text", headers=session, json={"descriptions": [LINE]}).status_code == 202
     deadline = time.perf_counter() + 30
     body = client.get("/session/jobs/j1", headers=session).json()

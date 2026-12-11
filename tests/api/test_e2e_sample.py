@@ -64,5 +64,7 @@ def test_the_sample_through_the_api_ends_as_the_streamlit_path_ends(client, sess
     assert listed["counts"] == {"ready_to_accept": cards[0][2], "needs_review": cards[1][2], "ask_shipper": cards[2][2]}
     assert listed["to_accept"] == s.to_accept
     assert {k: v for k, v in listed["summary"].items() if k != "seconds"} == {k: v for k, v in s.__dict__.items() if k != "seconds"}
+    assert s.failed == 0 and (s.ready, s.pick, s.ask) == (1, 7, 4)                                  # a real mix on both paths
+    assert {row["route"] for row in listed["lines"]} == {"auto_accept", "review", "ask_shipper"}
     for field in ("threshold", "hybrid_search", "hs6_override_min", "auto_accept_floor", "taric_origin"):
         assert getattr(api.shipment, field) == getattr(page.shipment, field), field

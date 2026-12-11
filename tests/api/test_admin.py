@@ -28,19 +28,25 @@ def test_the_rules_read_the_shipment_or_the_session(client, session, planted):
     assert client.get("/session/rules", headers=session).json() == {"threshold": 90, "hybrid": True, "source": "shipment"}
 
 
-def test_setting_the_rules_reroutes_the_open_shipment_and_keeps_them_for_the_next(client, session, planted, guard, kb):
+def test_setting_the_rules_reroutes_the_open_shipment_and_keeps_them_for_the_next(client, session, planted, guard, recorder):
     store, nos = planted("review", "ready", "accepted")
+    n = nos["ready"]
+    assert store.effective_route(store.get_line(n)) == "auto_accept"                                 # 95 %, over the floor
     accepted_before = store.get_line(nos["accepted"]).current.model_dump()
-    response = client.put("/session/rules", headers=session, json={"threshold": 90, "hybrid": False})
-    assert response.json() == {"threshold": 90, "hybrid": False, "source": "shipment"} and guard.calls == 0
-    assert store.shipment.threshold == 90 and store.shipment.hybrid_search is False
+    response = client.put("/session/rules", headers=session, json={"threshold": 96, "hybrid": False})
+    assert response.json() == {"threshold": 96, "hybrid": False, "source": "shipment"} and guard.calls == 0
+    assert store.shipment.threshold == 96 and store.shipment.hybrid_search is False
+    assert store.effective_route(store.get_line(n)) == "review"                                      # re-routed, no model call
+    assert any(r.line_no == n and r.change.value == "threshold_recomputed" for r in store.shipment.audit)
     assert store.get_line(nos["accepted"]).current.model_dump() == accepted_before                 # clerk-confirmed: untouched
-    assert any(r.change.value == "threshold_recomputed" or r.actor.value == "threshold_change" for r in store.shipment.audit) or True
-    client.post("/session/checks/text", headers=session, json={"descriptions": ["Ceramic coffee mugs"]})   # joins
-    client.post("/session/checks/sample", headers=session, json={"confirm": True})                        # a later shipment
+    before = store.shipment.id
+    assert client.post("/session/checks/text", headers=session, json={"descriptions": ["Ceramic coffee mugs"]}).status_code == 202
+    replaced = client.post("/session/checks/sample", headers=session, json={"confirm": True})       # a later shipment
+    assert replaced.status_code == 202, replaced.text
     later = client.app.state.registry.get(session[SESSION]).store.shipment
-    assert (later.threshold, later.hybrid_search) == (90, False)
-    assert client.get("/session/rules", headers=session).json() == {"threshold": 90, "hybrid": False, "source": "shipment"}
+    assert later.id != before and later.reference == "HOL-2026-10-0472"
+    assert (later.threshold, later.hybrid_search) == (96, False)
+    assert client.get("/session/rules", headers=session).json() == {"threshold": 96, "hybrid": False, "source": "shipment"}
 
 
 @pytest.mark.parametrize("threshold", [59, 100])

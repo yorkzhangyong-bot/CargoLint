@@ -43,6 +43,11 @@ def _entry_line(entry: tuple) -> int | None:
     return entry[1].line_no if entry[0] == "job" else None
 
 
+def elapsed_of(job: Job) -> float:
+    """A job's seconds: from its start to its end once the thread ended (ui.jobs.start sets `ended`), else so far."""
+    return job.ended - job.started if job.ended is not None else job.elapsed
+
+
 @dataclass
 class Session:
     """One client's working space (data-model §1)."""
@@ -182,7 +187,7 @@ class Registry:
     def _fail(self, session: Session, ref: str, entry: tuple, text: str) -> None:
         """A start the store or the thread refused: a placeholder job, failed, with the sentence as its error."""
         placeholder = Job(kind=_entry_kind(entry), message="", is_check=_is_check(entry), line_no=_entry_line(entry))
-        placeholder.done, placeholder.error = True, text
+        placeholder.done, placeholder.error, placeholder.ended = True, text, placeholder.started
         session.jobs[ref] = placeholder
         session.errors[ref] = text
         session.finished.add(ref)
@@ -282,7 +287,9 @@ class Registry:
                 return QUEUED_CROSS                                  # waiting for the process-wide slot
             return QUEUED.format(kind=_entry_kind(entry))
         job = session.jobs[ref]
-        return jobs.finish_label(job, session.store) if job.done else jobs.running_label(job, session.store)
+        if job.done:
+            return jobs.finish_label(job, session.store, elapsed=elapsed_of(job))
+        return jobs.running_label(job, session.store)
 
     def queued_entry(self, session: Session, ref: str) -> tuple | None:
         return session.queue[session.queue_refs.index(ref)] if ref in session.queue_refs else None

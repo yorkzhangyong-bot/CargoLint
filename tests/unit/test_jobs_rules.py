@@ -154,6 +154,16 @@ def test_start_sets_started_as_the_thread_starts(monkeypatch):
     monkeypatch.setattr(jobs, "run_job", lambda job, store, kb: None)
     j = Job(kind="check", message="Check", is_check=True)
     time.sleep(0.2)                                                        # a job prepared at request time, started later
-    assert jobs.start(j, None, None).elapsed < 0.1
+    assert j.ended is None and jobs.start(j, None, None).elapsed < 0.1
     j.thread.join(5)
-    assert j.done
+    assert j.done and j.ended is not None and 0 <= j.ended - j.started < 0.1   # set as the thread ends (035, review r1 f1)
+
+
+def test_finish_label_takes_a_final_time_for_the_api_and_the_page_passes_none():
+    store, _ = h.store_with("ready", "review")
+    j = Job(kind="finer_codes", message="", is_check=False, line_no=3)
+    j.started -= 7.6                                                       # the page's own reading: time so far
+    assert jobs.finish_label(j, store) == "Line 3: CN-8 and TARIC updated · 8 s"
+    assert jobs.finish_label(j, store, elapsed=41.0) == "Line 3: CN-8 and TARIC updated · 41 s"
+    c = Job(kind="check", message="Check", is_check=True)
+    assert jobs.finish_label(c, store, elapsed=2.4) == "2 lines checked · 0 tools · 2 s"

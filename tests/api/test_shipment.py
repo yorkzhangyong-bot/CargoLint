@@ -32,7 +32,7 @@ def sample(client, session, planted, kb):
 
 
 # --------------------------------------------------------------------------- the origin (FR-019, FR-005)
-def test_changing_the_origin_reapplies_the_rules_with_no_model_call(client, session, planted, kb, guard):
+def test_changing_the_origin_reapplies_the_rules_with_no_model_call(client, session, planted, kb, guard, recorder):
     store = sample(client, session, planted, kb)
     subdivisions = store.get_line(10).current.taric.subdivisions
     store.confirm_taric10(10, subdivisions[-1])
@@ -44,7 +44,7 @@ def test_changing_the_origin_reapplies_the_rules_with_no_model_call(client, sess
     assert store.shipment.taric_origin == "US" and guard.calls == 0
     assert store.decided_taric10(store.get_line(10)) == subdivisions[-1]
     assert client.get("/session", headers=session).json()["origin"] == "US"
-    client.post("/session/checks/sample", headers=session, json={"confirm": True})
+    assert client.post("/session/checks/sample", headers=session, json={"confirm": True}).status_code == 202
     assert store.shipment.taric_origin == "US"                                                  # the next shipment opens with it
 
 

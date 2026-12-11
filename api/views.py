@@ -6,7 +6,7 @@ from typing import Any
 
 from agent import agent, decisions
 from agent.taric_rules import EZT_ONLINE_URL, GROUPS, eu_taric_url
-from api.sessions import Registry, Session, _entry_kind, _entry_line
+from api.sessions import Registry, Session, _entry_kind, _entry_line, elapsed_of
 from ui import jobs, view
 
 
@@ -49,7 +49,7 @@ def job_view(registry: Registry, session: Session, ref: str) -> dict:
     kind = _entry_kind(entry) if entry is not None else job.kind
     line_no = _entry_line(entry) if entry is not None else job.line_no
     events = [] if job is None or queued else [e for e in job.events if e.phase in ("end", "error")]
-    return {"job_id": ref, "kind": kind, "state": state, "elapsed_s": 0.0 if job is None or queued else round(job.elapsed, 1),
+    return {"job_id": ref, "kind": kind, "state": state, "elapsed_s": 0.0 if job is None or queued else round(elapsed_of(job), 1),
             "label": registry.job_label(session, ref),
             "current_tool": None if job is None or queued else job.current_tool,
             "steps": [{"tool": e.tool, "summary": e.summary, "elapsed_s": round(e.elapsed_s, 2), "ok": e.phase == "end",

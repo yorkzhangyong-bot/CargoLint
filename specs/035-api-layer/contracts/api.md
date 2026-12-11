@@ -145,8 +145,10 @@ the session state's values.
  "note": null, "text": null, "error": null, "line_nos": null, "line_no": null, "file_name": "sample_packing_list.xlsx"}
 ```
 
-- `state`: `queued`, `running`, `done`, `failed` (data-model.md §3). `label`: `jobs.running_label(job, store)` while
-  running, `jobs.finish_label(job, store)` once done ("12 lines checked · 6 tools · 41 s", "Line 3 re-checked · 9 s",
+- `state`: `queued`, `running`, `done`, `failed` (data-model.md §3). `elapsed_s`: `Job.elapsed` while running; once
+  done, the job's final time (`ended - started`, `ended` set as the thread ends), so a finished job's `elapsed_s` and
+  label stay fixed on every later read. `label`: `jobs.running_label(job, store)` while running,
+  `jobs.finish_label(job, store, elapsed=...)` with that final time once done ("12 lines checked · 6 tools · 41 s", "Line 3 re-checked · 9 s",
   "Line 3: CN-8 and TARIC updated · 6 s", "Line 3 updated from the shipper's reply · 8 s"; while running, "Re-checking
   line 3 from the shipper's reply… · 4 s" for the reply job); for a queued job, "Queued: {kind}", or "Queued: check,
   waiting for another session's check" when the process-wide slot holds it.

@@ -32,6 +32,7 @@ class Job:
     note: str | None = None                    # prepended to the assistant text (e.g. "Applied to line 3 (selected).")
     events: list[ProgressEvent] = field(default_factory=list)
     started: float = field(default_factory=time.perf_counter)
+    ended: float | None = None                 # feature 035: set as the thread ends, so a finished job's time stays fixed
     done: bool = False
     result: TurnResult | None = None
     error: str | None = None
@@ -87,6 +88,7 @@ def start(job: Job, store: Any, kb: Any) -> Job:
             _retry, message = classify_error(exc)
             job.error = f"{message} ({type(exc).__name__}: {str(exc)[:160]})"
         finally:
+            job.ended = time.perf_counter()
             job.done = True
 
     job.started = time.perf_counter()   # feature 035: a job prepared earlier counts its time from its start
@@ -95,19 +97,22 @@ def start(job: Job, store: Any, kb: Any) -> Job:
     return job
 
 
-def finish_label(job: Job, store: Any) -> str:
+def finish_label(job: Job, store: Any, elapsed: float | None = None) -> str:
+    """The page reads it once, as the job ends (ui/runner.finish); the API (feature 035) passes the job's final time
+    on every later read, so the label never grows."""
+    seconds = job.elapsed if elapsed is None else elapsed
     if job.kind == "finer_codes":
-        return f"Line {job.line_no}: {'TARIC' if job.taric_only else 'CN-8 and TARIC'} updated · {job.elapsed:.0f} s"
+        return f"Line {job.line_no}: {'TARIC' if job.taric_only else 'CN-8 and TARIC'} updated · {seconds:.0f} s"
     if job.kind == "recheck":
-        return f"Line {job.line_no} re-checked · {job.elapsed:.0f} s"
+        return f"Line {job.line_no} re-checked · {seconds:.0f} s"
     if job.kind == "reply_line":
-        return f"Line {job.line_no} updated from the shipper's reply · {job.elapsed:.0f} s"
+        return f"Line {job.line_no} updated from the shipper's reply · {seconds:.0f} s"
     tools = job.result.tool_calls if job.result else sum(1 for e in job.events if e.phase in ("end", "error"))
     tools_txt = f"{tools} tool{'s' if tools != 1 else ''}"
     if job.is_check:
         n = len(store.lines) if store.has_shipment() else 0
-        return f"{n} line{'s' if n != 1 else ''} checked · {tools_txt} · {job.elapsed:.0f} s"
-    return f"{job.label_prefix or 'Answered'} · {tools_txt} · {job.elapsed:.0f} s"
+        return f"{n} line{'s' if n != 1 else ''} checked · {tools_txt} · {seconds:.0f} s"
+    return f"{job.label_prefix or 'Answered'} · {tools_txt} · {seconds:.0f} s"
 
 
 def running_label(job: Job, store: Any) -> str:
