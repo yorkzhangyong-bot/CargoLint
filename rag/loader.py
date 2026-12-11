@@ -12,7 +12,9 @@ Writes data/SOURCES.md with provenance for every dataset (constitution: data and
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import logging
 import os
 import shutil
 import sys
@@ -507,6 +509,33 @@ def open_knowledge_base(settings: Settings | None = None, usage_sink: Any = None
     return KnowledgeBase(index, retriever, bti_store, rules, meta, emb, shippers=load_shippers(), bti_vectors=bti_vectors,
                          taric=open_taric_store(TARIC_SNAPSHOT), releases=read_release_files(ROOT),
                          glossary=load_glossary())   # feature 014a: a malformed glossary file is refused here
+
+
+def load_knowledge_base(settings: Settings, progress: Any = None) -> KnowledgeBase:
+    """The knowledge base as the app opens it at a cold start (feature 035, research R-09; from app.load_kb): the
+    newest complete release of each kind is fetched when CARGOLINT_RELEASE_REPO is set and a part is missing (feature
+    013), else the demo archive of feature 011; then `open_knowledge_base`, with the fetch failures kept on the result (a
+    TARIC release that could not be fetched leaves the app running without TARIC; an EBTI one raises RefreshError).
+    `progress(message)` returns a context manager around each fetch: the page passes `st.spinner`, the API nothing. The
+    fetchers are reached through their modules at call time, so a test's patch of either reaches them."""
+    import rag.demo_store as demo_store
+    import rag.refresh as refresh
+
+    progress = progress or (lambda message: contextlib.nullcontext())
+    failures: dict[str, str] = {}
+    if settings.release_repo:
+        if settings.demo_store_url:
+            logging.getLogger("app").info("CARGOLINT_RELEASE_REPO is set: the demo store settings of feature 011 "
+                                          "(CARGOLINT_DEMO_STORE_URL, CARGOLINT_DEMO_STORE_SHA256) are ignored")
+        if refresh.releases_needed(settings):
+            with progress("Downloading the knowledge base releases…"):
+                failures = refresh.fetch_releases(settings).failed
+    elif demo_store.demo_store_needed(settings.demo_store_url):
+        with progress("Downloading the demo knowledge base…"):
+            demo_store.fetch_demo_store(settings.demo_store_url, settings.demo_store_sha256)
+    kb = open_knowledge_base(settings)
+    kb.fetch_failures = failures
+    return kb
 
 
 # --------------------------------------------------------------------------- CLI

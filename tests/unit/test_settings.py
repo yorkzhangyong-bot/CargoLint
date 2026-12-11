@@ -102,3 +102,20 @@ def test_the_customs_wording_switch_is_off_by_default(env, on):
 def test_any_other_customs_wording_value_is_refused(value):
     with pytest.raises(ValueError, match="CARGOLINT_CUSTOMS_WORDING"):
         load_settings({"CARGOLINT_CUSTOMS_WORDING": value})
+
+
+# --------------------------------------------------------------------------- feature 035: the two body caps and the gate's comparison
+# (035/FR-002, 035/FR-028; data-model §7). The page test that pins the gate and must pass unchanged:
+# tests/ui/test_app_navigation.py.
+def test_the_body_caps():
+    from agent.config import MAX_JSON_BYTES, MULTIPART_ALLOWANCE_BYTES
+
+    assert MULTIPART_ALLOWANCE_BYTES == 65_536 and MAX_JSON_BYTES == 1_048_576
+
+
+def test_the_gates_comparison_and_text():
+    from agent.config import WRONG_PASSWORD, password_matches
+
+    assert password_matches("a", "a") and not password_matches("a", "b") and not password_matches("", "a")
+    assert password_matches('pä$s"w\\ord', 'pä$s"w\\ord') and not password_matches("", "a")
+    assert WRONG_PASSWORD == "Wrong password."
