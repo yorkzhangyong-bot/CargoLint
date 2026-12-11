@@ -417,12 +417,12 @@ def open_shipment(store: Any, *, reference: str = "", threshold: int, hybrid: bo
 def apply_reply_line(store: Any, kb: Any, line_no: int, reply_ref: str) -> str:
     """Feature 035 (FR-017, research R-03): a shipper's reply applied to one named line by the reply tool's plain
     function, with no agent turn: the fields extracted, a new version, then check, classify and precedent for that line
-    only and the contradiction rule (constitution Principle V). Its calls go through the usage-recording client, as
-    `recheck_line`'s do. Returns a one-line summary; an unknown line raises KeyError."""
-    from tools.apply_shipper_reply import apply_reply
+    only and the contradiction rule (constitution Principle V). Its calls go through the usage-recording client the
+    tool context builds, as `recheck_line`'s do. Returns a one-line summary; an unknown line raises KeyError."""
+    from tools.apply_shipper_reply import apply_by_reference
 
-    client = get_client(usage_sink=store.add_usage, settings=get_settings())
-    out = apply_reply(store.get_reply(reply_ref), line_no, None, store, kb, client)
+    ctx = ToolContext(store=store, kb=kb, settings=get_settings(), reply_ref=reply_ref, reply_line_no=line_no)
+    out = apply_by_reference(ctx)   # the tool reads the stored reply by its reference; its context is this call's own
     if out.needs_line:
         raise KeyError(f"line {line_no} not found")
     summary = f"Applied to line {out.target_line_no}: version {out.new_version_no}"
