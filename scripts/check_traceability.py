@@ -12,7 +12,7 @@ tests, scripts and data, gets the spec check of scripts/check_spec.py. An implem
    FEATURE = "014a" (const FEATURE = '014a' in TypeScript). Or it is justified in specs/<label>-*/traceability.md by a
    line "014a/FR-001: <reason>". The tests are tests/**/*.py and the Playwright tests, tests/e2e-browser/**/*.ts. A
    branch without a feature label skips this check.
-2. The pull-request body rules: a pull request that changes the app (app.py, agent/, tools/, rag/, ui/) carries a
+2. The pull-request body rules: a pull request that changes the app (app.py, agent/, tools/, rag/, ui/, api/) carries a
    "Spec-PR: #<n>" line, whatever its branch; one that also changes a file under specs/ carries a
    "spec-change: <reason>" line.
 
@@ -31,7 +31,7 @@ import check_spec
 
 ROOT = check_spec.ROOT
 PLAYWRIGHT_DIR = "tests/e2e-browser"
-APP_PATHS = ("app.py", "agent/", "tools/", "rag/", "ui/")      # the app: a change needs a Spec-PR line
+APP_PATHS = ("app.py", "agent/", "tools/", "rag/", "ui/", "api/")   # the app: a change needs a Spec-PR line
 CODE_PATHS = APP_PATHS + ("tests/", "scripts/", "data/")       # a pull request that changes none of these is spec-only
 SPEC_PR_RE = re.compile(r"(?im)^Spec-PR:[ \t]*#\d+")
 SPEC_CHANGE_RE = re.compile(r"(?im)^spec-change:[ \t]*\S")      # the reason on the same line
@@ -54,7 +54,7 @@ def pr_rule_problems(files: list[str], body: str | None) -> list[str]:
     """The pull-request body rules for an implementation pull request's changed files and description."""
     problems = []
     if changes_app(files) and not SPEC_PR_RE.search(body or ""):
-        problems.append("a pull request that changes the app (app.py, agent/, tools/, rag/, ui/) needs a "
+        problems.append("a pull request that changes the app (app.py, agent/, tools/, rag/, ui/, api/) needs a "
                         "'Spec-PR: #<n>' line in its description")
     if changes_app(files) and any(f.startswith("specs/") for f in files) and not SPEC_CHANGE_RE.search(body or ""):
         problems.append("a pull request that changes a spec file together with the app needs a "

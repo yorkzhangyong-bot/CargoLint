@@ -38,7 +38,7 @@ dev = ["pytest>=8", "pytest-timeout>=2.3", "pyyaml>=6", "httpx==0.29.0"]
 eval = ["ragas"]
 
 [tool.setuptools]
-packages = ["agent", "tools", "rag", "ui"]
+packages = ["agent", "tools", "rag", "ui", "api"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

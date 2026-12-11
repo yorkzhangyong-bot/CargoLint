@@ -1,0 +1,172 @@
+"""Sessions, the gate, the documentation pages, health and the bind address (feature 035, 035/FR-001, 035/FR-002,
+035/FR-036, 035/SC-007; contracts/api.md §1, §2), and the secrets scan (035/FR-028, 035/SC-007; research R-20)."""
+from __future__ import annotations
+
+import logging
+import re
+
+import pytest
+
+from agent.config import get_settings
+from tests.api.conftest import PASSWORD, SESSION
+from tests.ui import harness as h
+from ui import view
+
+pytestmark = pytest.mark.integration
+
+
+# --------------------------------------------------------------------------- sessions (FR-001)
+def test_a_session_opens_with_an_unguessable_reference(client):
+    first, second = client.post("/sessions"), client.post("/sessions")
+    assert first.status_code == second.status_code == 201
+    ids = {first.json()["session_id"], second.json()["session_id"]}
+    assert len(ids) == 2 and all(re.fullmatch(r"[0-9a-f]{32}", i) for i in ids)
+    assert client.get("/health").json()["sessions"] == 2
+
+
+def test_a_new_session_holds_what_a_browser_session_holds(client, session):
+    body = client.get("/session", headers=session).json()
+    assert body["session_id"] == session[SESSION] and body["shipment"] is None
+    assert body["origin"] == "CN" and body["rules"] == {"threshold": 85, "hybrid": True, "source": "session"}
+    assert body["job"] is None and body["queue"] == [] and body["status_line"] == ""
+    assert body["cost"] == {"total_tokens": 0, "cost_eur": 0.0}
+
+
+@pytest.mark.parametrize("method, path", [("GET", "/session"), ("DELETE", "/session")])
+def test_a_missing_or_unknown_session_is_not_found(client, method, path):
+    assert client.request(method, path).status_code == 404
+    assert client.request(method, path).json() == {"detail": "session not found"}
+    unknown = {SESSION: "0" * 32}
+    assert client.request(method, path, headers=unknown).json() == {"detail": "session not found"}
+
+
+def all_paths(app) -> list[str]:
+    """Every route path, the included routers' nested routes walked too (FastAPI 0.167 keeps them under the router)."""
+    found: list[str] = []
+    pending = list(app.routes)
+    while pending:
+        route = pending.pop()
+        if hasattr(route, "path"):
+            found.append(route.path)
+        pending.extend(getattr(route, "routes", []))
+        original = getattr(route, "original_router", None)          # an included router's own routes
+        if original is not None:
+            pending.extend(original.routes)
+    return found
+
+
+def test_no_route_carries_the_session_in_its_path(app):
+    paths = all_paths(app)
+    assert "/session" in paths and all("session_id" not in p and "{sid" not in p and "/sessions/{" not in p for p in paths)
+
+
+def test_a_session_is_dropped(client, session):
+    assert client.delete("/session", headers=session).status_code == 204
+    assert client.get("/session", headers=session).status_code == 404
+    assert client.get("/health").json()["sessions"] == 0
+
+
+# --------------------------------------------------------------------------- health, the documentation pages, the schema
+def test_health_names_the_model_and_the_snapshot(client, kb):
+    body = client.get("/health").json()
+    assert body["status"] == "ok" and body["model"] == get_settings().chat_model
+    assert body["has_key"] == get_settings().has_key and body["sessions"] == 0
+    assert body["snapshot_caption"] == view.snapshot_caption(kb) and body["snapshot_caption"].startswith("TARIC snapshot ")
+    assert body["freshness_warning"] == view.freshness_warning(kb) and body["fetch_failures"] == {}
+    assert get_settings().api_key not in client.get("/health").text if get_settings().api_key else True
+
+
+def test_the_documentation_pages_are_off_and_the_schema_is_served(client):
+    assert client.get("/docs").status_code == 404 and client.get("/redoc").status_code == 404
+    schema = client.get("/openapi.json")
+    assert schema.status_code == 200 and schema.json()["openapi"].startswith("3.") and "/session" in schema.json()["paths"]
+
+
+# --------------------------------------------------------------------------- the gate (FR-002)
+@pytest.mark.parametrize("method, path, needs_session", [
+    ("GET", "/health", False), ("GET", "/openapi.json", False), ("POST", "/sessions", False), ("GET", "/session", True),
+])
+def test_with_the_gate_set_every_request_needs_the_password(client, gate, method, path, needs_session):
+    headers = {}
+    if needs_session:
+        headers = {SESSION: client.post("/sessions").json()["session_id"]}
+    gate('demo"pass\\word')
+    assert client.request(method, path, headers=headers).status_code == 401
+    assert client.request(method, path, headers=headers).json() == {"detail": "Wrong password."}
+    wrong = client.request(method, path, headers={**headers, PASSWORD: "wrong"})
+    assert wrong.status_code == 401 and wrong.json() == {"detail": "Wrong password."}
+    right = client.request(method, path, headers={**headers, PASSWORD: 'demo"pass\\word'})
+    assert right.status_code in (200, 201), right.text
+    assert 'demo"pass' not in right.text and "pass\\\\word" not in right.text
+
+
+def test_without_the_gate_no_header_is_needed(client, gate):
+    gate(None)
+    assert client.get("/health").status_code == 200 and client.post("/sessions").status_code == 201
+
+
+# --------------------------------------------------------------------------- the bind address (FR-036)
+def test_python_m_api_binds_the_loopback_address_on_port_8000(monkeypatch):
+    import uvicorn
+
+    from api import __main__ as entry
+
+    calls = []
+    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: calls.append((args, kwargs)))
+    entry.main()
+    assert len(calls) == 1
+    (target, *_), kwargs = calls[0]
+    assert target == "api.app:create_app" and kwargs.get("factory") is True
+    assert (kwargs.get("host"), kwargs.get("port")) == ("127.0.0.1", 8000)
+
+
+# --------------------------------------------------------------------------- the secrets scan (FR-028, SC-007; research R-20)
+KEY = "sk-or-v1-feature035testkeyvalue0000000000000000"
+DEMO_PASSWORD = 'pa$$"w\\ord'
+
+
+class _LeakingClient(h.FakeRawClient):
+    """The fake client whose every call fails quoting the API key, as a provider error could."""
+
+    def raw_structured(self, schema, system, user):
+        raise RuntimeError(f"provider refused the key {KEY} (simulated)")
+
+
+def _assert_clean(text: str) -> None:
+    for value in (KEY, DEMO_PASSWORD, DEMO_PASSWORD.replace('"', '\\"').replace("\\", "\\\\"), DEMO_PASSWORD.replace('"', '""')):
+        assert value not in text, text[:300]
+
+
+@pytest.fixture
+def secrets(monkeypatch, gate):
+    monkeypatch.setenv("OPENROUTER_API_KEY", KEY)
+    gate(DEMO_PASSWORD)
+    return {PASSWORD: DEMO_PASSWORD}
+
+
+def test_the_secrets_never_reach_a_response_or_a_log_record(client, secrets, caplog):
+    """Phase 3's part: every Phase 3 route, a success and each refusal, and the log records of the app's loggers; the
+    later phases extend this scan with their routes and a failed job's error (T026)."""
+    caplog.set_level(logging.DEBUG)
+    with h.ModelGuard():
+        opened = client.post("/sessions", headers=secrets)
+        headers = {**secrets, SESSION: opened.json()["session_id"]}
+        responses = [opened, client.get("/health", headers=secrets), client.get("/openapi.json", headers=secrets),
+                     client.get("/session", headers=headers), client.get("/session", headers=secrets),
+                     client.get("/session", headers={**headers, PASSWORD: "wrong"}),
+                     client.delete("/session", headers=headers)]
+        for name in ("agent", "tools", "api", "uvicorn.error"):
+            log = logging.getLogger(name)
+            log.warning("failed: %s", RuntimeError(f"the key {KEY} and the password {DEMO_PASSWORD} leaked"))
+            try:
+                raise ValueError(f"key {KEY} in a traceback")
+            except ValueError:
+                log.error("boom %s", DEMO_PASSWORD, exc_info=True)
+    for response in responses:
+        _assert_clean(response.text)
+        _assert_clean(str(response.headers))
+    _assert_clean(caplog.text)
+    for record in caplog.records:
+        _assert_clean(record.getMessage())
+        _assert_clean(record.exc_text or "")
+    assert any("[redacted]" in r.getMessage() for r in caplog.records)

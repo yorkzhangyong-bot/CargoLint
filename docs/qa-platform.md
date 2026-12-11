@@ -179,7 +179,7 @@ failure without a push. The changed files decide a pull request's kind:
     requirement no test can check (an evaluation result, a manual step, a setting) is justified in
     `specs/<label>-*/traceability.md` by a line `014a/FR-001: <reason>`. A branch without a feature label skips this
     check.
-  - **Description rules**: a pull request that changes the app (`app.py`, `agent/`, `tools/`, `rag/`, `ui/`), on any
+  - **Description rules**: a pull request that changes the app (`app.py`, `agent/`, `tools/`, `rag/`, `ui/`, `api/`), on any
     branch, has a line `Spec-PR: #<n>` naming the merged spec pull request; one that changes a spec file as well has a
     line `spec-change: <reason>`.
 
