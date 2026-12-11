@@ -341,7 +341,7 @@ business logic and Streamlit out of `api/` (spec FR-001, FR-002, FR-007, FR-009,
 
 ### Tests for the foundation (written first, seen failing)
 
-- [ ] T020 [P] tests/api/__init__.py, tests/api/conftest.py and tests/api/test_sessions.py: fixtures `kb`
+- [X] T020 [P] tests/api/__init__.py, tests/api/conftest.py and tests/api/test_sessions.py: fixtures `kb`
   (`tests.ui.harness.make_kb("sample")`), `app` (`api.app.create_app(kb=kb)`), `client` (`fastapi.testclient.TestClient`
   used as a context manager, which runs the lifespan's start-up and shutdown; after the context exits the fixture
   asserts `logging.getLogRecordFactory()` is the factory that was installed before it), `guard` (`harness.ModelGuard`), `session` (opens a session and returns the
@@ -358,7 +358,7 @@ business logic and Streamlit out of `api/` (spec FR-001, FR-002, FR-007, FR-009,
   `/openapi.json`, `/sessions`, `/session` and `/admin/data` alike; with the gate unset no header is needed; the bind
   address: `api.__main__.main()` with `uvicorn.run` monkeypatched calls it with host `127.0.0.1` and port `8000` and
   the factory (spec FR-001, FR-002, FR-036, SC-007)
-- [ ] T021 [P] Tests in tests/api/test_guardrails.py (the static part) and the two unit tests it extends: a scanner
+- [X] T021 [P] Tests in tests/api/test_guardrails.py (the static part) and the two unit tests it extends: a scanner
   that parses every `api/**/*.py` with `ast`, resolves relative imports against the file's package first (so `from
   .app import create_app` in `api/__main__.py` reads `api.app`, not `app`), collects every `import` and `from … import`
   name, and fails on `streamlit`, `agent.routing` (also `from agent import routing`), `hs6_gate`, `cn8_gate`,
@@ -371,7 +371,7 @@ business logic and Streamlit out of `api/` (spec FR-001, FR-002, FR-007, FR-009,
   `api/**/*.py` as it scans `ui/`; in tests/unit/test_check_traceability.py,
   `test_spec_only_means_none_of_the_app_tests_scripts_or_data` lists `api/app.py` among the app paths and the
   Spec-PR message names `api/` (spec FR-027, FR-034, SC-009)
-- [ ] T022 [P] Tests in tests/api/test_jobs.py (the session part, on `api.sessions.Session` and the registry with
+- [X] T022 [P] Tests in tests/api/test_jobs.py (the session part, on `api.sessions.Session` and the registry with
   `harness.JobRecorder` installed and `jobs.run_job` run inline, no HTTP): one job at a time per session; the slot is
   taken while a job runs, while a done job waits to be finished and while an entry waits at the head of the queue;
   `("check", [texts])` waits while the slot is taken and its lines are added only when it starts; `("recheck", n,
@@ -405,7 +405,7 @@ business logic and Streamlit out of `api/` (spec FR-001, FR-002, FR-007, FR-009,
 
 ### Implementation for the foundation
 
-- [ ] T023 api/__init__.py and api/sessions.py: `Session` (data-model.md §1), the registry with the process-wide check
+- [X] T023 api/__init__.py and api/sessions.py: `Session` (data-model.md §1), the registry with the process-wide check
   slot, the `RESERVED` marker and the one lock nesting order, a session lock then the registry lock (data-model.md
   §2: `check_running`, `check_job`, `check_waiting`, `lock`; `create`, `get`, `drop`, `count`; `drop` removes a
   waiting session from the line); `open_for_session(session, reference, request_origin)` as contracts/api.md §3.1
@@ -418,7 +418,7 @@ business logic and Streamlit out of `api/` (spec FR-001, FR-002, FR-007, FR-009,
   `check_job_for_file`, `check_job_for_lines`, `add_typed_lines`, `is_checking`); every request runs
   `advance_check_slot()` before it takes its own session lock; jobs started through `jobs.start(...)` called through
   the module; the job view's state and label; make T022 pass (spec FR-001, FR-007, FR-009, SC-012)
-- [ ] T024 api/auth.py, api/app.py, api/__main__.py and api/schemas.py (the base models): `require_password` (reads
+- [X] T024 api/auth.py, api/app.py, api/__main__.py and api/schemas.py (the base models): `require_password` (reads
   `get_settings().app_password`, compares `X-CargoLint-Password` with `agent.config.password_matches`, 401
   `agent.config.WRONG_PASSWORD`; no gate when the value is empty) and `current_session` (reads `X-CargoLint-Session`,
   404 "session not found"); `create_app(kb=None)`: `FastAPI(docs_url=None, redoc_url=None, openapi_url=None,
@@ -438,9 +438,9 @@ business logic and Streamlit out of `api/` (spec FR-001, FR-002, FR-007, FR-009,
   /sessions`, `GET /session`, `DELETE /session` (contracts/api.md §2); `python -m api` runs `uvicorn.run` with the
   factory on `127.0.0.1`, port `8000`, no setting (spec FR-036); make T020 pass (spec FR-001, FR-002, FR-028, FR-036,
   SC-007)
-- [ ] T025 scripts/check_traceability.py: `APP_PATHS` gains `"api/"`, the docstring and the two messages list it;
+- [X] T025 scripts/check_traceability.py: `APP_PATHS` gains `"api/"`, the docstring and the two messages list it;
   docs/qa-platform.md's "Description rules" sentence follows; make T021 pass together with T024 (spec FR-034, SC-009)
-- [ ] T026 The secrets scan (spec SC-007; research R-20), in tests/api/test_sessions.py, extended as the routes land in
+- [X] T026 The secrets scan (spec SC-007; research R-20), in tests/api/test_sessions.py, extended as the routes land in
   Phases 4 to 8: with `CARGOLINT_APP_PASSWORD` and `OPENROUTER_API_KEY` set to known values through `monkeypatch` and
   `get_settings.cache_clear()`, call every endpoint (success, each refusal, a job failed with a fake error that
   quotes the key's value, which `jobs.start` writes into `job.error`, and a `recheck` job on a `review` line whose
@@ -453,7 +453,7 @@ business logic and Streamlit out of `api/` (spec FR-001, FR-002, FR-007, FR-009,
   password set to a value holding `"` and `\`, so the JSON-escaped and CSV-quoted forms are exercised); the record
   factory installed by the app's start-up and removed at its shutdown (the `client` fixture asserts the original is
   back); kept green as each phase adds routes (spec FR-002, FR-028, SC-007)
-- [ ] T027 `.venv/Scripts/python -m pytest -q tests/unit tests/integration tests/ui tests/api`: green; `python -m api`
+- [X] T027 `.venv/Scripts/python -m pytest -q tests/unit tests/integration tests/ui tests/api`: green; `python -m api`
   starts on the worktree with the real loader over the store and TARIC snapshot copies of T001 (the key present in
   the environment, by name only; no model call: loading the store and `GET /health` call nothing), `GET /health`
   answers with the gate header when set and names the TARIC snapshot date, then stopped (spec FR-002, FR-030)

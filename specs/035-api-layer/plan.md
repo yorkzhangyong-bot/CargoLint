@@ -250,8 +250,9 @@ After the refactor, every rule and page text comes from a Streamlit-free functio
   alike and whatever wrote the text (a tool's error reason stored on a line included), and one log record factory
   scrubs every log record of the process, installed once per process in the lifespan's start-up (idempotent: a scrub
   wrapper is never wrapped twice) and removed at its shutdown, which restores the original factory; the factory
-  formats each record's message first (`record.getMessage()`), scrubs the result and stores it as `record.msg` with
-  `record.args = ()`; both replace the values of `OPENROUTER_API_KEY` and `CARGOLINT_APP_PASSWORD` (read by name from
+  formats each record's message first (`record.getMessage()`), scrubs the result and, when a value was found, stores
+  it as `record.msg` with `record.args = ()` (a clean record keeps its arguments: uvicorn's access formatter reads the
+  arguments of its own records); both replace the values of `OPENROUTER_API_KEY` and `CARGOLINT_APP_PASSWORD` (read by name from
   the settings), in their raw, JSON-escaped and CSV-quoted forms, with `[redacted]` through `scrub(text)`; no route
   scrubs on its own; `ui/jobs.py`, the tools and the store are not changed.
 - **The gate and the session header** (`api/auth.py`): two FastAPI dependencies, the first on

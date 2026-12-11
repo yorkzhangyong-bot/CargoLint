@@ -87,8 +87,10 @@ _original_factory: Callable | None = None
 
 
 def install_log_scrub() -> None:
-    """Wraps the log record factory of the process, once: each record's message is formatted first, scrubbed and stored
-    with no arguments left, and a traceback is scrubbed into `exc_text`, so no handler ever sees a value."""
+    """Wraps the log record factory of the process, once: each record's message is formatted first and scrubbed; when a
+    value was found, the scrubbed text replaces the message with no arguments left, and a traceback holding a value is
+    scrubbed into `exc_text`, so no handler ever sees a value. A clean record keeps its arguments: uvicorn's access
+    formatter reads the arguments of its own records."""
     global _original_factory
     current = logging.getLogRecordFactory()
     if getattr(current, "_cargolint_scrub", False):
@@ -101,11 +103,16 @@ def install_log_scrub() -> None:
             message = record.getMessage()
         except Exception:  # noqa: BLE001 - a bad format string must not break logging
             message = str(record.msg)
-        record.msg = scrub(message)
-        record.args = ()
+        scrubbed = scrub(message)
+        if scrubbed != message:
+            record.msg = scrubbed
+            record.args = ()
         if record.exc_info:
-            record.exc_text = scrub("".join(traceback.format_exception(*record.exc_info)))
-            record.exc_info = None
+            text = "".join(traceback.format_exception(*record.exc_info))
+            cleaned = scrub(text)
+            if cleaned != text:
+                record.exc_text = cleaned
+                record.exc_info = None
         return record
 
     factory._cargolint_scrub = True  # type: ignore[attr-defined]

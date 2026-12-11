@@ -571,7 +571,8 @@ module-level reference, idempotent (a factory that is already the scrub wrapper 
 at the lifespan's shutdown, which restores the original factory (a `TestClient` used as a context manager runs both,
 so every test that installs it removes it, and T020's `client` fixture asserts the original is back); the wrapper
 formats each record's message first (`record.getMessage()`), scrubs the result in the same three forms and stores it
-as `record.msg` with `record.args = ()`, so an argument that is an exception object, or any `%` placeholder, is
+as `record.msg` with `record.args = ()` when a value was found (a clean record keeps its arguments, which uvicorn's
+access formatter reads), so an argument that is an exception object, or any `%` placeholder, is
 rendered before the scrub and no format error can arise, and, for a record with `exc_info`, sets `exc_text` to the
 scrubbed traceback and clears `exc_info`, so no handler, the root's, uvicorn's or a test's, ever sees a value. No
 route scrubs on its own. `ui/jobs.py`, the tools and the store are not changed:
