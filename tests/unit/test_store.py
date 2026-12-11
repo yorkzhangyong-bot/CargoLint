@@ -765,3 +765,67 @@ class TestClerkEdit:
         records = [r for r in populated.shipment.audit[start:] if r.change == ChangeKind.reply_applied]
         assert len(records) == 1
         assert (records[0].actor, records[0].previous, records[0].new) == (Actor.shipper_reply, "review", None)
+
+
+# --------------------------------------------------------------------------- feature 035: the deletion (035/FR-018, 035/SC-008)
+import json  # noqa: E402
+from datetime import datetime  # noqa: E402
+
+from agent.prompts import build_context  # noqa: E402
+
+
+class TestDeleteLine:
+    """Feature 035 (data-model §4): a soft delete. The line stays in the shipment with its mark and one audit record;
+    the store's lists, counts and exports and the agent's context skip it; its number is never reused."""
+
+    def test_the_mark_and_the_record(self, populated):
+        s = populated
+        before = len(s.shipment.audit)
+        line = s.delete_line(3)
+        assert isinstance(line.deleted_at, datetime) and line is s.shipment.lines[2]
+        r = s.shipment.audit[-1]
+        assert (r.line_no, r.version_no, r.change, r.previous, r.new, r.actor, r.note) == \
+            (3, 1, ChangeKind.line_deleted, "家具 / Furniture", None, Actor.clerk, "deleted by clerk")
+        assert len(s.shipment.audit) == before + 1
+        assert [l.line_no for l in s.lines] == [1, 2, 4, 5] and [l.line_no for l in s.shipment.lines] == [1, 2, 3, 4, 5]
+
+    def test_a_deleted_line_is_not_found_and_not_deleted_twice(self, populated):
+        populated.delete_line(3)
+        for n in (3, 9):
+            with pytest.raises(KeyError, match=f"line {n} not found"):
+                populated.get_line(n)
+            with pytest.raises(KeyError, match=f"line {n} not found"):
+                populated.delete_line(n)
+        assert sum(1 for r in populated.shipment.audit if r.change == ChangeKind.line_deleted) == 1
+
+    def test_counts_exports_and_the_threshold_skip_it(self, populated):
+        s = populated
+        s.delete_line(3)                                                       # the vague line: it asked the shipper
+        c = s.counts()
+        assert c["ask_shipper"] == 1 and c["auto_accept"] + c["review"] + c["ask_shipper"] == 4
+        assert [row["line_no"] for row in s.export_rows()] == [1, 2, 4, 5]
+        assert "Furniture" not in s.to_csv_bytes().decode("utf-8-sig")
+        assert [l["line_no"] for l in json.loads(s.to_json_bytes())["lines"]] == [1, 2, 4, 5]
+        s.set_threshold(90)
+        assert [r.change for r in s.shipment.audit if r.line_no == 3][-1] == ChangeKind.line_deleted   # nothing after
+
+    def test_the_agents_context_skips_it(self, populated):
+        s = populated
+        s.delete_line(3)
+        context = build_context(s.shipment, selected_line_no=3, message="check", counts=s.counts())
+        assert "Furniture" not in context and "line 3" not in context and "selected line" not in context
+        assert "line 4" in context                                             # the other needs-action lines stay
+
+    def test_a_new_line_never_takes_the_deleted_number(self, populated):
+        s = populated
+        s.delete_line(3)
+        added = s.add_lines([_parsed(0, "木筷", "Wooden chopsticks")], CreatedBy.paste)[0]
+        assert added.line_no == 6 and [l.line_no for l in s.lines] == [1, 2, 4, 5, 6]
+
+    def test_the_other_lines_are_untouched(self, populated):
+        s = populated
+        before = {l.line_no: l.model_dump() for l in s.lines if l.line_no != 3}
+        records = [r.model_dump() for r in s.shipment.audit if r.line_no != 3]
+        s.delete_line(3)
+        assert {l.line_no: l.model_dump() for l in s.lines} == before
+        assert [r.model_dump() for r in s.shipment.audit if r.line_no != 3] == records

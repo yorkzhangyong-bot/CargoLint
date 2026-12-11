@@ -169,13 +169,27 @@ class LineStore:
     # ------------------------------------------------------------------ lines
     @property
     def lines(self) -> list[Line]:
-        return self.shipment.lines
+        """The live lines: a deleted line stays in `shipment.lines` (and the audit) but leaves every list, count and
+        export read from here (feature 035, data-model §4)."""
+        return [l for l in self.shipment.lines if l.deleted_at is None]
 
     def get_line(self, line_no: int) -> Line:
         for line in self.shipment.lines:
             if line.line_no == line_no:
+                if line.deleted_at is not None:   # feature 035: a deleted line is not found
+                    break
                 return line
         raise KeyError(f"line {line_no} not found")
+
+    def delete_line(self, line_no: int) -> Line:
+        """Feature 035 (data-model §4): a soft delete. The line keeps its versions and records, gets its mark and one
+        audit record, and leaves the store's lists; its number is never reused (add_lines counts `shipment.lines`)."""
+        line = self.get_line(line_no)
+        line.deleted_at = self._clock()
+        self.record(DecisionRecord(at=self._clock(), line_no=line_no, version_no=line.current.version_no,
+                                   change=ChangeKind.line_deleted, previous=line.current.display_text, new=None,
+                                   actor=Actor.clerk, note="deleted by clerk"))
+        return line
 
     def add_lines(self, parsed: list[ParsedLine], created_by: CreatedBy) -> list[Line]:
         s = self.shipment
@@ -368,12 +382,12 @@ class LineStore:
             raise ValueError(f"threshold must be between {THRESHOLD_MIN} and {THRESHOLD_MAX}")
         s = self.shipment
         s.threshold = value
-        for line in s.lines:
+        for line in self.lines:
             v = line.current
             if v.decision is not None or v.flag is None or v.flag.kind.value != "ok":
                 continue
             self._recompute(line, Actor.threshold_change, ChangeKind.threshold_recomputed)
-        for line in s.lines:   # feature 004: CN-8 codes the clerk has not confirmed follow the threshold too, and with them
+        for line in self.lines:   # feature 004: CN-8 codes the clerk has not confirmed follow the threshold too, and with them
             self._reevaluate_cn8(line, value)   # any TARIC-10 auto-completed from them
             self._reapply_taric(line, Actor.threshold_change)
 
@@ -390,11 +404,11 @@ class LineStore:
         return value
 
     def recompute_routes(self) -> None:
-        for line in self.shipment.lines:
+        for line in self.lines:
             self._recompute(line, Actor.routing_rule)
 
     def finalize_check(self) -> dict[str, int]:
-        for line in self.shipment.lines:
+        for line in self.lines:
             v = line.current
             if v.status == LineStatus.pending:
                 v.status = LineStatus.failed
@@ -694,7 +708,7 @@ class LineStore:
 
     def counts(self) -> dict[str, int]:
         c = {"auto_accept": 0, "review": 0, "ask_shipper": 0, "needs_action": 0, "accepted": 0}
-        for line in self.shipment.lines:
+        for line in self.lines:
             r = self.effective_route(line)
             if r == "auto_accept":
                 c["auto_accept"] += 1
@@ -707,8 +721,8 @@ class LineStore:
             else:
                 c["ask_shipper"] += 1
                 c["needs_action"] += 1
-        c["cn8_to_confirm"] = sum(1 for line in self.shipment.lines if self.cn8_pending(line))   # feature 004
-        c["taric_to_confirm"] = sum(1 for line in self.shipment.lines if self.taric_pending(line))
+        c["cn8_to_confirm"] = sum(1 for line in self.lines if self.cn8_pending(line))   # feature 004
+        c["taric_to_confirm"] = sum(1 for line in self.lines if self.taric_pending(line))
         return c
 
     # ------------------------------------------------------------------ audit / usage / registries
@@ -739,7 +753,7 @@ class LineStore:
     # ------------------------------------------------------------------ export (contracts/export.md)
     def export_rows(self) -> list[dict[str, Any]]:
         rows = []
-        for line in self.shipment.lines:
+        for line in self.lines:
             v = line.current
             code, how = self.decided_code(line)
             cands = v.candidates[:3]
@@ -784,7 +798,7 @@ class LineStore:
     def to_json_bytes(self, knowledge_base_updated: str | None = None) -> bytes:
         s = self.shipment
         lines = []
-        for line, row in zip(s.lines, self.export_rows()):
+        for line, row in zip(self.lines, self.export_rows()):
             v = line.current
             lines.append({
                 "line_no": line.line_no, "text_zh": v.text_zh, "text_en": v.text_en, "qty": line.qty,
