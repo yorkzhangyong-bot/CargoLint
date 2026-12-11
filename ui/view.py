@@ -8,16 +8,18 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import re
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 from typing import Any
 
-from agent.config import EBTI_STALE_DAYS, LANGUAGE_NAMES, MAX_DESC_CHARS, TARIC_STALE_DAYS
+from agent.config import DEFAULT_THRESHOLD, EBTI_STALE_DAYS, LANGUAGE_NAMES, MAX_DESC_CHARS, ROOT, TARIC_STALE_DAYS
 from agent.decisions import next_step  # noqa: F401 - feature 035: the rule moved; the view keeps the name
 from agent.routing import cn8_precedent_conflict, hs6_choice, hs6_gate
 from agent.schemas import (Actor, ChangeKind, ChosenHow, Cn8Gate, CreatedBy, DecisionRoute, FlagKind, Hs6Gate, TaricRule,
-                           WrittenBy)
+                           Usage, WrittenBy)
 from agent.schemas import LineStatus as CheckStatus
 from tools.parsers import split_mixed
 
@@ -1058,3 +1060,149 @@ def replace_question(name: str) -> str:
 def origin_not_changed(error: str) -> str:
     """The note of a refused origin (from ui/main_page._origin_changed)."""
     return f"Origin not changed: {error}"
+
+
+# --------------------------------------------------------------------------- feature 035: the open line's blocks (from ui/expand.py)
+ESTIMATE = "Confidence is a model estimate, not a calibrated probability."
+FOLLOW = "CN-8 and TARIC-10 follow when you accept this code."
+CHOOSE_CAPTION = "Choose a candidate, or type the HS-6 code."
+
+
+def no_cn8_caption(code: str) -> str:
+    return f"No CN-8 line under {code}."
+
+
+@dataclass(frozen=True)
+class Block4Plan:
+    """What block 4 shows for the chosen HS-6 (data-model §7): the open form and the parts that show."""
+
+    form: str | None                 # "cn8", "taric10" or None
+    show_cn8_lines: bool             # the CN-8 lines under a code that is not the decided one
+    show_follow: bool                # ... with FOLLOW, on a line that is not red
+    show_decided: bool               # a decided line: who decided each code, and "Change the code at"
+    show_tariff: bool                # the tariff box of the decided codes
+    caption: str | None              # CHOOSE_CAPTION with no code, no_cn8_caption with no CN-8 line, else None
+
+
+def block4_plan(store: Any, line: Any, status: LineStatus, code: str | None, change_level: str | None = None) -> Block4Plan:
+    """The page's block 4 as a plan (from ui/expand._block4, _decided, _tariff and _cn8_list): with no code, the
+    caption; a code that is not the decided one shows its CN-8 lines, with FOLLOW unless the line is red; the line's
+    own HS-6 opens the CN-8 pick (kind a_cn8), the subdivision pick (kind b) or, on a decided line, the decided line
+    with the tariff box and the form of `change_level` ("CN-8" or "TARIC-10", the page's segmented control; the
+    tariff box hides at the TARIC-10 level, which shows the same subdivision itself); a red line shows the tariff box
+    when its CN-8 is written, else its CN-8 lines."""
+    kind = status.kind
+    if not code:
+        return Block4Plan(None, False, False, False, False, CHOOSE_CAPTION)
+    if code != store.decided_code(line)[0]:
+        caption = None if cn8_lines(store, line, code) else no_cn8_caption(code)
+        return Block4Plan(None, True, status.colour != "red", False, False, caption)
+    if kind == "a_cn8":
+        return Block4Plan("cn8", False, False, False, False, None)
+    if kind == "b":
+        return Block4Plan("taric10", False, False, False, False, None)
+    if kind == "a_change":
+        return Block4Plan(FORMS.get(change_level), False, False, True, change_level != "TARIC-10", None)
+    if store.decided_cn8(line):                             # a red line: what is decided so far
+        return Block4Plan(None, False, False, False, True, None)
+    caption = None if cn8_lines(store, line, code) else no_cn8_caption(code)
+    return Block4Plan(None, True, False, False, False, caption)
+
+
+@dataclass(frozen=True)
+class DefaultPick:
+    """The page's default pick for Accept (data-model §7): the opening HS-6 choice, block 4's open form and its pick."""
+
+    code: str                        # the pre-selected candidate, or the held typed code; "" when there is none
+    form: str | None                 # block 4's open form with no "Change the code at" level
+    picked: str | None               # that form's pre-selected CN-8 or subdivision
+
+
+def default_pick(store: Any, line: Any, status: LineStatus) -> DefaultPick:
+    """What the page's Accept and Ask act on when the clerk has picked nothing (from ui/expand._block2 and _block4):
+    block 2 opens on the pre-selected candidate, or on "Other HS-6 code…" holding a typed code, and block 4's own
+    form opens on its pre-selection."""
+    kind = "a_change" if store.decided_code(line)[0] else "a_hs6"
+    chosen, held = preselect(store, line, kind, "hs6")
+    code = chosen if chosen in [r.value for r in hs6_rows(store, line)] else (held or "")
+    form = block4_plan(store, line, status, code).form
+    picked = preselect(store, line, status.kind, form)[0] if form else None
+    return DefaultPick(code, form, picked)
+
+
+def duty_line(taric_view: Any, taric10: str | None) -> str | None:
+    """Block 4's duty line for the written subdivision (from ui/expand._tariff): "Third-country duty {duty} ·
+    Requirements: {kinds}"; None without a written subdivision in the view."""
+    if taric_view is None or not taric10:
+        return None
+    sv = next((s for s in taric_view.subdivisions if s.code == taric10), None)
+    if sv is None:
+        return None
+    duty = next(r.duty for r in subdivision_rows(taric_view) if r.value == taric10)
+    return f"Third-country duty {duty} · Requirements: {requirements_text(sv)}"
+
+
+def tariff_caption(taric_view: Any) -> str:
+    """"TARIC snapshot {date} · origin {XX}" (from ui/expand._tariff and _taric_pick)."""
+    return f"TARIC snapshot {taric_view.snapshot_date} · origin {taric_view.origin}"
+
+
+def recheck_problem(zh: str, en: str) -> str | None:
+    """Why "Re-check this line" does nothing (from ui/expand.description): the typing text when both parts are empty,
+    "Not re-checked: {problem}" for `edit_problem`'s other cases, None when the edit can go."""
+    problem = edit_problem(zh, en)
+    if problem is None:
+        return None
+    if not (zh or "").strip() and not (en or "").strip():
+        return problem
+    return f"Not re-checked: {problem}"
+
+
+# --------------------------------------------------------------------------- feature 035: the Admin page's values (from ui/admin.py)
+HISTORY = ROOT / "tests" / "eval" / "cn8_eval_history.json"
+RESULTS = ROOT / "tests" / "eval" / "results.json"
+NO_EVALUATION = "No evaluation run yet."
+QUALITY_HISTORY = "Full history: tests/eval/cn8_eval_history.json and tests/eval/cn8_eval.md."
+
+
+@dataclass(frozen=True)
+class CostView:
+    """Admin › Cost: this shipment and this session."""
+
+    usage: Usage                     # the shipment's tokens, cost and calls (an empty Usage with no shipment)
+    lines: int
+    seconds: float                   # the check time, as `summary` counts it
+    session: Usage                   # the session's total: the replaced shipments and this one
+
+
+def cost_view(store: Any, session_usage: Usage | None) -> CostView:
+    usage = store.shipment.usage if store.has_shipment() else Usage()
+    s = summary(store, {})
+    total = Usage()
+    total.add(session_usage or Usage())   # the shipments replaced in this session
+    total.add(usage)
+    return CostView(usage, s.lines, s.seconds, total)
+
+
+def current_rules(store: Any, kept_threshold: int = DEFAULT_THRESHOLD, kept_hybrid: bool = True) -> tuple[int, bool, str]:
+    """Admin › Rules: the open shipment's threshold and hybrid switch (source "shipment"), else the kept values
+    ("session")."""
+    if store.has_shipment():
+        return store.shipment.threshold, store.shipment.hybrid_search, "shipment"
+    return kept_threshold, kept_hybrid, "session"
+
+
+def audit_filename(store: Any) -> str:
+    return "cargolint_audit_" + store.export_filename("csv").removeprefix("cargolint_")
+
+
+def _read_json(path: Path) -> Any:
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def quality_files(history_path: Path, results_path: Path) -> tuple[Any, Any]:
+    """Admin › Quality: the CN-8 eval history and the HS-6 results, None where a file is missing or unreadable."""
+    return _read_json(history_path), _read_json(results_path)
