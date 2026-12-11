@@ -108,7 +108,7 @@ Items 27–32 come from feature 026 (2026-12-10); number 26 is the feature itsel
     - **Stage 2, React frontend.** Before it starts, amend Principle VI (native Streamlit, no JavaScript) and the UI Design Contract's styling rule ("no custom HTML", CSS only in `ui/theme.py`) through `/speckit-constitution`, and update CLAUDE.md's "Native Streamlit only" rule, so a React UI may run beside Streamlit. The React UI reaches parity with the current UI plus the new items above, in the mockup's layout; Streamlit stays in parallel until parity is confirmed.
     - **Stage 3, switch-over.** The browser tests are rewritten for the React UI, traceability is updated and Streamlit is retired.
     - **Stage 4, deployment.** Two services, with item 14 (EU hosting, Docker, Caddy).
-    - **Out of scope for the first version.** A Shipments page, which needs saved shipments and user accounts.
+    - **Out of scope for the first version.** A Shipments page, which needs saved shipments and user accounts (item 34).
     - **Related items to fold in.** 6 (language switch), 7 (one text input), 8 (TARIC subdivision texts), 9 (multi-file), 16 (clear error messages) and 18 (CITES conditions).
     - **Needs amendment at stage 3.** These places name Streamlit as a requirement and are amended when Streamlit is retired. The Technology stack (stage 1), Principle VI and the UI Design Contract's styling rule (before stage 2) are amended earlier, as above, and what they still say about Streamlit is listed here.
       - Constitution: Architecture (the flow's "Streamlit UI", the line store in `st.session_state`); UI Design Contract ("Streamlit's visual language"); Out of scope for the MVP ("persistence beyond the Streamlit session"); the build order under Development Workflow ("Streamlit UI"). Left over from the earlier amendments: the Technology stack's "Streamlit", if stage 1 took a Complexity Tracking entry; Principle VI's rules for the Streamlit UI (native components, the one CSS block in `ui/theme.py`, the native-UI test, the rationale); and the styling rule's native Streamlit theme.
@@ -121,3 +121,11 @@ Items 27–32 come from feature 026 (2026-12-10); number 26 is the feature itsel
       - Feature 013: `spec.md` FR-022 (native Streamlit elements only) and User Story 3 (Streamlit Community Cloud), and `contracts/ui.md`.
       - Feature 014a: `contracts/ui.md` (native Streamlit elements).
       - Wording only ("testable without Streamlit", "no Streamlit import"): the constitution's Principle V and Architecture invariants, `contracts/tools.md` of features 001 and 004, and feature 005's `contracts/view.md` and `contracts/backend.md`. Plans, research notes, tasks and quickstarts name Streamlit as history and stay as they are.
+
+34. **User accounts and roles (admin / clerk).** Today the Admin page is only hidden, not protected: the main page does not link to it, but anyone with the demo password can open `/admin`. A commercial product needs logins, so that a clerk cannot open the Admin screen. It goes through Spec Kit as its own feature.
+
+    - **Roles.** Clerk: the check screen only. Admin: the check screen and the Admin screen (rules, data, cost, quality and the agent chat).
+    - **Scope.** A login, with the roles enforced in item 33's FastAPI layer, not only hidden in the UI. The audit record names the user who accepted, changed or deleted a line. The logins replace the demo password (`CARGOLINT_APP_PASSWORD`, feature 011).
+    - **Timing.** After item 33's stage 2, with its stage 4 (deployment, item 14).
+    - **Prerequisite for the Shipments page.** That page needs accounts; item 33 leaves it out of its first version.
+    - **GDPR.** Accounts store personal data; they are hosted in the EU, as item 14 plans.
