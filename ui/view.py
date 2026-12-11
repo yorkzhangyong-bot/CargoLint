@@ -14,6 +14,7 @@ from datetime import date
 from typing import Any
 
 from agent.config import EBTI_STALE_DAYS, LANGUAGE_NAMES, MAX_DESC_CHARS, TARIC_STALE_DAYS
+from agent.decisions import next_step  # noqa: F401 - feature 035: the rule moved; the view keeps the name
 from agent.routing import cn8_precedent_conflict, hs6_choice, hs6_gate
 from agent.schemas import (Actor, ChangeKind, ChosenHow, Cn8Gate, CreatedBy, DecisionRoute, FlagKind, Hs6Gate, TaricRule,
                            WrittenBy)
@@ -85,30 +86,7 @@ def _cn8_line_count(store: Any, line: Any, hs6: str | None) -> int:
     return len(_cn8_options(store, line, hs6))
 
 
-# --------------------------------------------------------------------------- §1 next step and status
-def _taric_step_missing(store: Any, line: Any, hs6: str | None) -> bool:
-    """A CN-8 chosen under the decided HS-6 with no TARIC outcome for the shipment's origin: the same stored fields
-    the TARIC tool's own test reads."""
-    c, t = line.current.cn8, line.current.taric
-    if c is None or not c.cn8 or c.question or c.error or hs6 is None or c.hs6 != hs6:
-        return False
-    return t is None or t.origin != store.shipment.taric_origin
-
-
-def next_step(store: Any, line: Any) -> str | None:
-    """The step a line still waits for, or None."""
-    v = line.current
-    if v.status == CheckStatus.pending:
-        return "stop-word check" if v.flag is None else "HS-6 step"
-    hs6 = store.decided_code(line)[0]
-    c = v.cn8
-    if hs6 and (c is None or c.hs6 != hs6):
-        return "CN-8 step"
-    if _taric_step_missing(store, line, hs6):
-        return "TARIC step"
-    return None
-
-
+# --------------------------------------------------------------------------- §1 status (next_step: agent/decisions.py)
 def _accepted(line: Any) -> bool:
     v = line.current
     c, t = v.cn8, v.taric

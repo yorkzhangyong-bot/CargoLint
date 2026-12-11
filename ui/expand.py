@@ -19,6 +19,7 @@ from pydantic import ValidationError
 
 from agent.agent import line_taric_view
 from agent.config import MAX_DESC_CHARS
+from agent.decisions import EMPTY_CODE, NOT_READY, availability, malformed_code, steps_after_pick
 from agent.schemas import Decision, DecisionRoute
 from agent.store import LockedError, UnknownCodeError
 from agent.taric_rules import EZT_ONLINE_URL, GROUPS, eu_taric_url
@@ -378,14 +379,15 @@ def _block4(store: Any, kb: Any, line: Any, status: view.LineStatus, code: str |
 # --------------------------------------------------------------------------- "Accept" and "Ask shipper"
 def _decide_hs6(store: Any, kb: Any, n: int, code: str) -> str | None:
     if not code:
-        return "type the HS-6 code first, e.g. 8452.90"
+        return EMPTY_CODE
     try:
         store.set_decision(n, Decision(route=DecisionRoute.accepted, decided_code=code))
     except ValidationError:
-        return f"{code!r} is not an HS-6 code; type it as 8452.90"
+        return malformed_code(code)
     except REFUSED as exc:
         return str(exc)
-    runner.queue_finer_codes(n, store, kb)
+    _, taric_only = steps_after_pick(store, store.get_line(n), "hs6")
+    runner.queue_finer_codes(n, store, kb, taric_only=taric_only)
     return None
 
 
@@ -394,8 +396,9 @@ def _confirm_cn8(store: Any, kb: Any, n: int, cn8: str) -> str | None:
         store.confirm_cn8(n, cn8)
     except REFUSED as exc:
         return str(exc)
-    if view.next_step(store, store.get_line(n)) == "TARIC step":
-        runner.queue_finer_codes(n, store, kb, taric_only=True)
+    steps = steps_after_pick(store, store.get_line(n), "cn8")
+    if steps is not None:
+        runner.queue_finer_codes(n, store, kb, taric_only=steps[1])
     return None
 
 
@@ -408,7 +411,7 @@ def _confirm_taric10(store: Any, n: int, code: str) -> str | None:
 
 
 def _accept_ready(store: Any, n: int) -> str | None:
-    return None if actions.accept_ready(store, [n]) else "the line is not ready to accept"
+    return None if actions.accept_ready(store, [n]) else NOT_READY
 
 
 def _ask_shipper(store: Any, n: int) -> str | None:
@@ -427,36 +430,35 @@ def _ask_for_taric(store: Any, n: int, tv: Any) -> str | None:
 Action = Callable[[], str | None]
 
 
+def _availability(store: Any, line: Any, status: view.LineStatus, code: str | None, form: str | None,
+                  picked: str | None, tv: Any):
+    """The rule of agent/decisions.py on this row and its picks (feature 035): what the two buttons do and why not."""
+    return availability(status.colour, status.kind, status.accepted, status.lock_reason, code=code,
+                        decided_hs6=store.decided_code(line)[0], form=form, picked=picked,
+                        decided_cn8=store.decided_cn8(line), decided_taric10=store.decided_taric10(line),
+                        has_taric_view=tv is not None)
+
+
 def _accept(store: Any, kb: Any, line: Any, status: view.LineStatus, code: str | None, form: str | None,
-            picked: str | None) -> tuple[str, Action | None, str | None]:
-    """"Accept": its label, what it writes, and why it is disabled. Another HS-6 is decided first; on the line's own
-    HS-6, the open pick is confirmed, or a Ready line accepted (FR-011)."""
+            picked: str | None, tv: Any) -> tuple[str, Action | None, str | None]:
+    """"Accept": its label, what it writes, and why it is disabled, from the rule. Another HS-6 is decided first; on
+    the line's own HS-6, the open pick is confirmed, or a Ready line accepted (FR-011)."""
     n = line.line_no
-    if status.colour == "red":
-        return "Accept", None, md_escape(status.lock_reason or "")
-    if code != store.decided_code(line)[0]:
-        return "Accept", lambda: _decide_hs6(store, kb, n, code or ""), None
-    changing = status.kind == "a_change"
-    if form == "cn8" and picked and not (changing and picked == store.decided_cn8(line)):
-        return "Accept", lambda: _confirm_cn8(store, kb, n, picked), None
-    if form == "taric10" and picked and not (changing and picked == store.decided_taric10(line)):
-        return "Accept", lambda: _confirm_taric10(store, n, picked), None
-    if changing and not status.accepted:
-        return "Accept", lambda: _accept_ready(store, n), None
-    if changing:
-        return "Accepted", None, "Accepted; pick another code to change it"
-    return "Accept", None, "Pick a code first"
+    a = _availability(store, line, status, code, form, picked, tv)
+    writes = {"decide_hs6": lambda: _decide_hs6(store, kb, n, code or ""),
+              "confirm_cn8": lambda: _confirm_cn8(store, kb, n, picked),
+              "confirm_taric10": lambda: _confirm_taric10(store, n, picked),
+              "accept_ready": lambda: _accept_ready(store, n)}
+    reason = md_escape(a.accept_reason or "") if status.colour == "red" else a.accept_reason
+    return a.accept_label, writes.get(a.accept_action), reason
 
 
-def _ask(store: Any, line: Any, status: view.LineStatus, form: str | None, tv: Any) -> tuple[Action | None, str | None]:
+def _ask(store: Any, line: Any, status: view.LineStatus, code: str | None, form: str | None, picked: str | None,
+         tv: Any) -> tuple[Action | None, str | None]:
     n = line.line_no
-    if status.kind == "c_failed":
-        return None, "The check failed: re-check the line first"
-    if status.colour == "red":
-        return None, "This line asks the shipper already"
-    if form == "taric10" and tv is not None:
-        return lambda: _ask_for_taric(store, n, tv), None
-    return lambda: _ask_shipper(store, n), None
+    a = _availability(store, line, status, code, form, picked, tv)
+    asks = {"ask_shipper": lambda: _ask_shipper(store, n), "ask_for_taric": lambda: _ask_for_taric(store, n, tv)}
+    return asks.get(a.ask_action), a.ask_reason
 
 
 def _decide(store: Any, kb: Any, line: Any, status: view.LineStatus, code: str | None, form: str | None,
@@ -464,8 +466,8 @@ def _decide(store: Any, kb: Any, line: Any, status: view.LineStatus, code: str |
     """"Accept" closes the line and leaves the later steps to a background job; "Ask shipper" keeps it open on its
     question. A refusal shows "Not confirmed: {reason}" and changes nothing."""
     n, vn = line.line_no, line.current.version_no
-    label, accept, accept_help = _accept(store, kb, line, status, code, form, picked)
-    ask, ask_help = _ask(store, line, status, form, tv)
+    label, accept, accept_help = _accept(store, kb, line, status, code, form, picked, tv)
+    ask, ask_help = _ask(store, line, status, code, form, picked, tv)
     a, b, _ = st.columns([1.2, 1.2, 3], vertical_alignment="center")
     reason = None
     if a.button(label, key=f"accept_{n}_{vn}", type="primary", width="stretch", disabled=accept is None,
