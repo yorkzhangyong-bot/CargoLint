@@ -44,7 +44,7 @@ change, with no page behaviour change.
 **Purpose**: the worktree's own environment, the read-only store and snapshot copies, the packages and the lock file
 (plan "Dependencies and how the API is started", "Environment"; research R-07, R-08, R-12)
 
-- [ ] T001 Create the worktree's environment: `python -m venv .venv`, then `.venv/Scripts/python -m pip install -e
+- [X] T001 Create the worktree's environment: `python -m venv .venv`, then `.venv/Scripts/python -m pip install -e
   ".[dev]"` in `C:\Users\Yong\orca\workspaces\CargoLint\035-api-layer` (`.venv/` is git-ignored; never use or change
   `C:\ai\CargoLint\.venv`); copy the main checkout's knowledge base and TARIC snapshot once, read only, as copies and
   not junctions: `cp -r /c/ai/CargoLint/store store` and `cp /c/ai/CargoLint/data/taric.jsonl data/taric.jsonl`
@@ -52,11 +52,13 @@ change, with no page behaviour change.
   written; building a knowledge base with `python -m rag.loader`, with or without `--demo`, is forbidden: it embeds
   through OpenRouter; building a TARIC snapshot with `--taric` is out of scope); run `.venv/Scripts/python -m pytest
   -q` on the unchanged branch and note the pass count as the starting point (spec FR-030, FR-031, FR-035)
-- [ ] T002 pyproject.toml: `dependencies` gains `fastapi==0.167.0`, `python-multipart==0.0.34` and `uvicorn==0.56.0`;
+- [X] T002 pyproject.toml: `dependencies` gains `fastapi==0.167.0`, `python-multipart==0.0.34` and `uvicorn==0.56.0`;
   the `dev` extra gains `httpx==0.29.0`; `[tool.setuptools] packages` gains `"api"`; reinstall with `pip install -e
   ".[dev]"`; regenerate the lock with `uv lock` and commit `uv.lock` (the QA workflows run `uv run --frozen`; httpx,
   uvicorn, python-multipart and starlette are in the lock already as transitive dependencies and are upgraded by the
-  pins: run the full suite afterwards to confirm); both files stay LF (plan Complexity Tracking; research R-07)
+  pins: run the full suite afterwards to confirm); both files stay LF (plan Complexity Tracking; research R-07).
+  Done 2026-12-11: the `"api"` entry of `[tool.setuptools] packages` lands with T023, when `api/__init__.py` exists
+  (an editable install refuses a listed package whose directory is missing)
 
 ---
 
@@ -73,7 +75,7 @@ passes unchanged at T019.
 
 ### Tests for the refactor (written first)
 
-- [ ] T003 [P] Tests in tests/unit/test_store.py, class `TestDeleteLine` (data-model.md §4): `delete_line(n)` sets
+- [X] T003 [P] Tests in tests/unit/test_store.py, class `TestDeleteLine` (data-model.md §4): `delete_line(n)` sets
   `deleted_at` once and returns the line; it records one `DecisionRecord` with `change=line_deleted`, `line_no`,
   `version_no` of the current version, `previous` the display text, `new` `None`, `actor` clerk, `note` "deleted by
   clerk"; `store.lines` no longer lists the line while `shipment.lines` keeps it; `get_line(n)` raises `KeyError`
@@ -82,7 +84,7 @@ passes unchanged at T019.
   on the shipment names neither the deleted line's text nor its number in the "lines needing action" block and not
   as the selected line; a line added afterwards gets `len(shipment.lines) + 1`, never the deleted number; the other
   lines' versions, routes and records are untouched (spec FR-018, SC-008)
-- [ ] T004 [P] Tests in a new tests/unit/test_open_shipment.py for `agent.agent.open_shipment(store, *, reference="",
+- [X] T004 [P] Tests in a new tests/unit/test_open_shipment.py for `agent.agent.open_shipment(store, *, reference="",
   threshold, hybrid, origin, session_usage=None)` (data-model.md §7; research R-10), on `LineStore(backend={},
   index=small_index)`: with no shipment open it creates one with the reference, the threshold, the hybrid switch,
   `hs6_override_min` `OVERRIDE_MIN` when `get_settings().hs6_override` is on and `None` when off (monkeypatch
@@ -100,7 +102,7 @@ passes unchanged at T019.
   `test_a_dropped_file_starts_nothing_until_check_all_lines`, `test_the_upload_tab_waits_while_any_job_runs`;
   tests/ui/test_admin_page.py `test_rules_start_at_85_and_on_even_when_admin_opens_first`, `test_cost`;
   tests/integration/test_upload_flow.py (spec FR-030)
-- [ ] T005 [P] Tests in a new tests/integration/test_apply_reply_line.py for `agent.agent.apply_reply_line(store, kb,
+- [X] T005 [P] Tests in a new tests/integration/test_apply_reply_line.py for `agent.agent.apply_reply_line(store, kb,
   line_no, reply_ref)` (data-model.md §7; research R-03), offline with `tests.ui.harness.make_kb()`,
   `harness.store_with("sent", "review", "ready")` and `harness.fake_client()` installed through `set_client_factory`
   (the recorded `ExtractOut` entries of tests/fixtures/recorded/ExtractOut.json, "steel bobbin cases for industrial
@@ -115,7 +117,7 @@ passes unchanged at T019.
   key of the `JudgementOut` call) stores the reply version and the check fails that line only through `run_per_line`
   (status failed, the others untouched); no agent turn: no `ScriptedChatModel` is installed and the chat-model
   factory is never called (spec FR-017)
-- [ ] T006 [P] Tests in a new tests/unit/test_jobs_rules.py for the queue rules moved into ui/jobs.py (data-model.md
+- [X] T006 [P] Tests in a new tests/unit/test_jobs_rules.py for the queue rules moved into ui/jobs.py (data-model.md
   §5, §7; research R-05): `jobs.activity` and `jobs.fail_pending` give what `runner.activity` and
   `runner.fail_pending` give today (the same calls as tests/unit/test_runner.py's first four tests), and
   `runner.activity is jobs.activity`; `jobs.error_text(job)` reads the sentences of contracts/api.md §4 for a check,
@@ -137,7 +139,7 @@ passes unchanged at T019.
   `test_a_single_line_joins_the_open_shipment_or_waits_in_the_queue`, `test_the_upload_tab_waits_while_any_job_runs`,
   `test_recheck_with_no_job_running`, `test_recheck_while_a_job_runs_waits_as_data`, `test_a_recheck_changes_only_its_row`,
   `test_accept_returns_at_once_and_the_later_steps_run_in_the_background` (spec FR-007, FR-009, FR-030)
-- [ ] T007 [P] Tests in a new tests/unit/test_decisions.py for `agent.decisions` (data-model.md §7, §8; research R-14,
+- [X] T007 [P] Tests in a new tests/unit/test_decisions.py for `agent.decisions` (data-model.md §7, §8; research R-14,
   R-15): `availability(...)`, one case per row of the rule's table and per harness state, on plain values: a red line
   (`colour` red, states `ics2_term`, `firm_stop_word`, `vague_close`, `unreadable`, `cn8_question`, `sent`,
   `taric_question`, `failed`) has Accept unavailable with its `lock_reason` and Ask unavailable with "The check
@@ -169,7 +171,7 @@ passes unchanged at T019.
   `test_ask_shipper_adds_the_line_to_the_draft`; tests/ui/test_response_time.py `test_accept_an_hs6_picked_and_typed`,
   `test_accept_a_subdivision_and_ask_the_shipper`, `test_repick_a_taric10_on_an_accepted_line`,
   `test_accept_all_ready`; tests/unit/test_view.py `test_next_step` (spec FR-013, FR-014, FR-015)
-- [ ] T008 [P] Tests in a new tests/unit/test_origin_change.py for `agent.agent.check_origin` and
+- [X] T008 [P] Tests in a new tests/unit/test_origin_change.py for `agent.agent.check_origin` and
   `agent.agent.change_origin(store, kb, value, kept)` (data-model.md §7; research R-15), on `harness.make_kb("sample")`
   and `harness.sample_store`: `check_origin(" us ")` gives `"US"` and `check_origin("USA")` raises `ValueError("the
   origin must be two letters, such as CN or US, not 'USA'")`, the store's message; with a shipment, `US` re-applies
@@ -181,7 +183,7 @@ passes unchanged at T019.
   `test_with_no_shipment_the_origin_is_kept_for_every_new_shipment`, `test_the_origin_stays_across_pages` of
   tests/ui/test_main_page.py and `test_change_the_origin` of tests/ui/test_response_time.py as the page tests that
   must pass unchanged (spec FR-019, FR-005)
-- [ ] T009 [P] Tests in tests/unit/test_view.py for the moved display helpers and texts (data-model.md §7), on the
+- [X] T009 [P] Tests in tests/unit/test_view.py for the moved display helpers and texts (data-model.md §7), on the
   harness states: `view.block4_plan(store, line, status, code, change_level)` on each state gives the form and the
   switches the page renders today (`a_hs6`: no form, the CN-8 lines and the follow caption; `a_cn8`: form `cn8`; `b`:
   form `taric10`; `a_change` with `change_level` `None`: the decided line and the tariff box, with "CN-8": form `cn8`
@@ -214,7 +216,7 @@ passes unchanged at T019.
   (`test_quality` included) and tests/ui/test_response_time.py `test_accept_an_hs6_picked_and_typed`,
   `test_accept_a_subdivision_and_ask_the_shipper` as the page tests that must pass unchanged (spec FR-011, FR-013,
   FR-014, FR-016, FR-023, FR-025, FR-026)
-- [ ] T010 [P] Tests in tests/unit/test_loader.py for `rag.loader.load_knowledge_base(settings, progress=None)`
+- [X] T010 [P] Tests in tests/unit/test_loader.py for `rag.loader.load_knowledge_base(settings, progress=None)`
   (data-model.md §7; research R-09), with `rag.loader.open_knowledge_base`, `rag.refresh.fetch_releases`,
   `rag.refresh.releases_needed`, `rag.demo_store.fetch_demo_store` and `rag.demo_store.demo_store_needed`
   monkeypatched on their modules to record their calls (the function must reach the two fetchers through their
@@ -225,7 +227,7 @@ passes unchanged at T019.
   line of app.py is written and the demo store is ignored; with nothing to fetch, `open_knowledge_base` alone;
   `progress` defaults to a null context; a `RefreshError` propagates; the docstring names
   tests/ui/test_app_navigation.py as the page test that must pass unchanged (spec FR-030, FR-002)
-- [ ] T011 [P] Tests in tests/unit/test_runner.py for the `reply_line` kind and tests in tests/unit/test_settings.py for
+- [X] T011 [P] Tests in tests/unit/test_runner.py for the `reply_line` kind and tests in tests/unit/test_settings.py for
   the two caps and the gate: `runner.activity(job("reply_line", line_no=3), [], 3) == "running"` and `None` for
   another line; `jobs.running_label` on a running `reply_line` job with `line_no` 3 reads "Re-checking line 3 from the
   shipper's reply… · {s} s" and `jobs.finish_label` "Line 3 updated from the shipper's reply · {s} s"; `jobs.run_job`
