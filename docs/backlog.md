@@ -130,3 +130,9 @@ Items 27–32 come from feature 026 (2026-12-10); number 26 is the feature itsel
     - **Prerequisite for the Shipments page.** That page needs accounts; item 33 leaves it out of its first version.
     - **GDPR.** Accounts store personal data; they are hosted in the EU, as item 14 plans.
     - **Needs a constitution amendment.** "Out of scope for the MVP" forbids accounts and multi-user access (`.specify/memory/constitution.md:239`); amend it through `/speckit-constitution`.
+
+Items 36 and 37 come from the spec review of feature 035 (2026-12-11); number 35 is the feature itself.
+
+36. **The shared tool context.** `tools/common.py` keeps the tool context in a module global (`_ctx`), which `run_turn` sets (`agent/agent.py`, `set_context`) and all seven tool wrappers read through `get_context()`. Two agent turns at the same time, from two Streamlit sessions today or two API sessions, can act on each other's store and file references: wrong lines checked, codes written into the other client's shipment. Make the context per run, tests first. Required before item 5's public demo, since two Streamlit sessions can race today. Feature 035 serialises check jobs in the API as a stopgap (at most one check job per process); this item removes that process-wide check slot once the context is per run.
+
+37. **Fence the file-name reference.** The shipment reference, the uploaded file's stem, reaches the agent's check message ("Check the packing list for {reference}.") and `agent/prompts.build_context` ("CONTEXT for shipment ...") without a data fence, on the page and in the API, which at stage 1 sends the same message and context as the page. Fence it in `agent/` for both paths, with its own evaluation, since it changes the prompt. The evaluation is paid: it needs the author's approval and an estimate first, as items 22 and 25 do.
