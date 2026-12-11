@@ -1053,3 +1053,8 @@ def replace_question(name: str) -> str:
     """The question "Check all lines" asks on an open shipment (from ui/upload._replace_prompt); the page passes the
     escaped file name, the API the name as it is."""
     return f"A checked shipment is open. Replace it with {name}? Results, counts and cost reset."
+
+
+def origin_not_changed(error: str) -> str:
+    """The note of a refused origin (from ui/main_page._origin_changed)."""
+    return f"Origin not changed: {error}"

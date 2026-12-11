@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -17,7 +18,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from agent.config import MAX_TOOL_CALLS, OVERRIDE_MIN, ROOT, get_settings
 from agent.llm import get_chat_model, get_client, load_prices, usage_from_tokens
 from agent.prompts import SYSTEM_PROMPT, build_context
-from agent.schemas import CheckRun, CheckStep, LineStatus, Shipment, Usage, now
+from agent.schemas import ORIGIN_PATTERN, CheckRun, CheckStep, LineStatus, Shipment, Usage, now
 from tools import TOOLS, load_all
 from tools.common import ToolContext, set_context
 
@@ -428,3 +429,33 @@ def apply_reply_line(store: Any, kb: Any, line_no: int, reply_ref: str) -> str:
     if out.contradiction_note:
         summary += f"; contradiction: {out.contradiction_note}"
     return summary
+
+
+# --------------------------------------------------------------------------- feature 035: the origin rule (from ui/main_page.py)
+def check_origin(value: str) -> str:
+    """The origin as the store takes it: two letters after upper-casing, else the store's own refusal (ValueError with
+    its message). Used with no shipment open, where the store cannot check it (research R-15)."""
+    text = (value or "").strip().upper()
+    if re.fullmatch(ORIGIN_PATTERN, text) is None:
+        raise ValueError(f"the origin must be two letters, such as CN or US, not {value!r}")
+    return text
+
+
+@dataclass(frozen=True)
+class OriginChange:
+    kept: str                  # the origin kept for the next shipment after the change
+    message: str | None        # apply_taric_origin's message when a shipment's origin changed
+    error: str | None          # why the value was refused; the origin and the kept value are unchanged then
+
+
+def change_origin(store: Any, kb: Any, value: str, kept: str) -> OriginChange:
+    """The Origin box's rule (from ui/main_page._origin_changed): with a shipment open, the TARIC rules are re-applied
+    with no model call and the shipment's origin becomes the kept value; without one, a valid value is kept for the
+    next shipment. A refused value leaves both as they are and carries the reason."""
+    try:
+        if store.has_shipment():
+            message = apply_taric_origin(store, kb, value)
+            return OriginChange(store.shipment.taric_origin, message, None)
+        return OriginChange(check_origin(value), None, None)
+    except ValueError as exc:
+        return OriginChange(store.shipment.taric_origin if store.has_shipment() else kept, None, str(exc))
