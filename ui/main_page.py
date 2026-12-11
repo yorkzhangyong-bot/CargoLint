@@ -13,7 +13,7 @@ import streamlit as st
 from agent.agent import apply_taric_origin
 from agent.config import MAX_DESC_CHARS
 from agent.schemas import ORIGIN_PATTERN
-from ui import actions, expand, runner, shipper_email, table, theme, upload, view
+from ui import actions, expand, jobs, runner, shipper_email, table, theme, upload, view
 
 WAIT = view.WAIT                 # feature 035: the text lives in the view
 WAITS = "Waits for the running check"
@@ -106,8 +106,7 @@ def _open_typed_line(job: Any) -> None:
 
 # --------------------------------------------------------------------------- status line (FR-007, D10)
 def _checking() -> bool:
-    job = runner.current_job()
-    return job is not None and not job.done and job.kind == "check"
+    return jobs.is_checking(runner.current_job())
 
 
 def _status(store: Any, s: view.Summary, messages: list[tuple[str, str]]) -> None:
