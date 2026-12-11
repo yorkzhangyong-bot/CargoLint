@@ -1,20 +1,22 @@
 """The application factory (feature 035; research R-06, R-09, R-17, R-20): the knowledge base loaded once per process
-in the lifespan through rag.loader.load_knowledge_base, the session registry, the gate on every route, the body limit,
+in the lifespan through rag.loader.load_knowledge_base, the session registry, the gate on every path, the body limit,
 the documentation pages off with the schema behind the gate, and the scrub of the two secret values from every
-response body and every log record of the process."""
+response body and header and every log record of the process."""
 from __future__ import annotations
 
 import json
 import logging
 import traceback
+from collections.abc import Mapping
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Callable
+from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, Request
 
 from agent.config import MAX_JSON_BYTES, get_settings
 from api import routes
-from api.auth import advance_check_slot, require_password
+from api.auth import PasswordGate, advance_check_slot
 from api.schemas import Detail, Health
 from api.sessions import Registry
 from ui import view
@@ -26,13 +28,14 @@ MISSING_KEY = ("OPENROUTER_API_KEY is not set. Set it as an operating-system env
 
 # --------------------------------------------------------------------------- the scrub (research R-20)
 def _secret_forms() -> list[str]:
-    """The two secret values in their raw, JSON-escaped and CSV-quoted forms, longest first, empty values skipped."""
+    """The two secret values in their raw, JSON-escaped, CSV-quoted and percent-encoded forms, longest first, empty
+    values skipped."""
     settings = get_settings()
     forms: set[str] = set()
     for value in (settings.api_key or "", settings.app_password or ""):
         if not value:
             continue
-        forms.update({value, json.dumps(value, ensure_ascii=False)[1:-1], value.replace('"', '""')})
+        forms.update({value, json.dumps(value, ensure_ascii=False)[1:-1], value.replace('"', '""'), quote(value, safe="")})
     return sorted(forms, key=len, reverse=True)
 
 
@@ -49,9 +52,17 @@ def scrub_bytes(body: bytes) -> bytes:
     return body if scrubbed == text else scrubbed.encode("utf-8", errors="surrogateescape")
 
 
+def scrub_header(value: bytes) -> bytes:
+    """A header value (latin-1, as HTTP carries it): the download's file name holds a client's reference."""
+    text = value.decode("latin-1")
+    scrubbed = scrub(text)
+    return value if scrubbed == text else scrubbed.encode("latin-1", errors="replace")
+
+
 class ScrubBody:
-    """A pure ASGI middleware: every response body the API sends, JSON and CSV alike and whatever wrote the text, is
-    buffered, scrubbed and sent with its new length. The API streams nothing."""
+    """A pure ASGI middleware: every response the API sends, JSON and CSV alike and whatever wrote the text, has its
+    headers scrubbed and its body buffered, scrubbed and sent with its new length (a response that declared no
+    length, a 204, keeps none). The API streams nothing."""
 
     def __init__(self, app: Any) -> None:
         self.app = app
@@ -60,22 +71,23 @@ class ScrubBody:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        start: dict | None = None
+        start: dict = {"type": "http.response.start", "status": 200, "headers": []}
         body = bytearray()
 
         async def send_scrubbed(message: dict) -> None:
             nonlocal start
             if message["type"] == "http.response.start":
-                start = message
+                start = {**message, "headers": [(k, scrub_header(v)) for k, v in message.get("headers", [])]}
                 return
             if message["type"] == "http.response.body":
                 body.extend(message.get("body", b""))
                 if message.get("more_body"):
                     return
                 scrubbed = scrub_bytes(bytes(body))
-                headers = [(k, v) for k, v in (start or {}).get("headers", []) if k.lower() != b"content-length"]
-                headers.append((b"content-length", str(len(scrubbed)).encode()))
-                await send({**(start or {"type": "http.response.start", "status": 200}), "headers": headers})
+                headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
+                if len(headers) != len(start["headers"]):
+                    headers.append((b"content-length", str(len(scrubbed)).encode()))
+                await send({**start, "headers": headers})
                 await send({"type": "http.response.body", "body": scrubbed, "more_body": False})
                 return
             await send(message)
@@ -86,11 +98,36 @@ class ScrubBody:
 _original_factory: Callable | None = None
 
 
+def _message_of(record: logging.LogRecord) -> str:
+    try:
+        return record.getMessage()
+    except Exception:  # noqa: BLE001 - a bad format string must not break logging
+        return str(record.msg)
+
+
+def _scrub_record(record: logging.LogRecord) -> None:
+    """When the formatted message holds a value: the message and the string arguments are scrubbed in place, the
+    arguments' number kept (uvicorn's access formatter unpacks five of its own records' arguments); only a value that
+    remains, inside a non-string argument, flattens the record to the scrubbed text with no arguments."""
+    message = _message_of(record)
+    if scrub(message) == message:
+        return
+    args = record.args
+    if isinstance(args, tuple):
+        record.args = tuple(scrub(a) if isinstance(a, str) else a for a in args)
+    elif isinstance(args, Mapping):
+        record.args = {k: scrub(v) if isinstance(v, str) else v for k, v in args.items()}
+    if isinstance(record.msg, str):
+        record.msg = scrub(record.msg)
+    remaining = _message_of(record)
+    if scrub(remaining) != remaining:
+        record.msg, record.args = scrub(remaining), ()
+
+
 def install_log_scrub() -> None:
     """Wraps the log record factory of the process, once: each record's message is formatted first and scrubbed; when a
-    value was found, the scrubbed text replaces the message with no arguments left, and a traceback holding a value is
-    scrubbed into `exc_text`, so no handler ever sees a value. A clean record keeps its arguments: uvicorn's access
-    formatter reads the arguments of its own records."""
+    value was found, the message and the arguments are scrubbed in place (`_scrub_record`), and a traceback holding a
+    value is scrubbed into `exc_text`, so no handler ever sees a value. A clean record is left as it is."""
     global _original_factory
     current = logging.getLogRecordFactory()
     if getattr(current, "_cargolint_scrub", False):
@@ -99,14 +136,7 @@ def install_log_scrub() -> None:
 
     def factory(*args: Any, **kwargs: Any) -> logging.LogRecord:
         record = current(*args, **kwargs)
-        try:
-            message = record.getMessage()
-        except Exception:  # noqa: BLE001 - a bad format string must not break logging
-            message = str(record.msg)
-        scrubbed = scrub(message)
-        if scrubbed != message:
-            record.msg = scrubbed
-            record.args = ()
+        _scrub_record(record)
         if record.exc_info:
             text = "".join(traceback.format_exception(*record.exc_info))
             cleaned = scrub(text)
@@ -151,8 +181,9 @@ def create_app(kb: Any = None) -> FastAPI:
 
     app = FastAPI(title="CargoLint API", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None,
                   max_body_size=MAX_JSON_BYTES, responses={"4XX": {"model": Detail, "description": "a refusal (contracts/api.md §1)"}},
-                  dependencies=[Depends(require_password), Depends(advance_check_slot)])
+                  dependencies=[Depends(advance_check_slot)])
     app.add_middleware(ScrubBody)
+    app.add_middleware(PasswordGate)         # added last: the outermost user middleware, before routing and the body
 
     @app.get("/health", response_model=Health)
     def health(request: Request) -> dict:

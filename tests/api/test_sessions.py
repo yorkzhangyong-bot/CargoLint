@@ -61,7 +61,8 @@ def test_no_route_carries_the_session_in_its_path(app):
 
 
 def test_a_session_is_dropped(client, session):
-    assert client.delete("/session", headers=session).status_code == 204
+    dropped = client.delete("/session", headers=session)
+    assert dropped.status_code == 204 and "content-length" not in dropped.headers          # RFC 9110 §8.6
     assert client.get("/session", headers=session).status_code == 404
     assert client.get("/health").json()["sessions"] == 0
 
@@ -102,6 +103,31 @@ def test_with_the_gate_set_every_request_needs_the_password(client, gate, method
     right = client.request(method, path, headers={**headers, PASSWORD: 'demo"pass\\word'})
     assert right.status_code in (200, 201), right.text
     assert 'demo"pass' not in right.text and "pass\\\\word" not in right.text
+
+
+def test_the_gate_refuses_before_routing_and_before_the_body_is_read(client, gate):
+    from agent.config import MAX_FILE_BYTES, MULTIPART_ALLOWANCE_BYTES
+
+    gate("demo-pass")
+    right = {PASSWORD: "demo-pass"}
+    cases = [
+        ("a malformed body", lambda h: client.post("/session/checks/text", headers={**h, "Content-Type": "application/json"},
+                                                   content=b'{"descriptions": [')),
+        ("an unknown path", lambda h: client.get("/nothing", headers=h)),
+        ("a wrong method", lambda h: client.patch("/session", headers=h)),
+        ("the docs", lambda h: client.get("/docs", headers=h)),
+        ("no session", lambda h: client.get("/session", headers=h)),
+    ]
+    for name, call in cases:
+        refused = call({})
+        assert (refused.status_code, refused.json()) == (401, {"detail": "Wrong password."}), name
+    assert [call(right).status_code for _, call in cases] == [422, 404, 405, 404, 404]
+    boundary = "cargolint035gate"
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"big.xlsx\"\r\n"
+            f"Content-Type: application/octet-stream\r\n\r\n").encode() + b"0" * (MAX_FILE_BYTES + MULTIPART_ALLOWANCE_BYTES + 1)
+    chunks = (body[i:i + 1_000_000] for i in range(0, len(body), 1_000_000))                 # chunked: no Content-Length
+    unread = client.post("/session/checks/file", headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}, content=chunks)
+    assert (unread.status_code, unread.json()) == (401, {"detail": "Wrong password."})      # refused before the limit counts
 
 
 def test_without_the_gate_no_header_is_needed(client, gate):
@@ -175,6 +201,30 @@ def test_the_secrets_never_reach_a_response_or_a_log_record(client, secrets, cap
         _assert_clean(record.exc_text or "")
     assert any("[redacted]" in r.getMessage() for r in caplog.records)
 
+
+def test_a_uvicorn_access_record_holding_a_value_is_scrubbed_and_still_formats(client, secrets):
+    """The access formatter unpacks five arguments of its own records: the scrub keeps their number (round 1, finding 7)."""
+    from uvicorn.logging import AccessFormatter
+
+    log = logging.getLogger("uvicorn.access")
+    args = ("127.0.0.1:50000", "GET", f"/session/email?lang={KEY}", "1.1", 404)
+    record = log.makeRecord(log.name, logging.INFO, __file__, 1, '%s - "%s %s HTTP/%s" %d', args, None)
+    assert len(record.args) == 5
+    text = AccessFormatter(fmt='%(client_addr)s - "%(request_line)s" %(status_code)s', use_colors=False).format(record)
+    assert text == '127.0.0.1:50000 - "GET /session/email?lang=[redacted] HTTP/1.1" 404 Not Found'
+    _assert_clean(text)
+    flat = log.makeRecord(log.name, logging.WARNING, __file__, 1, "failed: %s", (RuntimeError(f"the key {KEY}"),), None)
+    assert flat.args == () and flat.getMessage() == "failed: the key [redacted]"    # a value inside a non-string argument
+
+
+def test_a_file_name_holding_a_value_is_scrubbed_from_the_download_header(client, session, planted, gate):
+    store, _ = planted("review")
+    store.shipment.reference = "PL_pa$$word"
+    gate("pa$$word")
+    response = client.get("/session/export.csv", headers={**session, PASSWORD: "pa$$word"})
+    header = response.headers["content-disposition"]
+    assert response.status_code == 200 and "pa$$word" not in header and "pa%24%24word" not in header   # raw and percent-encoded
+    assert header.count("[redacted]") == 2 and header.startswith('attachment; filename="cargolint_PL_[redacted]_')
 
 
 def test_the_secrets_never_reach_the_detail_the_exports_or_a_failed_job(client, secrets, kb, caplog, monkeypatch):

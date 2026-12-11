@@ -16,17 +16,21 @@ API carries of its own"). `{…}` marks a value.
 - **The gate**: when `CARGOLINT_APP_PASSWORD` is set, every request, `/health` and `/openapi.json` included, carries
   `X-CargoLint-Password: {password}`; a missing or wrong header is `401 {"detail": "Wrong password."}`
   (`agent.config.WRONG_PASSWORD`, the page's text, the same for both cases). The comparison is
-  `agent.config.password_matches`. When the variable is unset or empty, no header is needed. `/docs` and `/redoc` do
-  not exist (404): the interface serves no HTML or JavaScript.
+  `agent.config.password_matches`. The gate is a pure ASGI middleware, the outermost, so it answers on every path
+  before routing and before the body is read: an unknown path, a wrong method, `/docs`, a malformed body and a
+  chunked body over the limit are 401 without the header, and 404, 405, 404, 422 and 413 with it; only a declared
+  `Content-Length` over the limit is FastAPI's 413 first. When the variable is unset or empty, no header is needed.
+  `/docs` and `/redoc` do not exist (404): the interface serves no HTML or JavaScript.
 - **Body limits** (research R-17): FastAPI's `max_body_size`, `MAX_JSON_BYTES` on the app and `MAX_FILE_BYTES +
   MULTIPART_ALLOWANCE_BYTES` on `checks/file` (`checks/sample` takes a small JSON body and stays under the app's
   limit), counted as the body is read, with or without `Content-Length`; a body over the limit is FastAPI's `413` as
   the limit is passed.
 - **The scrub** (research R-20): one response middleware scrubs every body the API sends, JSON and CSV alike and
   whatever wrote the text (a job's error, a line's error reason, a CN-8 error, a TARIC suggestion error, a note
-  column), and one log record factory scrubs every log record of the process: the values of `OPENROUTER_API_KEY`
-  and `CARGOLINT_APP_PASSWORD`, in their raw, JSON-escaped and CSV-quoted forms, become `[redacted]`. No route scrubs
-  on its own.
+  column), and every response header (the download's file name carries the client's reference), and one log record
+  factory scrubs every log record of the process: the values of `OPENROUTER_API_KEY` and `CARGOLINT_APP_PASSWORD`,
+  in their raw, JSON-escaped, CSV-quoted and percent-encoded forms, become `[redacted]`. A response that declared
+  no length (the `204` of `DELETE /session`) is sent without `Content-Length`. No route scrubs on its own.
 - **Errors**: `{"detail": "{reason}"}`. `404` an unknown session, line or job (`"session not found"`, `"line {n} not
   found"`, `"job not found"`); `400` an input the existing checks refuse (the parser's message, an empty description, a
   text over its cap, a refused origin with the store's reason); `409` a conflict with the session's state (a job covers

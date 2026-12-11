@@ -60,7 +60,8 @@ its own. The Streamlit app is unchanged in behaviour and stays the product.
   at stage 1 (the verdict below).
 - **The password gate** (research R-06): when `CARGOLINT_APP_PASSWORD` is set, every request needs it in the
   `X-CargoLint-Password` header, compared by the moved `agent.config.password_matches` as `app.password_ok` compares
-  it; the interface's own documentation pages are off and its schema is one gated route.
+  it, in a pure ASGI middleware that answers on every path before routing and before the body is read; the
+  interface's own documentation pages are off and its schema is one gated route.
 - **Offline tests for every endpoint** (`tests/api/`): FastAPI's `TestClient` over an app built with the page
   harness's knowledge base, seeded stores and `ModelGuard` (recorded outputs, scripted agent); the end-to-end test
   drives `data/samples/sample_packing_list.xlsx` through the API as a real job and compares every line with the
@@ -250,13 +251,19 @@ After the refactor, every rule and page text comes from a Streamlit-free functio
   alike and whatever wrote the text (a tool's error reason stored on a line included), and one log record factory
   scrubs every log record of the process, installed once per process in the lifespan's start-up (idempotent: a scrub
   wrapper is never wrapped twice) and removed at its shutdown, which restores the original factory; the factory
-  formats each record's message first (`record.getMessage()`), scrubs the result and, when a value was found, stores
-  it as `record.msg` with `record.args = ()` (a clean record keeps its arguments: uvicorn's access formatter reads the
-  arguments of its own records); both replace the values of `OPENROUTER_API_KEY` and `CARGOLINT_APP_PASSWORD` (read by name from
-  the settings), in their raw, JSON-escaped and CSV-quoted forms, with `[redacted]` through `scrub(text)`; no route
-  scrubs on its own; `ui/jobs.py`, the tools and the store are not changed.
-- **The gate and the session header** (`api/auth.py`): two FastAPI dependencies, the first on
-  `agent.config.password_matches` and `WRONG_PASSWORD`.
+  formats each record's message first (`record.getMessage()`), scrubs the result and, when a value was found, scrubs
+  the message and the string arguments in place, their number kept (uvicorn's access formatter unpacks five
+  arguments of its own records), and flattens the record to the scrubbed text with no arguments only when a value
+  remains inside a non-string argument (a clean record is left as it is); the response middleware scrubs the
+  headers too (the download's file name carries the client's reference) and keeps `Content-Length` off a response
+  that declared none, the 204; both replace the values of `OPENROUTER_API_KEY` and `CARGOLINT_APP_PASSWORD` (read by name from
+  the settings), in their raw, JSON-escaped, CSV-quoted and percent-encoded forms, with `[redacted]` through
+  `scrub(text)`; no route scrubs on its own; `ui/jobs.py`, the tools and the store are not changed.
+- **The gate and the session header** (`api/auth.py`): the gate a pure ASGI middleware (`PasswordGate`), the
+  outermost user middleware, on `agent.config.password_matches` and `WRONG_PASSWORD`, so that an unknown path, a
+  wrong method, `/docs`, a malformed body and a chunked body over the limit are refused with 401 before routing and
+  before the body is read (FastAPI's body-limit middleware sits outside it: a declared `Content-Length` over the
+  limit stays a 413); the session header a FastAPI dependency.
 - **Request validation and the mapping** (`api/schemas.py`, `api/views.py`, `api/routes/`): Pydantic models for
   every request and response, the detail assembled from the view's rows, the request's `(level, code)` mapped onto
   the availability rule's inputs, with the offered levels from `agent.decisions.offered_levels` and the default pick
@@ -505,8 +512,8 @@ specs/035-api-layer/
 api/
 ├── __init__.py
 ├── __main__.py              # python -m api: uvicorn on 127.0.0.1:8000 with the factory
-├── app.py                   # create_app(kb=None): the FastAPI app (docs off, max_body_size), the lifespan that loads the knowledge base and installs the log record factory (removed at shutdown), the scrub middleware, the routers, the gated /openapi.json
-├── auth.py                  # the X-CargoLint-Password dependency (agent.config.password_matches; no gate when the variable is unset) and the X-CargoLint-Session dependency
+├── app.py                   # create_app(kb=None): the FastAPI app (docs off, max_body_size), the lifespan that loads the knowledge base and installs the log record factory (removed at shutdown), the scrub middleware and the gate middleware outside it, the routers, the gated /openapi.json
+├── auth.py                  # the X-CargoLint-Password gate, a pure ASGI middleware (agent.config.password_matches; no gate when the variable is unset), and the X-CargoLint-Session dependency
 ├── sessions.py              # the registry; Session; the process-wide check slot with its claim, its hand-over and the lock order; open_for_session; the finishing step over ui.jobs' rules
 ├── schemas.py               # Pydantic request and response models (contracts/api.md)
 ├── views.py                 # the list row and the four-block detail assembled from ui.view, ui.shipper_email, agent.line_taric_view, agent.decisions
