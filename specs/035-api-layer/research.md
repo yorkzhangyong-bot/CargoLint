@@ -144,6 +144,14 @@ documented rather than moved); when unset there is no gate. The app is created w
 `X-CargoLint-Password` declared as an `APIKeyHeader` security scheme (`auto_error=False`, an app-level dependency
 that enforces nothing) so the frontend's builder learns the header from the schema (round 2 of the code, finding 3).
 
+**The host** (the author's decision on feature PR #30, 2026-12-11; the review of round 1 of the code, finding 15,
+point 4): Starlette's `TrustedHostMiddleware` with `allowed_hosts=["127.0.0.1", "localhost"]`, added last so it is
+the outermost user middleware; a request with any other `Host`, with or without a port, is refused with Starlette's
+own 400 (`Invalid host header`, no secret in it) before the gate, the scrub and routing. The API binds 127.0.0.1
+(FR-036), but with the gate unset a page in the clerk's browser could reach it through DNS rebinding and start paid
+checks; the host check closes that. Only those two hosts: the TestClient's default `testserver` is not allowed, so
+the test clients carry the base URL `http://127.0.0.1:8000` (spec FR-037).
+
 **Rationale**: feature 011's gate protects the demo; the API would otherwise be an open door beside it. A header, not
 a query string, keeps the password out of URLs and access logs. The settings keep the value out of reprs
 (`field(default="", repr=False)`), and the API never echoes it. The comparison and the text move out of `app.py` so

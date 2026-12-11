@@ -39,11 +39,12 @@ def app(kb):
 
 @pytest.fixture
 def client(app):
-    """The test client over the app's lifespan; the log record factory the start-up installs is gone afterwards."""
+    """The test client over the app's lifespan, on an allowed host (the default `testserver` is refused, FR-037); the
+    log record factory the start-up installs is gone afterwards."""
     from fastapi.testclient import TestClient
 
     before = logging.getLogRecordFactory()
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1:8000") as client:
         yield client
     assert logging.getLogRecordFactory() is before
 

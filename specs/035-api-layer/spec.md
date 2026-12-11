@@ -608,6 +608,9 @@ process that imports the API's application and finds Streamlit never loaded.
   copied beside the store, so the TARIC step runs as it does on the page.
 - **FR-036**: The API MUST bind 127.0.0.1 on port 8000 at stage 1, with no setting (the author's answer of
   2026-12-11), checked by a test of its start command.
+- **FR-037**: The API MUST refuse a request whose `Host` header is not `127.0.0.1` or `localhost`, with or without a
+  port, with a `400` before the password gate, the scrub and routing, so that a page in the clerk's browser cannot
+  reach the API through DNS rebinding (the author's decision on the feature pull request, 2026-12-11).
 
 ### Key Entities
 

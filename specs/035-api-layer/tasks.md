@@ -805,6 +805,14 @@ to FR-035).
   the actual cost (the shipment's cost from `GET /session/cost` and the key's usage difference, the embedding
   remainder included) in the pull request and in traceability.md; on a guard stop, report the spend and stop (spec
   FR-035, SC-011)
+- [X] T052 [US6] The host check (the author's decision on feature PR #30, 2026-12-11; spec FR-037): Starlette's
+  `TrustedHostMiddleware` with `allowed_hosts=["127.0.0.1", "localhost"]` added last in `api/app.py`, the outermost
+  user middleware, so a request with any other `Host` is refused with Starlette's own 400 before the gate, the scrub
+  and routing; the test first, `tests/api/test_sessions.py::test_a_request_with_another_host_is_refused_before_the_gate`
+  (`Host: evil.example` refused with and without the gate; 127.0.0.1 and localhost with and without a port pass); the
+  test clients of tests/api/conftest.py and tests/live/test_api_smoke.py carry the base URL `http://127.0.0.1:8000`
+  (the TestClient's default `testserver` is refused and not allowed); contracts/api.md §1, plan.md and research.md
+  R-06 updated (spec FR-037)
 
 ---
 
@@ -897,6 +905,7 @@ Phase 9: T044 (test_guardrails.py), T045 (README.md, docs/backlog.md, docs/qa-pl
 | FR-034 | T021, T025, T045 |
 | FR-035 | T001, T046, T049, T050, T051 |
 | FR-036 | T020, T024 |
+| FR-037 | T052 |
 
 Success criteria: SC-001 T047; SC-002 T031; SC-003 T044; SC-004 T019, T047; SC-005 T029; SC-006 T044; SC-007 T020,
 T024, T026; SC-008 T003, T038; SC-009 T019, T021, T025; SC-010 T046, T047, T050; SC-011 T049, T050, T051; SC-012 T022,

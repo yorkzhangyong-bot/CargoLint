@@ -25,6 +25,11 @@ API carries of its own"). `{…}` marks a value.
   is declared in the schema as the API-key security scheme `password` on every operation, for documentation only:
   it enforces nothing, the middleware is the gate. When the variable is unset or empty, no header is needed.
   `/docs` and `/redoc` do not exist (404): the interface serves no HTML or JavaScript.
+- **The host** (spec FR-037): a request whose `Host` is not `127.0.0.1` or `localhost`, with or without a port, is
+  refused with Starlette's own `400` and its text body `Invalid host header` (`TrustedHostMiddleware`, the outermost
+  user middleware) before the gate, the scrub and routing; the base above is the only host the API answers, so a
+  page in the clerk's browser cannot reach it through DNS rebinding. The body holds no secret. As for the gate, a
+  declared `Content-Length` over the app's 1 MiB limit is 413 first.
 - **Body limits** (research R-17): FastAPI's `max_body_size`, `MAX_JSON_BYTES` on the app and `MAX_FILE_BYTES +
   MULTIPART_ALLOWANCE_BYTES` on `checks/file` (`checks/sample` takes a small JSON body and stays under the app's
   limit), counted as the body is read, with or without `Content-Length`; a body over the limit is FastAPI's `413` as

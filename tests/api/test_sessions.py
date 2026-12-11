@@ -1,5 +1,6 @@
-"""Sessions, the gate, the documentation pages, health and the bind address (feature 035, 035/FR-001, 035/FR-002,
-035/FR-036, 035/SC-007; contracts/api.md §1, §2), and the secrets scan (035/FR-028, 035/SC-007; research R-20)."""
+"""Sessions, the gate, the documentation pages, health, the bind address and the host check (feature 035, 035/FR-001,
+035/FR-002, 035/FR-036, 035/FR-037, 035/SC-007; contracts/api.md §1, §2), and the secrets scan (035/FR-028, 035/SC-007;
+research R-20)."""
 from __future__ import annotations
 
 import logging
@@ -140,6 +141,17 @@ def test_the_gate_refuses_before_routing_and_before_the_body_is_read(client, gat
 def test_without_the_gate_no_header_is_needed(client, gate):
     gate(None)
     assert client.get("/health").status_code == 200 and client.post("/sessions").status_code == 201
+
+
+# --------------------------------------------------------------------------- the host (FR-037)
+def test_a_request_with_another_host_is_refused_before_the_gate(client, gate):
+    """035/FR-037: only 127.0.0.1 and localhost, with or without a port; Starlette's own 400, before the gate's 401."""
+    evil = client.get("/health", headers={"Host": "evil.example"})
+    assert (evil.status_code, evil.text) == (400, "Invalid host header")
+    gate("demo-pass")
+    assert client.get("/health", headers={"Host": "evil.example"}).status_code == 400          # before the gate
+    for url in ("http://127.0.0.1/health", "http://127.0.0.1:8000/health", "http://localhost/health", "http://localhost:8000/health"):
+        assert client.get(url, headers={PASSWORD: "demo-pass"}).status_code == 200, url
 
 
 # --------------------------------------------------------------------------- the bind address (FR-036)

@@ -270,7 +270,11 @@ After the refactor, every rule and page text comes from a Streamlit-free functio
   request declaring more is 413 before the gate on every path, `checks/file` included, since that route's own
   limit applies only after routing); `X-CargoLint-Password` is declared in the schema as an `APIKeyHeader` security
   scheme (`auto_error=False`, an app-level dependency that enforces nothing: documentation for the frontend's
-  builder); the session header a FastAPI dependency.
+  builder); the session header a FastAPI dependency. The host check sits outside the gate (`api/app.py`):
+  Starlette's `TrustedHostMiddleware` with `allowed_hosts=["127.0.0.1", "localhost"]`, added last so it is the
+  outermost user middleware, refuses a request with any other `Host`, with or without a port, with Starlette's own
+  400 before the gate, the scrub and routing (spec FR-037, the author's decision on feature PR #30; the TestClient's
+  default host `testserver` is refused, so the test clients carry the base URL `http://127.0.0.1:8000`).
 - **Request validation and the mapping** (`api/schemas.py`, `api/views.py`, `api/routes/`): Pydantic models for
   every request and response, the detail assembled from the view's rows, the request's `(level, code)` mapped onto
   the availability rule's inputs, with the offered levels from `agent.decisions.offered_levels` and the default pick
@@ -519,7 +523,7 @@ specs/035-api-layer/
 api/
 ├── __init__.py
 ├── __main__.py              # python -m api: uvicorn on 127.0.0.1:8000 with the factory
-├── app.py                   # create_app(kb=None): the FastAPI app (docs off, max_body_size), the lifespan that loads the knowledge base and installs the log record factory (removed at shutdown), the scrub middleware and the gate middleware outside it, the routers, the gated /openapi.json
+├── app.py                   # create_app(kb=None): the FastAPI app (docs off, max_body_size), the lifespan that loads the knowledge base and installs the log record factory (removed at shutdown), the scrub middleware, the gate middleware outside it and the host check outside both, the routers, the gated /openapi.json
 ├── auth.py                  # the X-CargoLint-Password gate, a pure ASGI middleware (agent.config.password_matches; no gate when the variable is unset), and the X-CargoLint-Session dependency
 ├── sessions.py              # the registry; Session; the process-wide check slot with its claim, its hand-over and the lock order; open_for_session; the finishing step over ui.jobs' rules
 ├── schemas.py               # Pydantic request and response models (contracts/api.md)

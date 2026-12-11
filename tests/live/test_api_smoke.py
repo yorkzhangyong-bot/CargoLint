@@ -65,7 +65,7 @@ def test_one_typed_line_through_the_api_under_the_cap():
         assert kb.taric is not None, "the TARIC snapshot copy is not loaded"
         app = create_app(kb=kb)
         headers = {"X-CargoLint-Password": settings.app_password} if settings.app_password else {}
-        with TestClient(app) as client:
+        with TestClient(app, base_url="http://127.0.0.1:8000") as client:      # an allowed host (FR-037)
             opened = client.post("/sessions", headers=headers)
             assert opened.status_code == 201, opened.text
             headers["X-CargoLint-Session"] = opened.json()["session_id"]

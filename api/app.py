@@ -1,7 +1,7 @@
 """The application factory (feature 035; research R-06, R-09, R-17, R-20): the knowledge base loaded once per process
-in the lifespan through rag.loader.load_knowledge_base, the session registry, the gate on every path, the body limit,
-the documentation pages off with the schema behind the gate, and the scrub of the two secret values from every
-response body and header and every log record of the process."""
+in the lifespan through rag.loader.load_knowledge_base, the session registry, the host check, the gate on every path,
+the body limit, the documentation pages off with the schema behind the gate, and the scrub of the two secret values
+from every response body and header and every log record of the process."""
 from __future__ import annotations
 
 import json
@@ -14,6 +14,7 @@ from typing import Any, AsyncIterator, Callable
 from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, Request
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from agent.config import MAX_JSON_BYTES, get_settings
 from api import routes
@@ -202,7 +203,8 @@ def create_app(kb: Any = None) -> FastAPI:
                   max_body_size=MAX_JSON_BYTES, responses={"4XX": {"model": Detail, "description": "a refusal (contracts/api.md §1)"}},
                   dependencies=[Depends(advance_check_slot), Depends(password_header)])   # the header documented; the gate is the middleware
     app.add_middleware(ScrubBody)
-    app.add_middleware(PasswordGate)         # added last: the outermost user middleware, before routing and the body
+    app.add_middleware(PasswordGate)         # outside the scrub: before routing and the body
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])   # added last: the outermost, before the gate (FR-037)
 
     @app.get("/health", response_model=Health)
     def health(request: Request) -> dict:
