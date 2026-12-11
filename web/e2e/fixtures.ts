@@ -108,10 +108,14 @@ export async function stopOfflineApi(child: ChildProcess, port: number): Promise
   await until(async () => !(await portOpen(port)), 30_000, `port ${port} to refuse connections`)
 }
 
+// The test routes sit behind the gate like every path: once a test set a password, the helpers send it.
+const gates = new Map<number, string>()
+
 async function control(path: string, body: unknown, port = API_PORT): Promise<unknown> {
+  const password = gates.get(port)
   const response = await fetch(`http://127.0.0.1:${port}${path}`, {
     method: body === undefined ? "GET" : "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(password ? { "X-CargoLint-Password": password } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   if (!response.ok) throw new Error(`${path}: ${response.status}`)
@@ -119,8 +123,11 @@ async function control(path: string, body: unknown, port = API_PORT): Promise<un
 }
 
 /** The demo password of the offline API (null: no gate). */
-export function setGate(password: string | null, port = API_PORT): Promise<unknown> {
-  return control("/__test__/gate", { password }, port)
+export async function setGate(password: string | null, port = API_PORT): Promise<unknown> {
+  const answer = await control("/__test__/gate", { password }, port)
+  if (password) gates.set(port, password)
+  else gates.delete(port)
+  return answer
 }
 
 /** The delay before each step of the scripted agent and before each answer of the recorded client, in seconds. */

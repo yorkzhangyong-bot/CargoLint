@@ -1,0 +1,87 @@
+{
+  "line_no": 1,
+  "version_no": 1,
+  "decided": {
+    "hs6": null,
+    "cn8": null,
+    "taric10": null
+  },
+  "status": {
+    "line_no": 1,
+    "version_no": 1,
+    "route": "review",
+    "badge": "Checking…",
+    "colour": "gray",
+    "status_text": "Not checked yet",
+    "filed": "Ceramic coffee mugs",
+    "need": "Ceramic coffee mugs",
+    "code": "—",
+    "code_note": null,
+    "confidence": "—",
+    "kind": null,
+    "action": null,
+    "selectable": false,
+    "accepted": false,
+    "lock_reason": null,
+    "question": null,
+    "activity": null
+  },
+  "top": {
+    "contradiction_note": null,
+    "extracted": null
+  },
+  "block1": {
+    "original": "Ceramic coffee mugs",
+    "stop_word_check": "not run yet",
+    "reason_is_stop_word": false,
+    "wording_caption": null,
+    "reason_line": null,
+    "question": null,
+    "description": "Ceramic coffee mugs"
+  },
+  "block2": {
+    "candidates": [],
+    "preselected": null,
+    "held_code": "",
+    "other_preselected": true,
+    "estimate_caption": "Confidence is a model estimate, not a calibrated probability."
+  },
+  "block3": {
+    "votes": [],
+    "captions": [],
+    "explanation": null
+  },
+  "block4": {
+    "origin": "CN",
+    "plan": {
+      "form": null,
+      "show_cn8_lines": false,
+      "show_follow": false,
+      "show_decided": false,
+      "show_tariff": false,
+      "caption": "Choose a candidate, or type the HS-6 code."
+    },
+    "cn8_lines": null,
+    "follow": null,
+    "explain_a": null,
+    "cn8_rows": null,
+    "preselected_cn8": null,
+    "taric": null,
+    "preselected_taric10": null,
+    "cn8_precedent": null,
+    "decided_line": null,
+    "change_forms": [],
+    "change_note": null,
+    "offered_levels": [
+      "hs6"
+    ],
+    "note_8_digits": null
+  },
+  "actions": {
+    "accept_action": "decide_hs6",
+    "accept_label": "Accept",
+    "accept_reason": null,
+    "ask_action": "ask_shipper",
+    "ask_reason": null
+  }
+}

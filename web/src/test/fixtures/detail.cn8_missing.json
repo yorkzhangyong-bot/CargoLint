@@ -1,0 +1,286 @@
+{
+  "line_no": 16,
+  "version_no": 1,
+  "decided": {
+    "hs6": "9503.00",
+    "cn8": null,
+    "taric10": null
+  },
+  "status": {
+    "line_no": 16,
+    "version_no": 1,
+    "route": "auto_accept",
+    "badge": "Review",
+    "colour": "orange",
+    "status_text": "Pick: CN-8, 19 lines",
+    "filed": "Plastic toy figures",
+    "need": "Plastic toy figures",
+    "code": "9503.00",
+    "code_note": null,
+    "confidence": "95%",
+    "kind": "a_cn8",
+    "action": "Choose",
+    "selectable": false,
+    "accepted": false,
+    "lock_reason": null,
+    "question": null,
+    "activity": null
+  },
+  "top": {
+    "contradiction_note": null,
+    "extracted": null
+  },
+  "block1": {
+    "original": "Plastic toy figures",
+    "stop_word_check": "none found",
+    "reason_is_stop_word": false,
+    "wording_caption": null,
+    "reason_line": null,
+    "question": null,
+    "description": "Plastic toy figures"
+  },
+  "block2": {
+    "candidates": [
+      {
+        "code": "9503 00",
+        "value": "9503.00",
+        "description": "Tricycles, scooters, pedal cars and similar wheeled toys; dolls; other toys; reduced-size models; puzzles",
+        "label": "9503.00 Tricycles, scooters, pedal cars and similar wheeled to… — 95%",
+        "confidence": 95,
+        "rationale": "matches the subheading 9503.00",
+        "reasoning_text": "matches the subheading 9503.00",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": {
+          "reference": "DE-950300-01",
+          "member_state": "DE",
+          "code": "9503000000",
+          "valid_from": "2025-01-01",
+          "valid_to": "2028-01-01",
+          "description": "a ruling",
+          "url": "https://ec.europa.eu/taxation_customs/dds2/ebti/ebti_consultation.jsp"
+        }
+      }
+    ],
+    "preselected": "9503.00",
+    "held_code": "",
+    "other_preselected": false,
+    "estimate_caption": "Confidence is a model estimate, not a calibrated probability."
+  },
+  "block3": {
+    "votes": [],
+    "captions": [
+      "No relevant rulings found."
+    ],
+    "explanation": null
+  },
+  "block4": {
+    "origin": "CN",
+    "plan": {
+      "form": "cn8",
+      "show_cn8_lines": false,
+      "show_follow": false,
+      "show_decided": false,
+      "show_tariff": false,
+      "caption": null
+    },
+    "cn8_lines": null,
+    "follow": null,
+    "explain_a": [
+      "The HS-6 is 9503 00; its subheading has 19 CN-8 lines.",
+      "No CN-8 was chosen for this HS-6 yet; the CN-8 step did not run, for example after a threshold change. Pick the CN-8."
+    ],
+    "cn8_rows": [
+      {
+        "code": "9503 00 10",
+        "value": "95030010",
+        "description": "Tricycles, scooters, pedal cars and similar wheeled toys; dolls' carriages",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 21",
+        "value": "95030021",
+        "description": "Dolls representing only human beings and parts and accessories thereof › Dolls",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 29",
+        "value": "95030029",
+        "description": "Dolls representing only human beings and parts and accessories thereof › Parts and accessories",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 30",
+        "value": "95030030",
+        "description": "Electric trains, including tracks, signals and other accessories therefor; reduced-size (scale) model assembly kits",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 35",
+        "value": "95030035",
+        "description": "Other construction sets and constructional toys › Of plastics",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 39",
+        "value": "95030039",
+        "description": "Other construction sets and constructional toys › Of other materials",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 41",
+        "value": "95030041",
+        "description": "Toys representing animals or non-human creatures › Stuffed",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 49",
+        "value": "95030049",
+        "description": "Toys representing animals or non-human creatures › Other",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 55",
+        "value": "95030055",
+        "description": "Toy musical instruments and apparatus",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 61",
+        "value": "95030061",
+        "description": "Puzzles › Of wood",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 69",
+        "value": "95030069",
+        "description": "Puzzles › Other",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 70",
+        "value": "95030070",
+        "description": "Other toys, put up in sets or outfits",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 75",
+        "value": "95030075",
+        "description": "Other toys and models, incorporating a motor › Of plastics",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 79",
+        "value": "95030079",
+        "description": "Other toys and models, incorporating a motor › Of other materials",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 81",
+        "value": "95030081",
+        "description": "Other › Toy weapons",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 85",
+        "value": "95030085",
+        "description": "Other › Die-cast miniature models of metal",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 87",
+        "value": "95030087",
+        "description": "Other › Portable interactive electronic education devices primarily designed for children",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 95",
+        "value": "95030095",
+        "description": "Other › Other › Of plastics",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9503 00 99",
+        "value": "95030099",
+        "description": "Other › Other › Other",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      }
+    ],
+    "preselected_cn8": "95030010",
+    "taric": null,
+    "preselected_taric10": null,
+    "cn8_precedent": null,
+    "decided_line": null,
+    "change_forms": [],
+    "change_note": null,
+    "offered_levels": [
+      "hs6",
+      "cn8"
+    ],
+    "note_8_digits": null
+  },
+  "actions": {
+    "accept_action": "confirm_cn8",
+    "accept_label": "Accept",
+    "accept_reason": null,
+    "ask_action": "ask_shipper",
+    "ask_reason": null
+  }
+}

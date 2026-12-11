@@ -1,0 +1,9 @@
+{
+  "shipment": null,
+  "session": {
+    "total_tokens": 0,
+    "cost_usd": 0.0,
+    "cost_eur": 0.0,
+    "calls": 0
+  }
+}

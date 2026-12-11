@@ -1,0 +1,85 @@
+{
+  "line_no": 4,
+  "version_no": 1,
+  "decided": {
+    "hs6": null,
+    "cn8": null,
+    "taric10": null
+  },
+  "status": {
+    "line_no": 4,
+    "version_no": 1,
+    "route": "ask_shipper",
+    "badge": "Ask shipper",
+    "colour": "red",
+    "status_text": "Ask: what exactly is “gift”?",
+    "filed": "Gift",
+    "need": "needs material, product name and use",
+    "code": "—",
+    "code_note": null,
+    "confidence": "—",
+    "kind": "c",
+    "action": "Update",
+    "selectable": false,
+    "accepted": false,
+    "lock_reason": "Locked: firm stop word 'gift' — update the description and re-check",
+    "question": "“gift” is not accepted as a goods description. Please state the exact product name, the material and the intended use.",
+    "activity": null
+  },
+  "top": {
+    "contradiction_note": null,
+    "extracted": null
+  },
+  "block1": {
+    "original": "Gift",
+    "stop_word_check": "firm stop word 'gift'",
+    "reason_is_stop_word": true,
+    "wording_caption": null,
+    "reason_line": "Reason: firm stop word 'gift'",
+    "question": "“gift” is not accepted as a goods description. Please state the exact product name, the material and the intended use.",
+    "description": "Gift"
+  },
+  "block2": {
+    "candidates": [],
+    "preselected": null,
+    "held_code": "",
+    "other_preselected": true,
+    "estimate_caption": "Confidence is a model estimate, not a calibrated probability."
+  },
+  "block3": {
+    "votes": [],
+    "captions": [],
+    "explanation": null
+  },
+  "block4": {
+    "origin": "CN",
+    "plan": {
+      "form": null,
+      "show_cn8_lines": false,
+      "show_follow": false,
+      "show_decided": false,
+      "show_tariff": false,
+      "caption": "Choose a candidate, or type the HS-6 code."
+    },
+    "cn8_lines": null,
+    "follow": null,
+    "explain_a": null,
+    "cn8_rows": null,
+    "preselected_cn8": null,
+    "taric": null,
+    "preselected_taric10": null,
+    "cn8_precedent": null,
+    "decided_line": null,
+    "change_forms": [],
+    "change_note": null,
+    "offered_levels": [],
+    "note_8_digits": null
+  },
+  "actions": {
+    "accept_action": null,
+    "accept_label": "Accept",
+    "accept_reason": "Locked: firm stop word 'gift' — update the description and re-check",
+    "ask_action": null,
+    "ask_reason": "This line asks the shipper already"
+  }
+}

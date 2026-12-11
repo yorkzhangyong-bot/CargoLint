@@ -1,0 +1,85 @@
+{
+  "line_no": 2,
+  "version_no": 1,
+  "decided": {
+    "hs6": null,
+    "cn8": null,
+    "taric10": null
+  },
+  "status": {
+    "line_no": 2,
+    "version_no": 1,
+    "route": "review",
+    "badge": "Ask shipper",
+    "colour": "red",
+    "status_text": "Check failed",
+    "filed": "Wooden chopsticks",
+    "need": "check failed",
+    "code": "—",
+    "code_note": null,
+    "confidence": "—",
+    "kind": "c_failed",
+    "action": "Update",
+    "selectable": false,
+    "accepted": false,
+    "lock_reason": "Locked: the check failed — re-check the line",
+    "question": null,
+    "activity": null
+  },
+  "top": {
+    "contradiction_note": null,
+    "extracted": null
+  },
+  "block1": {
+    "original": "Wooden chopsticks",
+    "stop_word_check": "the check failed",
+    "reason_is_stop_word": true,
+    "wording_caption": null,
+    "reason_line": "Reason: the check failed — TimeoutError: the model did not answer",
+    "question": null,
+    "description": "Wooden chopsticks"
+  },
+  "block2": {
+    "candidates": [],
+    "preselected": null,
+    "held_code": "",
+    "other_preselected": true,
+    "estimate_caption": "Confidence is a model estimate, not a calibrated probability."
+  },
+  "block3": {
+    "votes": [],
+    "captions": [],
+    "explanation": null
+  },
+  "block4": {
+    "origin": "CN",
+    "plan": {
+      "form": null,
+      "show_cn8_lines": false,
+      "show_follow": false,
+      "show_decided": false,
+      "show_tariff": false,
+      "caption": "Choose a candidate, or type the HS-6 code."
+    },
+    "cn8_lines": null,
+    "follow": null,
+    "explain_a": null,
+    "cn8_rows": null,
+    "preselected_cn8": null,
+    "taric": null,
+    "preselected_taric10": null,
+    "cn8_precedent": null,
+    "decided_line": null,
+    "change_forms": [],
+    "change_note": null,
+    "offered_levels": [],
+    "note_8_digits": null
+  },
+  "actions": {
+    "accept_action": null,
+    "accept_label": "Accept",
+    "accept_reason": "Locked: the check failed — re-check the line",
+    "ask_action": null,
+    "ask_reason": "The check failed: re-check the line first"
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "line_no": 10,
+  "version_no": 1,
+  "decided": {
+    "hs6": null,
+    "cn8": null,
+    "taric10": null
+  },
+  "status": {
+    "line_no": 10,
+    "version_no": 1,
+    "route": "ask_shipper",
+    "badge": "Ask shipper",
+    "colour": "red",
+    "status_text": "Ask: what exactly are the goods?",
+    "filed": "Ceramic dinner plates",
+    "need": "needs: what exactly the goods are",
+    "code": "3924.10",
+    "code_note": null,
+    "confidence": "60%",
+    "kind": "c",
+    "action": "Update",
+    "selectable": false,
+    "accepted": false,
+    "lock_reason": "Locked: sent to the shipper — update the description and re-check",
+    "question": "Please state the exact product name, the material and the intended use.",
+    "activity": null
+  },
+  "top": {
+    "contradiction_note": null,
+    "extracted": null
+  },
+  "block1": {
+    "original": "Ceramic dinner plates",
+    "stop_word_check": "none found",
+    "reason_is_stop_word": false,
+    "wording_caption": null,
+    "reason_line": "Reason: you sent this line to the shipper",
+    "question": "Please state the exact product name, the material and the intended use.",
+    "description": "Ceramic dinner plates"
+  },
+  "block2": {
+    "candidates": [
+      {
+        "code": "3924 10 00",
+        "value": "3924.10",
+        "description": "Tableware, kitchenware, other household articles and hygienic or toilet articles, of plastics › Tableware and kitchenware",
+        "label": "3924.10 Tableware and kitchenware — 60%",
+        "confidence": 60,
+        "rationale": "matches the subheading 3924.10",
+        "reasoning_text": "matches the subheading 3924.10",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": {
+          "reference": "DE-392410-01",
+          "member_state": "DE",
+          "code": "3924100000",
+          "valid_from": "2025-01-01",
+          "valid_to": "2028-01-01",
+          "description": "a ruling",
+          "url": "https://ec.europa.eu/taxation_customs/dds2/ebti/ebti_consultation.jsp"
+        }
+      },
+      {
+        "code": "3924 90 00",
+        "value": "3924.90",
+        "description": "Tableware, kitchenware, other household articles and hygienic or toilet articles, of plastics › Other household articles and hygienic or toilet articles of plastics",
+        "label": "3924.90 Other household articles and hygienic or toilet articl… — 20%",
+        "confidence": 20,
+        "rationale": "matches the subheading 3924.90",
+        "reasoning_text": "matches the subheading 3924.90",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": null
+      }
+    ],
+    "preselected": "3924.10",
+    "held_code": "",
+    "other_preselected": false,
+    "estimate_caption": "Confidence is a model estimate, not a calibrated probability."
+  },
+  "block3": {
+    "votes": [],
+    "captions": [
+      "No relevant rulings found."
+    ],
+    "explanation": null
+  },
+  "block4": {
+    "origin": "CN",
+    "plan": {
+      "form": null,
+      "show_cn8_lines": true,
+      "show_follow": false,
+      "show_decided": false,
+      "show_tariff": false,
+      "caption": null
+    },
+    "cn8_lines": [
+      {
+        "code": "3924 10 00",
+        "label": "Tableware and kitchenware"
+      }
+    ],
+    "follow": null,
+    "explain_a": null,
+    "cn8_rows": null,
+    "preselected_cn8": null,
+    "taric": null,
+    "preselected_taric10": null,
+    "cn8_precedent": null,
+    "decided_line": null,
+    "change_forms": [],
+    "change_note": null,
+    "offered_levels": [],
+    "note_8_digits": null
+  },
+  "actions": {
+    "accept_action": null,
+    "accept_label": "Accept",
+    "accept_reason": "Locked: sent to the shipper — update the description and re-check",
+    "ask_action": null,
+    "ask_reason": "This line asks the shipper already"
+  }
+}

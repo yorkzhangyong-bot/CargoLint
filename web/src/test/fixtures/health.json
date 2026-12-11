@@ -1,0 +1,9 @@
+{
+  "status": "ok",
+  "model": "google/gemini-3.8-flash",
+  "has_key": false,
+  "snapshot_caption": "TARIC snapshot 2026-10-01 · EBTI rulings built 2026-10-15",
+  "freshness_warning": "TARIC snapshot is 100 days old (limit 40 days). EBTI rulings are 100 days old (limit 45 days).",
+  "fetch_failures": {},
+  "sessions": 0
+}

@@ -1,0 +1,64 @@
+{
+  "session_id": "0123456789abcdef0123456789abcdef",
+  "shipment": {
+    "reference": "INV-TEST",
+    "file_name": null,
+    "origin": "CN",
+    "threshold": 85,
+    "hybrid": true,
+    "line_count": 3,
+    "created_at": "2026-12-01T09:00:00+00:00"
+  },
+  "origin": "CN",
+  "rules": {
+    "threshold": 85,
+    "hybrid": true,
+    "source": "shipment"
+  },
+  "status_line": "Checked 3 lines in 4 s",
+  "job": {
+    "job_id": "j1",
+    "kind": "finer_codes",
+    "state": "running",
+    "elapsed_s": 4.2,
+    "label": "Choosing the CN-8 for line 1… · 4 s",
+    "current_tool": null,
+    "steps": [],
+    "step_lines": [],
+    "note": null,
+    "text": null,
+    "error": null,
+    "line_nos": null,
+    "line_no": 1,
+    "file_name": null
+  },
+  "queue": [
+    {
+      "job_id": "j2",
+      "kind": "recheck",
+      "line_no": 2,
+      "texts": [
+        "",
+        "Brake pads for bicycles, steel"
+      ]
+    },
+    {
+      "job_id": "j3",
+      "kind": "check",
+      "line_no": null,
+      "texts": [
+        "Wooden chopsticks"
+      ]
+    },
+    {
+      "job_id": "j4",
+      "kind": "finer_codes",
+      "line_no": 3,
+      "texts": null
+    }
+  ],
+  "cost": {
+    "total_tokens": 0,
+    "cost_eur": 0.0
+  }
+}

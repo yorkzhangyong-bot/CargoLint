@@ -1,0 +1,145 @@
+{
+  "line_no": 3,
+  "version_no": 1,
+  "decided": {
+    "hs6": null,
+    "cn8": null,
+    "taric10": null
+  },
+  "status": {
+    "line_no": 3,
+    "version_no": 1,
+    "route": "ask_shipper",
+    "badge": "Ask shipper",
+    "colour": "red",
+    "status_text": "Ask: what exactly is “spare parts”?",
+    "filed": "Spare parts",
+    "need": "needs material, product name and use",
+    "code": "8714.91",
+    "code_note": null,
+    "confidence": "41%",
+    "kind": "c",
+    "action": "Update",
+    "selectable": false,
+    "accepted": false,
+    "lock_reason": "Locked: ICS2 unacceptable term 'spare parts' — update the description and re-check",
+    "question": "“spare parts” is not accepted as a goods description. Please state the exact product name, the material and the intended use.",
+    "activity": null
+  },
+  "top": {
+    "contradiction_note": null,
+    "extracted": null
+  },
+  "block1": {
+    "original": "Spare parts",
+    "stop_word_check": "ICS2 unacceptable term 'spare parts'",
+    "reason_is_stop_word": true,
+    "wording_caption": null,
+    "reason_line": "Reason: ICS2 unacceptable term 'spare parts'",
+    "question": "“spare parts” is not accepted as a goods description. Please state the exact product name, the material and the intended use.",
+    "description": "Spare parts"
+  },
+  "block2": {
+    "candidates": [
+      {
+        "code": "8714 91",
+        "value": "8714.91",
+        "description": "Parts and accessories of vehicles of headings 8711 to 8713 › Frames and forks, and parts thereof, of bicycles",
+        "label": "8714.91 Frames and forks, and parts thereof, of bicycles — 41%",
+        "confidence": 41,
+        "rationale": "matches the subheading 8714.91",
+        "reasoning_text": "matches the subheading 8714.91",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": {
+          "reference": "DE-871491-01",
+          "member_state": "DE",
+          "code": "8714910000",
+          "valid_from": "2025-01-01",
+          "valid_to": "2028-01-01",
+          "description": "a ruling",
+          "url": "https://ec.europa.eu/taxation_customs/dds2/ebti/ebti_consultation.jsp"
+        }
+      },
+      {
+        "code": "8487 90 00",
+        "value": "8487.90",
+        "description": "Machinery parts, not containing electrical connectors, insulators, coils, contacts or other electrical features, not specified or included elsewhere in this chapter › Other machinery parts, not elsewhere specified",
+        "label": "8487.90 Other machinery parts, not elsewhere specified — 39%",
+        "confidence": 39,
+        "rationale": "matches the subheading 8487.90",
+        "reasoning_text": "matches the subheading 8487.90",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "8452 90 00",
+        "value": "8452.90",
+        "description": "Sewing machines, other than book-sewing machines of heading 8440; furniture, bases and covers specially designed for sewing machines; sewing machine needles › Parts of sewing machines",
+        "label": "8452.90 Parts of sewing machines — 12%",
+        "confidence": 12,
+        "rationale": "matches the subheading 8452.90",
+        "reasoning_text": "matches the subheading 8452.90",
+        "citation_notes": [],
+        "history_only": true,
+        "precedent": null
+      }
+    ],
+    "preselected": "8714.91",
+    "held_code": "",
+    "other_preselected": false,
+    "estimate_caption": "Confidence is a model estimate, not a calibrated probability."
+  },
+  "block3": {
+    "votes": [],
+    "captions": [
+      "No relevant rulings found."
+    ],
+    "explanation": null
+  },
+  "block4": {
+    "origin": "CN",
+    "plan": {
+      "form": null,
+      "show_cn8_lines": true,
+      "show_follow": false,
+      "show_decided": false,
+      "show_tariff": false,
+      "caption": null
+    },
+    "cn8_lines": [
+      {
+        "code": "8714 91 10",
+        "label": "Frames"
+      },
+      {
+        "code": "8714 91 30",
+        "label": "Front forks"
+      },
+      {
+        "code": "8714 91 90",
+        "label": "Parts"
+      }
+    ],
+    "follow": null,
+    "explain_a": null,
+    "cn8_rows": null,
+    "preselected_cn8": null,
+    "taric": null,
+    "preselected_taric10": null,
+    "cn8_precedent": null,
+    "decided_line": null,
+    "change_forms": [],
+    "change_note": null,
+    "offered_levels": [],
+    "note_8_digits": null
+  },
+  "actions": {
+    "accept_action": null,
+    "accept_label": "Accept",
+    "accept_reason": "Locked: ICS2 unacceptable term 'spare parts' — update the description and re-check",
+    "ask_action": null,
+    "ask_reason": "This line asks the shipper already"
+  }
+}

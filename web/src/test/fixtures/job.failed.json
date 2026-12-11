@@ -1,0 +1,18 @@
+{
+  "job_id": "j1",
+  "kind": "check",
+  "state": "failed",
+  "elapsed_s": 4.2,
+  "label": "1 line checked · 0 tools · 4 s",
+  "current_tool": null,
+  "steps": [],
+  "step_lines": [],
+  "note": null,
+  "text": null,
+  "error": "The check did not finish: the model did not answer (TimeoutError: timed out)",
+  "line_nos": [
+    1
+  ],
+  "line_no": null,
+  "file_name": null
+}

@@ -1,0 +1,16 @@
+{
+  "job_id": "j1",
+  "kind": "check",
+  "state": "queued",
+  "elapsed_s": 4.2,
+  "label": "Queued: check, waiting for another session's check",
+  "current_tool": null,
+  "steps": [],
+  "step_lines": [],
+  "note": null,
+  "text": null,
+  "error": null,
+  "line_nos": null,
+  "line_no": null,
+  "file_name": "sample_packing_list.xlsx"
+}

@@ -1,0 +1,127 @@
+{
+  "line_no": 14,
+  "version_no": 2,
+  "decided": {
+    "hs6": null,
+    "cn8": null,
+    "taric10": null
+  },
+  "status": {
+    "line_no": 14,
+    "version_no": 2,
+    "route": "review",
+    "badge": "Review",
+    "colour": "orange",
+    "status_text": "Confirm: 8452 90",
+    "filed": "Spare parts",
+    "need": "Steel bobbin cases for industrial sewing machines",
+    "code": "8452.90",
+    "code_note": null,
+    "confidence": "95%",
+    "kind": "a_hs6",
+    "action": "Choose",
+    "selectable": false,
+    "accepted": false,
+    "lock_reason": null,
+    "question": null,
+    "activity": null
+  },
+  "top": {
+    "contradiction_note": null,
+    "extracted": null
+  },
+  "block1": {
+    "original": "Spare parts",
+    "stop_word_check": "none found",
+    "reason_is_stop_word": false,
+    "wording_caption": null,
+    "reason_line": null,
+    "question": null,
+    "description": "Steel bobbin cases for industrial sewing machines"
+  },
+  "block2": {
+    "candidates": [
+      {
+        "code": "8452 90 00",
+        "value": "8452.90",
+        "description": "Sewing machines, other than book-sewing machines of heading 8440; furniture, bases and covers specially designed for sewing machines; sewing machine needles › Parts of sewing machines",
+        "label": "8452.90 Parts of sewing machines — 95%",
+        "confidence": 95,
+        "rationale": "matches the subheading 8452.90",
+        "reasoning_text": "matches the subheading 8452.90",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": {
+          "reference": "DE-845290-01",
+          "member_state": "DE",
+          "code": "8452900000",
+          "valid_from": "2025-01-01",
+          "valid_to": "2028-01-01",
+          "description": "a ruling",
+          "url": "https://ec.europa.eu/taxation_customs/dds2/ebti/ebti_consultation.jsp"
+        }
+      },
+      {
+        "code": "8452 30 00",
+        "value": "8452.30",
+        "description": "Sewing machines, other than book-sewing machines of heading 8440; furniture, bases and covers specially designed for sewing machines; sewing machine needles › Sewing machine needles",
+        "label": "8452.30 Sewing machine needles — 5%",
+        "confidence": 5,
+        "rationale": "matches the subheading 8452.30",
+        "reasoning_text": "matches the subheading 8452.30",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": null
+      }
+    ],
+    "preselected": "8452.90",
+    "held_code": "",
+    "other_preselected": false,
+    "estimate_caption": "Confidence is a model estimate, not a calibrated probability."
+  },
+  "block3": {
+    "votes": [],
+    "captions": [
+      "No relevant rulings found."
+    ],
+    "explanation": "Top candidate leads (95 %), but this line was flagged before its update, so it needs your confirmation. TARIC runs after your pick."
+  },
+  "block4": {
+    "origin": "CN",
+    "plan": {
+      "form": null,
+      "show_cn8_lines": true,
+      "show_follow": true,
+      "show_decided": false,
+      "show_tariff": false,
+      "caption": null
+    },
+    "cn8_lines": [
+      {
+        "code": "8452 90 00",
+        "label": "Parts of sewing machines"
+      }
+    ],
+    "follow": "CN-8 and TARIC-10 follow when you accept this code.",
+    "explain_a": null,
+    "cn8_rows": null,
+    "preselected_cn8": null,
+    "taric": null,
+    "preselected_taric10": null,
+    "cn8_precedent": null,
+    "decided_line": null,
+    "change_forms": [],
+    "change_note": null,
+    "offered_levels": [
+      "hs6"
+    ],
+    "note_8_digits": null
+  },
+  "actions": {
+    "accept_action": "decide_hs6",
+    "accept_label": "Accept",
+    "accept_reason": null,
+    "ask_action": "ask_shipper",
+    "ask_reason": null
+  }
+}

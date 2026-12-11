@@ -65,7 +65,7 @@ function responseOf(spec: ReplySpec): Response {
   const headers = new Headers(spec.headers ?? {})
   let body: BodyInit | null = null
   if (spec.bytes !== undefined) {
-    body = new Blob([spec.bytes as BlobPart])
+    body = spec.bytes as BodyInit // the bytes themselves: jsdom's Blob would reach Node's Response as text
   } else if (spec.text !== undefined) {
     body = spec.text
     if (!headers.has("content-type")) headers.set("content-type", "text/plain; charset=utf-8")

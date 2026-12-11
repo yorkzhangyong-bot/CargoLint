@@ -198,7 +198,7 @@ green; nothing under `app.py` or `ui/` changed.
 from a real model, the fixtures the component tests render, the Streamlit baseline of the parity check, the static
 checks, and the script that reads the front end's tests (research R-05, R-08, R-10, R-13)
 
-- [ ] T018 Write, first: (a) in `tests/unit/test_check_traceability.py`, change the existing assertion on the message
+- [X] T018 Write, first: (a) in `tests/unit/test_check_traceability.py`, change the existing assertion on the message
   of the `Spec-PR:` rule (lines 38 to 40; the author's decision of 2026-12-11) so that the message lists `web/` after
   `api/`, and add cases with a made-up feature label such as `997w`, as the file's docstring asks, never with this
   feature's label or ids (`test_the_samples_of_the_traceability_tests_trace_no_existing_feature` scans this file): a
@@ -208,10 +208,10 @@ checks, and the script that reads the front end's tests (research R-05, R-08, R-
   and `tests/web/test_web_static.py` (`FEATURE = "039"`) with its first test: `"web/"` is in
   `check_traceability.APP_PATHS`, and `scanned_files` of a temporary tree returns a `.test.ts` and a `.test.tsx` file
   under `web/src/` and a `.ts` file under `web/e2e/`, and no other file of `web/`. See them fail (FR-045)
-- [ ] T019 `scripts/check_traceability.py`: `APP_PATHS` gains `"web/"`; `scanned_files` gains the three patterns; the
+- [X] T019 `scripts/check_traceability.py`: `APP_PATHS` gains `"web/"`; `scanned_files` gains the three patterns; the
   docstring (the app paths and the tests it reads) and the message that lists the app paths name `web/`. T018 passes
   (FR-045)
-- [ ] T020 Write `tests/web/test_offline_guard.py` and `tests/web/test_offline_api.py` (`FEATURE = "039"`, first). The
+- [X] T020 Write `tests/web/test_offline_guard.py` and `tests/web/test_offline_api.py` (`FEATURE = "039"`, first). The
   guard, in a subprocess (`python -c`) with `OPENROUTER_API_KEY` set to a dummy value, so that the test process keeps
   its own clients: importing `tests.web.offline_guard` and `tests.web.offline_api` changes neither the key nor the
   three clients; after `tests.web.offline_guard.install()` the key is gone from `os.environ`, building each of
@@ -223,7 +223,7 @@ checks, and the script that reads the front end's tests (research R-05, R-08, R-
   the gate through its test control and get 401 without the password and 200 with it; set a step delay and see a job
   still `running` after the first poll; set a call delay and see a re-check still `running` after the first poll;
   stop the process. See them fail (FR-042, FR-047, SC-005)
-- [ ] T021 `tests/web/offline_guard.py`: `install()` removes `OPENROUTER_API_KEY` from `os.environ`, clears the
+- [X] T021 `tests/web/offline_guard.py`: `install()` removes `OPENROUTER_API_KEY` from `os.environ`, clears the
   settings cache, and replaces `agent.llm.OpenRouterRawClient`, `langchain_openai.ChatOpenAI` and
   `rag.embeddings.OpenRouterEmbeddings` by functions that count the attempt and raise, as `tests/conftest.py` does
   inside pytest; it returns the guard, whose `calls` is the count; the module does nothing at import.
@@ -241,7 +241,7 @@ checks, and the script that reads the front end's tests (research R-05, R-08, R-
   with (threshold, hybrid, override switch, floor, origin) to `web/test-results/offline-api-<port>.json`, a file per
   port, so that the instance T058 starts on 8019 does not rewrite the file of 8010 that T070 reads; serves with
   uvicorn on 127.0.0.1 at the given port. Nothing of this is imported by `api/`. T020 passes (FR-042, FR-047)
-- [ ] T022 [P] Write `tests/web/test_web_fixtures.py` (`FEATURE = "039"`, first): run `python -m tests.web.fixtures
+- [X] T022 [P] Write `tests/web/test_web_fixtures.py` (`FEATURE = "039"`, first): run `python -m tests.web.fixtures
   --write --out <temporary folder>` in a subprocess with `OPENROUTER_API_KEY` and `CARGOLINT_APP_PASSWORD` each set to
   a dummy value (on a machine where the demo password is set, the gate must not refuse the run's requests); it ends
   with exit code 0, and its last line reports the key removed and 0 real clients reached; every name of data-model.md
@@ -249,7 +249,7 @@ checks, and the script that reads the front end's tests (research R-05, R-08, R-
   wrote, compared as parsed JSON, with a message that names the command to rewrite them (`python -m tests.web.fixtures
   --write`); no file holds a time, a session reference or a secret that was not replaced; importing
   `tests.web.fixtures` runs nothing. See it fail (FR-041, FR-047, SC-004, SC-005)
-- [ ] T023 `tests/web/fixtures.py`: `build()` returns name → JSON for every fixture of data-model.md §7, through
+- [X] T023 `tests/web/fixtures.py`: `build()` returns name → JSON for every fixture of data-model.md §7, through
   FastAPI's `TestClient` on `harness.make_kb()` with planted `harness.store_with(...)` stores for every state of
   `harness.CN_STATES` and the other states the page tests use, the picks of contracts/api-additions.md §1 (among them
   `taric_two` with a typed other HS-6), a running job with finished steps, a queued typed check, a queued re-check
@@ -266,7 +266,7 @@ checks, and the script that reads the front end's tests (research R-05, R-08, R-
   final newline into `web/src/test/fixtures/` (or into DIR), prints as its last line that the key is removed and the
   guard's count, and exits with 1 when the count is not zero; the module does nothing at import. Run it and add the
   fixtures to the change set; T022 passes (FR-041, FR-047)
-- [ ] T024 [P] Write `tests/web/test_streamlit_baseline.py` (`FEATURE = "039"`, first):
+- [X] T024 [P] Write `tests/web/test_streamlit_baseline.py` (`FEATURE = "039"`, first):
   `tests.web.streamlit_baseline.build()` returns 12 lines, each with route, badge, status text, code and confidence,
   the counts 1, 7 and 4, the five settings and the CSV's text; the rows equal `view.row_cells` and
   `store.effective_route` on the store the page path built; after `build()`, `ui.jobs.start` is the function it was
@@ -274,7 +274,7 @@ checks, and the script that reads the front end's tests (research R-05, R-08, R-
   `OPENROUTER_API_KEY` set to a dummy value, ends with exit code 0, reports as its last line the key removed and 0
   real clients reached, and writes the two files with 12 lines and the counts 1, 7 and 4; importing the module runs
   nothing. See it fail (FR-043, FR-047, SC-005)
-- [ ] T025 `tests/web/streamlit_baseline.py`: `build()` drives the Streamlit path as `tests/api/test_e2e_sample.py:
+- [X] T025 `tests/web/streamlit_baseline.py`: `build()` drives the Streamlit path as `tests/api/test_e2e_sample.py:
   page_store` does ("Load sample invoice", "Check all lines" in the harness's `AppTest`, the recorded job run inline
   under `ModelGuard(script=sample_script(…))`), with the harness's `JobRecorder` installed without pytest's
   `monkeypatch`: the module puts `recorder.start` in the place of `ui.jobs.start` itself, puts the original back in a
@@ -284,18 +284,18 @@ checks, and the script that reads the front end's tests (research R-05, R-08, R-
   `web/test-results/streamlit-sample.json` and `streamlit-sample.csv` (or into DIR), prints as its last line that the
   key is removed and the guard's count, and exits with 1 when the count is not zero; the module does nothing at
   import. T024 passes (FR-043, FR-047)
-- [ ] T026 `web/e2e/global-setup.ts` (runs `${process.env.PYTHON ?? "python"} -m tests.web.streamlit_baseline` in the
+- [X] T026 `web/e2e/global-setup.ts` (runs `${process.env.PYTHON ?? "python"} -m tests.web.streamlit_baseline` in the
   repository root before the tests, and fails the run when the command fails) and, in `web/playwright.config.ts`, the
   entry `globalSetup` `./e2e/global-setup.ts`: the file exists before the first browser test is written, so the
   browser tests of every story can load the configuration and run in their own phase (FR-042, FR-043)
-- [ ] T027 [P] Add to `tests/web/test_web_static.py` (first): under `web/src` (tests and fixtures left out) and in
+- [X] T027 [P] Add to `tests/web/test_web_static.py` (first): under `web/src` (tests and fixtures left out) and in
   `web/index.html` no `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`,
   `eval(` or `new Function(`, and no `http://` or `https://` literal but an XML namespace of `www.w3.org`;
   `web/src/lib/limits.ts` holds `agent.config.THRESHOLD_MIN` and `THRESHOLD_MAX`; `web/src/lib/copy.ts` holds
   `ui.view.WAIT` and the three labels of `ui.view.count_cards`; no `.tsx` file exists outside `web/`; no file under
   `app.py` or `ui/` names `web/`; `web/package.json` pins every version exactly (no `^`, `~` or `*`). See it fail
   (FR-006, FR-034, FR-036, FR-040)
-- [ ] T028 `web/src/lib/limits.ts` (`THRESHOLD_MIN = 60`, `THRESHOLD_MAX = 99`) and `web/src/lib/copy.ts` (the front
+- [X] T028 `web/src/lib/limits.ts` (`THRESHOLD_MIN = 60`, `THRESHOLD_MAX = 99`) and `web/src/lib/copy.ts` (the front
   end's static copy of contracts/ui.md, the sentence "Wait for the running check" and the three card labels among it);
   `tests/web/test_web_static.py` passes (FR-030, FR-011, FR-013)
 

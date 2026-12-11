@@ -1,0 +1,127 @@
+{
+  "line_no": 22,
+  "version_no": 1,
+  "decided": {
+    "hs6": "9617.00",
+    "cn8": "96170000",
+    "taric10": null
+  },
+  "status": {
+    "line_no": 22,
+    "version_no": 1,
+    "route": "auto_accept",
+    "badge": "Ready",
+    "colour": "green",
+    "status_text": "Ready",
+    "filed": "不锈钢保温杯 500ml / Stainless steel vacuum flask, 500 ml",
+    "need": "不锈钢保温杯 500ml / Stainless steel vacuum flask, 500 ml",
+    "code": "9617 00 00",
+    "code_note": "TARIC not available",
+    "confidence": "95%",
+    "kind": "a_change",
+    "action": "Change",
+    "selectable": true,
+    "accepted": false,
+    "lock_reason": null,
+    "question": null,
+    "activity": null
+  },
+  "top": {
+    "contradiction_note": null,
+    "extracted": null
+  },
+  "block1": {
+    "original": "不锈钢保温杯 500ml / Stainless steel vacuum flask, 500 ml",
+    "stop_word_check": "none found",
+    "reason_is_stop_word": false,
+    "wording_caption": null,
+    "reason_line": null,
+    "question": null,
+    "description": "不锈钢保温杯 500ml / Stainless steel vacuum flask, 500 ml"
+  },
+  "block2": {
+    "candidates": [
+      {
+        "code": "9617 00 00",
+        "value": "9617.00",
+        "description": "Vacuum flasks and other vacuum vessels, complete with cases; parts thereof other than glass inners",
+        "label": "9617.00 Vacuum flasks and other vacuum vessels, complete with… — 95%",
+        "confidence": 95,
+        "rationale": "matches the subheading 9617.00",
+        "reasoning_text": "matches the subheading 9617.00",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": {
+          "reference": "DE-961700-01",
+          "member_state": "DE",
+          "code": "9617000000",
+          "valid_from": "2025-01-01",
+          "valid_to": "2028-01-01",
+          "description": "a ruling",
+          "url": "https://ec.europa.eu/taxation_customs/dds2/ebti/ebti_consultation.jsp"
+        }
+      }
+    ],
+    "preselected": "9617.00",
+    "held_code": "",
+    "other_preselected": false,
+    "estimate_caption": "Confidence is a model estimate, not a calibrated probability."
+  },
+  "block3": {
+    "votes": [],
+    "captions": [
+      "No relevant rulings found."
+    ],
+    "explanation": null
+  },
+  "block4": {
+    "origin": "CN",
+    "plan": {
+      "form": null,
+      "show_cn8_lines": false,
+      "show_follow": false,
+      "show_decided": true,
+      "show_tariff": true,
+      "caption": null
+    },
+    "cn8_lines": null,
+    "follow": null,
+    "explain_a": null,
+    "cn8_rows": null,
+    "preselected_cn8": null,
+    "taric": {
+      "snapshot_date": "2026-10-01",
+      "origin": "CN",
+      "rule": "not_available",
+      "suggestion": null,
+      "suggestion_error": null,
+      "taric10": null,
+      "explain_b": null,
+      "rows": [],
+      "measures": {},
+      "requirements_text": {},
+      "eu_taric_url": {},
+      "ezt_url": "https://auskunft.ezt-online.de/ezto/Welcome.do",
+      "ezt_code": null,
+      "duty_line": null,
+      "caption": "TARIC snapshot 2026-10-01 · origin CN",
+      "suggested_caption": null
+    },
+    "preselected_taric10": null,
+    "cn8_precedent": null,
+    "decided_line": "Decided: HS-6 9617 00, auto-accepted at 95 % · CN-8 9617 00 00, single CN-8 line · TARIC not available",
+    "change_forms": [],
+    "change_note": "Pick another code to override it. The later steps run again after your pick.",
+    "offered_levels": [
+      "hs6"
+    ],
+    "note_8_digits": "TARIC not available"
+  },
+  "actions": {
+    "accept_action": "accept_ready",
+    "accept_label": "Accept",
+    "accept_reason": null,
+    "ask_action": "ask_shipper",
+    "ask_reason": null
+  }
+}

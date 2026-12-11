@@ -1,0 +1,124 @@
+{
+  "line_no": 12,
+  "version_no": 1,
+  "decided": {
+    "hs6": "6109.10",
+    "cn8": null,
+    "taric10": null
+  },
+  "status": {
+    "line_no": 12,
+    "version_no": 1,
+    "route": "review",
+    "badge": "Review",
+    "colour": "orange",
+    "status_text": "Pick: CN-8, 1 line",
+    "filed": "纯棉针织T恤 / Cotton T-shirts, knitted",
+    "need": "纯棉针织T恤 / Cotton T-shirts, knitted",
+    "code": "6109.10",
+    "code_note": null,
+    "confidence": "95%",
+    "kind": "a_cn8",
+    "action": "Choose",
+    "selectable": false,
+    "accepted": false,
+    "lock_reason": null,
+    "question": null,
+    "activity": null
+  },
+  "top": {
+    "contradiction_note": null,
+    "extracted": null
+  },
+  "block1": {
+    "original": "纯棉针织T恤 / Cotton T-shirts, knitted",
+    "stop_word_check": "none found",
+    "reason_is_stop_word": false,
+    "wording_caption": null,
+    "reason_line": null,
+    "question": null,
+    "description": "纯棉针织T恤 / Cotton T-shirts, knitted"
+  },
+  "block2": {
+    "candidates": [
+      {
+        "code": "6109 10 00",
+        "value": "6109.10",
+        "description": "T-shirts, singlets and other vests, knitted or crocheted, of cotton",
+        "label": "6109.10 T-shirts, singlets and other vests, knitted or crochet… — 95%",
+        "confidence": 95,
+        "rationale": "matches the subheading 6109.10",
+        "reasoning_text": "matches the subheading 6109.10",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": {
+          "reference": "DE-610910-01",
+          "member_state": "DE",
+          "code": "6109100000",
+          "valid_from": "2025-01-01",
+          "valid_to": "2028-01-01",
+          "description": "a ruling",
+          "url": "https://ec.europa.eu/taxation_customs/dds2/ebti/ebti_consultation.jsp"
+        }
+      }
+    ],
+    "preselected": "6109.10",
+    "held_code": "",
+    "other_preselected": false,
+    "estimate_caption": "Confidence is a model estimate, not a calibrated probability."
+  },
+  "block3": {
+    "votes": [],
+    "captions": [
+      "No relevant rulings found."
+    ],
+    "explanation": null
+  },
+  "block4": {
+    "origin": "CN",
+    "plan": {
+      "form": "cn8",
+      "show_cn8_lines": false,
+      "show_follow": false,
+      "show_decided": false,
+      "show_tariff": false,
+      "caption": null
+    },
+    "cn8_lines": null,
+    "follow": null,
+    "explain_a": [
+      "The HS-6 is 6109 10; its subheading has 1 CN-8 line.",
+      "The CN-8 step failed: invalid output after one retry. Pick the CN-8."
+    ],
+    "cn8_rows": [
+      {
+        "code": "6109 10 00",
+        "value": "61091000",
+        "description": "T-shirts, singlets and other vests, knitted or crocheted, of cotton",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      }
+    ],
+    "preselected_cn8": "61091000",
+    "taric": null,
+    "preselected_taric10": null,
+    "cn8_precedent": null,
+    "decided_line": null,
+    "change_forms": [],
+    "change_note": null,
+    "offered_levels": [
+      "hs6",
+      "cn8"
+    ],
+    "note_8_digits": null
+  },
+  "actions": {
+    "accept_action": "confirm_cn8",
+    "accept_label": "Accept",
+    "accept_reason": null,
+    "ask_action": "ask_shipper",
+    "ask_reason": null
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "detail": "A checked shipment is open. Replace it with sample_packing_list.xlsx? Results, counts and cost reset.",
+  "confirm": {
+    "lines": 12,
+    "accepted": 0,
+    "ready_to_accept": 1,
+    "needs_action": 11,
+    "csv": "/session/export.csv"
+  }
+}
