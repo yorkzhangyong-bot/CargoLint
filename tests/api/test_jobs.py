@@ -383,3 +383,82 @@ def test_two_requests_racing_on_the_finishing_step_give_one_finish_and_one_hand_
     assert _Recorded.problems == []
     assert a.job is None and b.job is not None and registry.check_running is b and registry.check_job is b.job
     assert [j.kind for j in recorder.jobs] == ["check", "check"] and len(b.store.lines) == 2          # one start
+
+
+# --------------------------------------------------------------------------- the job view by polling (FR-008, FR-009, SC-005; T029)
+import time  # noqa: E402
+
+from tests.api.conftest import SESSION  # noqa: E402
+from ui import view  # noqa: E402
+
+LINE = "Ceramic coffee mugs"
+
+
+def test_a_running_job_reads_running_with_the_pages_label(client, session, recorder):
+    recorder.keep_running()
+    client.post("/session/checks/text", headers=session, json={"descriptions": [LINE]})
+    body = client.get("/session/jobs/j1", headers=session).json()
+    store = client.app.state.registry.get(session[SESSION]).store
+    assert (body["job_id"], body["kind"], body["state"], body["current_tool"], body["steps"]) == ("j1", "check", "running", None, [])
+    assert body["label"] == jobs.running_label(recorder.jobs[-1], store) and body["label"].startswith("Checking 1 line… · ")
+    assert body["line_nos"] == [1] and body["error"] is None and body["file_name"] is None
+    assert client.get("/session/jobs/j9", headers=session).json() == {"detail": "job not found"}
+
+
+def test_a_done_job_reads_its_steps_and_its_text(client, session, recorder, kb):
+    client.post("/session/checks/text", headers=session, json={"descriptions": ["Steel bobbin cases for industrial sewing machines"]})
+    store = client.app.state.registry.get(session[SESSION]).store
+    recorder.run(store, kb, recorder.jobs[-1])                                        # the completeness guard runs every step
+    body = client.get("/session/jobs/j1", headers=session).json()
+    assert body["state"] == "done" and body["label"] == jobs.finish_label(recorder.jobs[-1], store)
+    assert body["label"].startswith("1 line checked · ")
+    tools = [s["tool"] for s in body["steps"]]
+    assert tools[:3] == ["check_description", "classify_hs6", "lookup_precedent"]
+    assert all(set(s) == {"tool", "summary", "elapsed_s", "ok", "run_by"} and s["ok"] and s["run_by"] == "app" for s in body["steps"])
+    assert body["step_lines"] == recorder.jobs[-1].step_lines() and body["text"] == "(script exhausted)"
+    assert body["error"] is None and body["note"] is None
+
+
+def test_a_queued_job_reads_queued_with_its_label_and_a_waiting_check_names_the_other_session(client, session, recorder):
+    recorder.keep_running()
+    client.post("/session/checks/text", headers=session, json={"descriptions": [LINE]})
+    client.post("/session/checks/text", headers=session, json={"descriptions": ["Wooden chopsticks"]})
+    queued = client.get("/session/jobs/j2", headers=session).json()
+    assert (queued["state"], queued["label"], queued["elapsed_s"], queued["line_nos"]) == ("queued", "Queued: check", 0.0, None)
+    other = {SESSION: client.post("/sessions").json()["session_id"]}
+    waiting = client.post("/session/checks/text", headers=other, json={"descriptions": ["Gift"]})
+    assert waiting.json()["state"] == "queued"
+    body = client.get("/session/jobs/j1", headers=other).json()
+    assert (body["state"], body["label"]) == ("queued", "Queued: check, waiting for another session's check")
+
+
+def test_a_check_that_fails_leaves_every_unchecked_line_failed(client, session, joined_jobs, guard, monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("the model never answered")
+    monkeypatch.setattr(jobs, "run_turn", boom)
+    client.post("/session/checks/text", headers=session, json={"descriptions": [LINE, "Wooden chopsticks"]})
+    joined_jobs[-1].thread.join(30)
+    body = client.get("/session/jobs/j1", headers=session).json()
+    assert body["state"] == "failed" and body["error"].startswith("The check did not finish: ")
+    assert "the model never answered" in body["error"]
+    rows = client.get("/session/lines", headers=session).json()["lines"]
+    assert [r["status_text"] for r in rows] == ["Check failed", "Check failed"]
+    store = client.app.state.registry.get(session[SESSION]).store
+    assert all(l.current.error_reason == "not checked — a step did not run" for l in store.lines)
+    assert [r["need"] for r in rows] == ["check failed", "check failed"]
+
+
+def test_polling_a_real_thread_to_its_end(client, session, joined_jobs, guard):
+    assert client.post("/session/checks/text", headers=session, json={"descriptions": [LINE]}).status_code == 202
+    deadline = time.perf_counter() + 30
+    body = client.get("/session/jobs/j1", headers=session).json()
+    while body["state"] in ("queued", "running") and time.perf_counter() < deadline:
+        time.sleep(0.05)
+        body = client.get("/session/jobs/j1", headers=session).json()
+    assert body["state"] == "done", body
+    assert body["steps"] and body["label"].startswith("1 line checked")
+    store = client.app.state.registry.get(session[SESSION]).store
+    assert store.get_line(1).current.status.value == "checked"
+    listed = client.get("/session/lines", headers=session).json()
+    assert listed["lines"][0]["badge"] == view.row_cells(store, store.get_line(1), view.line_status(store, store.get_line(1))).badge
+    assert client.get("/session", headers=session).json()["job"] is None

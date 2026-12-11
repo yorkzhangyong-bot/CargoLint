@@ -80,3 +80,36 @@ def session_view(registry: Registry, session: Session) -> dict:
             "queue": [{"job_id": ref, "kind": _entry_kind(entry), "line_no": _entry_line(entry)}
                       for entry, ref in zip(session.queue, session.queue_refs)],
             "cost": {"total_tokens": cost.session.total_tokens, "cost_eur": cost.session.cost_eur}}
+
+
+# --------------------------------------------------------------------------- §5 the list
+def line_row(session: Session, line: Any, status: view.LineStatus) -> dict:
+    """One row of the list: the page's row cells and status, the store's route, the line's activity."""
+    store = session.store
+    cells = view.row_cells(store, line, status)
+    return {"line_no": line.line_no, "version_no": line.current.version_no, "route": store.effective_route(line),
+            "badge": cells.badge, "colour": cells.colour, "status_text": status.text, "filed": cells.filed,
+            "need": cells.need, "code": cells.code, "code_note": cells.note, "confidence": cells.conf,
+            "kind": status.kind, "action": status.action, "selectable": status.selectable, "accepted": status.accepted,
+            "lock_reason": status.lock_reason, "question": status.question,
+            "activity": jobs.activity(session.job, session.queue, line.line_no)}
+
+
+def lines_view(registry: Registry, session: Session) -> dict:
+    """The list and the counts (contracts/api.md §5), in the page's order: ask shipper, review, ready, accepted, then
+    the lines still being checked."""
+    store = session.store
+    statuses = statuses_of(session)
+    summary = view.summary(store, statuses)
+    cards = view.count_cards(summary)
+    rows = []
+    if store.has_shipment():
+        for line in sorted(store.lines, key=lambda l: (view.sort_group(statuses[l.line_no]), l.line_no)):
+            rows.append(line_row(session, line, statuses[line.line_no]))
+    return {"lines": rows,
+            "counts": {"ready_to_accept": cards[0][2], "needs_review": cards[1][2], "ask_shipper": cards[2][2]},
+            "to_accept": summary.to_accept, "accept_all_label": view.accept_all_label(summary.to_accept),
+            "summary": {"lines": summary.lines, "seconds": summary.seconds, "ready": summary.ready, "pick": summary.pick,
+                        "ask": summary.ask, "failed": summary.failed, "running": summary.running,
+                        "to_accept": summary.to_accept},
+            "status_line": status_line_of(session, summary), "file_name": file_name_of(session, session.job)}

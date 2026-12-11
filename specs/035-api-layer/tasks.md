@@ -472,7 +472,7 @@ and every refusal of the three check endpoints on the harness's stores.
 
 ### Tests for User Story 1
 
-- [ ] T028 [P] [US1] tests/api/test_checks.py: `checks/text` with one and with three descriptions opens a shipment
+- [X] T028 [P] [US1] tests/api/test_checks.py: `checks/text` with one and with three descriptions opens a shipment
   with typed lines (`CreatedBy.paste`, `source_ref` "typed line {n}"), applies the request's origin and makes it the
   session's kept origin (`GET /session` reads it), answers 202 with `job_id`, `state` and `line_nos`, and the job (run
   through `JobRecorder` and `jobs.run_job` under `ModelGuard`) checks them; an empty item is 400 "line {i}: Write the
@@ -489,7 +489,7 @@ and every refusal of the three check endpoints on the harness's stores.
   and the page's message for a valid XLSX, with the file's stem as reference; a JSON body over `MAX_JSON_BYTES` is 413;
   `checks/sample` opens `HOL-2026-10-0472` and, run to the end, lists 12 lines (spec FR-003, FR-004, FR-005, FR-007,
   FR-028)
-- [ ] T029 [P] [US1] tests/api/test_jobs.py (the HTTP part): `GET /session/jobs/{jid}` while a job runs
+- [X] T029 [P] [US1] tests/api/test_jobs.py (the HTTP part): `GET /session/jobs/{jid}` while a job runs
   (`keep_running`) reads `running`, the `running_label` text, `current_tool` and the steps so far; once done, `done`,
   the `finish_label`, every step with `tool`, `summary`, `elapsed_s`, `ok` and `run_by`, `step_lines` and `text`; a
   queued job reads `queued` with "Queued: check"; a check waiting on another session's check reads "Queued: check,
@@ -497,7 +497,7 @@ and every refusal of the three check endpoints on the harness's stores.
   ends `failed` with "The check did not finish: …" and every line "Check failed" with "not checked — a step did not
   run" in the list; an unknown reference is 404 "job not found"; polling a real thread (`jobs.start` not patched,
   `joined_jobs` in use) to its end within 30 s works (spec FR-008, FR-009, SC-005)
-- [ ] T030 [P] [US1] tests/api/test_lines.py (the list part): on `harness.store_with(*harness.CN_STATES)` planted in a
+- [X] T030 [P] [US1] tests/api/test_lines.py (the list part): on `harness.store_with(*harness.CN_STATES)` planted in a
   session, `GET /session/lines` gives, for every line, `route == store.effective_route(line)`, the row's `badge`,
   `colour`, `status_text`, `filed`, `need`, `code`, `code_note`, `confidence`, `kind`, `action`, `selectable`,
   `accepted`, `lock_reason`, `question` and `version_no` equal to `view.line_status`, `view.row_cells` and the line;
@@ -505,7 +505,7 @@ and every refusal of the three check endpoints on the harness's stores.
   `status_line` equal to `view.summary`, `view.count_cards`, `view.accept_all_label` and `view.status_line`; a line a
   job covers (`keep_running`) reads `activity` "running" and grey; a session without a shipment reads an empty list
   with zero counts and an empty status line (spec FR-010, FR-012)
-- [ ] T031 [US1] tests/api/test_e2e_sample.py (research R-18): the Streamlit baseline through the page's own controls,
+- [X] T031 [US1] tests/api/test_e2e_sample.py (research R-18): the Streamlit baseline through the page's own controls,
   inside `with monkeypatch.context() as m:` that scopes a `harness.JobRecorder().install(m)` to this part: `store =
   LineStore(backend={}, index=harness.small_index())`, `at = harness.app(store, kb).run()` with
   `harness.make_kb("sample")`, "Load sample invoice" (`sample`) and "Check all lines" (`check_all`) clicked, then the
@@ -522,7 +522,7 @@ and every refusal of the three check endpoints on the harness's stores.
 
 ### Implementation for User Story 1
 
-- [ ] T032 [US1] api/schemas.py (the check, job, row, list models of contracts/api.md §3 to §5), api/views.py
+- [X] T032 [US1] api/schemas.py (the check, job, row, list models of contracts/api.md §3 to §5), api/views.py
   (`line_row(session, line)`, `lines_view(session)` from `view.line_status`, `view.row_cells`, `view.sort_group`,
   `view.summary`, `view.count_cards`, `view.accept_all_label`, `view.status_line`, `store.effective_route`,
   `jobs.activity`) and api/routes/checks.py: `POST /session/checks/text` (the splitting and the refusals through
@@ -535,7 +535,7 @@ and every refusal of the three check endpoints on the harness's stores.
   queued as the prepared `("job", job)`), `POST /session/checks/sample` (the same with `agent.SAMPLE_PATH` and
   `agent.SAMPLE_REFERENCE`), `GET /session/jobs/{jid}` (the job view, with `finish_if_done` and the slot
   hand-over first; the body scrubbed by the middleware); make T028 and T029 pass (spec FR-003 to FR-009)
-- [ ] T033 [US1] api/routes/lines.py `GET /session/lines` from `api.views.lines_view`; make T030 and T031 pass (spec
+- [X] T033 [US1] api/routes/lines.py `GET /session/lines` from `api.views.lines_view`; make T030 and T031 pass (spec
   FR-010, FR-032)
 
 **Checkpoint**: the sample invoice goes through the API and ends as the Streamlit path ends.

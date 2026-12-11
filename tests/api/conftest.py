@@ -26,7 +26,8 @@ def _no_gate(monkeypatch):
 
 @pytest.fixture(scope="module")
 def kb():
-    return h.make_kb("sample")
+    """The small TARIC fixture, as the page harness's seeded states need; the sample tests override it."""
+    return h.make_kb()
 
 
 @pytest.fixture

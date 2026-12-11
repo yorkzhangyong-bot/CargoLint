@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 # --------------------------------------------------------------------------- §2 sessions
@@ -92,3 +92,83 @@ class Detail(BaseModel):
 
     detail: str
     confirm: dict[str, Any] | None = None
+
+
+# --------------------------------------------------------------------------- §3 starting a check
+class TextCheckRequest(BaseModel):
+    descriptions: list[str] = Field(min_length=1)
+    origin: str | None = None
+
+
+class SampleCheckRequest(BaseModel):
+    origin: str | None = None
+    confirm: bool = False
+
+
+class JobStarted(BaseModel):
+    job_id: str
+    state: str
+    line_nos: list[int] | None = None
+
+
+class FileCheckStarted(BaseModel):
+    job_id: str
+    state: str
+    file_name: str
+
+
+class ConfirmData(BaseModel):
+    lines: int
+    accepted: int
+    ready_to_accept: int
+    needs_action: int
+    csv: str
+
+
+# --------------------------------------------------------------------------- §5 the list
+class LineRow(BaseModel):
+    line_no: int
+    version_no: int
+    route: str
+    badge: str
+    colour: str
+    status_text: str
+    filed: str
+    need: str
+    code: str
+    code_note: str | None = None
+    confidence: str
+    kind: str | None = None
+    action: str | None = None
+    selectable: bool
+    accepted: bool
+    lock_reason: str | None = None
+    question: str | None = None
+    activity: str | None = None
+
+
+class Counts(BaseModel):
+    ready_to_accept: int
+    needs_review: int
+    ask_shipper: int
+
+
+class SummaryView(BaseModel):
+    lines: int
+    seconds: float
+    ready: int
+    pick: int
+    ask: int
+    failed: int
+    running: int
+    to_accept: int
+
+
+class LinesView(BaseModel):
+    lines: list[LineRow]
+    counts: Counts
+    to_accept: int
+    accept_all_label: str
+    summary: SummaryView
+    status_line: str
+    file_name: str | None = None
