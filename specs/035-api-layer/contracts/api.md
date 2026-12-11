@@ -25,7 +25,8 @@ API carries of its own"). `{…}` marks a value.
 - **The scrub** (research R-20): one response middleware scrubs every body the API sends, JSON and CSV alike and
   whatever wrote the text (a job's error, a line's error reason, a CN-8 error, a TARIC suggestion error, a note
   column), and one log record factory scrubs every log record of the process: the values of `OPENROUTER_API_KEY`
-  and `CARGOLINT_APP_PASSWORD` become `[redacted]`. No route scrubs on its own.
+  and `CARGOLINT_APP_PASSWORD`, in their raw, JSON-escaped and CSV-quoted forms, become `[redacted]`. No route scrubs
+  on its own.
 - **Errors**: `{"detail": "{reason}"}`. `404` an unknown session, line or job (`"session not found"`, `"line {n} not
   found"`, `"job not found"`); `400` an input the existing checks refuse (the parser's message, an empty description, a
   text over its cap, a refused origin with the store's reason); `409` a conflict with the session's state (a job covers
@@ -181,7 +182,9 @@ session lock, the slot is handed on in four steps: the registry lock alone to re
 that session's lock to finish the done job; the registry lock alone to hand the slot to the first waiting session
 (`check_job` `RESERVED`; cleared when no one waits), only if the job is still the one seen; that session's lock to
 start its head entry and record its job under the registry lock, nested, or, when it was deleted or has no check at
-its head, to hand the reservation on. The slot is never free while a session waits, so a third session's check
+its head, to hand the reservation on. A start that fails, the claim's or the hand-over's, marks that job `failed`
+with the error text and hands the reservation on in a `finally`, so no later check waits for ever. The slot is never
+free while a session waits, so a third session's check
 request between the hand-over and the start joins the line. Deleting a waiting session removes it from the line;
 deleting the holding session leaves its job to end, and the slot is handed on through the registry's own
 references.

@@ -280,10 +280,11 @@ process that imports the API's application and finds Streamlit never loaded.
   waits at the head of its queue in the queued state until the first ends, then starts, and each lands in its own
   store; a file or sample check that must wait is opened and registered at request time and waits as a prepared job;
   nothing else of that session starts before its waiting check, and later requests queue behind it or are refused as
-    the slot rule says. The slot passes straight from the finished check to the first waiting session, so a third
+  the slot rule says. The slot passes straight from the finished check to the first waiting session, so a third
   session's check asked while it changes hands waits its turn and never runs beside another. Deleting a waiting
   session drops its wait; deleting the session whose check runs lets that job end on its own and passes the slot to
-  the next session. This is the API's stopgap for the shared tool context of backlog item 36, which removes it.
+  the next session, and a check that fails to start passes it on the same way. This is the API's stopgap for the
+  shared tool context of backlog item 36, which removes it.
 - **The sample or a file when a shipment with lines is open.** Refused with the confirm data until the client confirms.
   A typed line never replaces: it joins the open shipment.
 - **A deleted line.** Its number is skipped in every list and count and in the agent's context; a delete while a job
@@ -367,24 +368,24 @@ process that imports the API's application and finds Streamlit never loaded.
 
 **Jobs**
 
-- **FR-007**: One job MUST run at a time per session, in the background, so that every request returns without
-  waiting for a model. A check, the steps after a decision, a re-check and a reply are jobs. While the session's slot
-  is taken: a typed-line check, a re-check (with its edit) and the steps after a decision (with their line) wait in
-  the queue as data and touch the store only when they start, in the order the page starts them, and a queued edit
-  the store refuses when it starts is dropped with the reason recorded on the job that was expected; a file or sample
+- **FR-007**: One job MUST run at a time per session, in the background, so that every request returns without waiting
+  for a model. A check, the steps after a decision, a re-check and a reply are jobs. While the session's slot is
+  taken: a typed-line check, a re-check (with its edit) and the steps after a decision (with their line) wait in the
+  queue as data and touch the store only when they start, in the order the page starts them, and a queued edit the
+  store refuses when it starts is dropped with the reason recorded on the job that was expected; a file or sample
   check and a shipper's reply are refused with "Wait for the running check", as the page disables the drop zone, the
   sample button and the chat's input while a job runs. The slot is taken while a job runs, while a finished job waits
   for the next request to finish it, and while an entry waits at the head of the queue. Across sessions, at most one
   check (an agent turn, whose tool context is shared in the process) MUST run at a time: a second session's check
   waits at the head of its queue in the queued state, with the label "Queued: check, waiting for another session's
-  check", and starts when the running one is finished, in the order the sessions asked, each landing in its own
-  store; a file or sample check that must wait is opened, registered and prepared at request time and waits as a
-  prepared job; nothing else of a session starts before its waiting check; deleting a waiting session drops its wait,
-    and deleting the session whose check runs lets that job end and frees the slot; the slot passes from the finished
-  check to the first waiting session without ever being free in between, so a third session's check asked meanwhile
-  waits its turn; a check that waited counts its elapsed time from its start, not from the request. This
-  serialisation is the API's plumbing, not a change to the tools or the agent; the shared context is backlog item
-  36, which removes it.
+  check", and starts when the running one is finished, in the order the sessions asked, each landing in its own store;
+  a file or sample check that must wait is opened, registered and prepared at request time and waits as a prepared
+  job; nothing else of a session starts before its waiting check; deleting a waiting session drops its wait, and
+  deleting the session whose check runs lets that job end and frees the slot; the slot passes from the finished check
+  to the first waiting session without ever being free in between, so a third session's check asked meanwhile waits
+  its turn; a check that fails to start frees the slot for the next waiting check; a check that waited counts its
+  elapsed time from its start, not from the request. This serialisation is the API's plumbing, not a change to the
+  tools or the agent; the shared context is backlog item 36, which removes it.
 - **FR-008**: A job MUST be readable by its reference while it runs and after it ends: its kind, its state (queued,
   running, done, failed), the elapsed seconds, the current step, the steps finished so far (tool, summary, seconds,
   ok, run by the agent or the app), the label the page shows ("Checking 12 lines · classify_hs6… · 23 s", "12 lines
@@ -412,67 +413,63 @@ process that imports the API's application and finds Streamlit never loaded.
   the contradiction note and the fields extracted from a shipper's reply: (1) the original text and the stop-word
   check's result, the customs-wording caption when the line has one, a red line's reason line and its question, the
   current description and its version number, the lock reason; (2) up to three candidates, each with the code, the
-  value the store takes, the heading and subheading labels, the confidence, the reasoning with its citation notes,
-  the history-only mark and the precedent (reference, member state, code, validity, description, link), the
-  pre-selected candidate or the typed code, and whether "Other HS-6 code…" is the pre-selection; (3) the nearest
-  rulings' vote (each code, whether it is the chosen one, its rulings' countries), the captions (agreement, no
-  relevant rulings, the chapters' veto, chapters not indexed) and the explanation of why the line waits; (4) for the
-  pre-selected code, the CN-8 lines under it; for a decided HS-6, the CN-8 rows with the chosen one's confidence and
-  precedent, the explanation lines, and, when the CN-8 is written, the subdivisions with description, duty,
-  anti-dumping, the suggestion and its confidence, the measures in the three groups as returned, the snapshot date
-  and origin, the EU TARIC and EZT links, the decided-codes line with who decided each code, and the levels "change
-  the code at" offers (CN-8 when the HS-6 has more than one line, TARIC-10 when the outcome has more than one
-    subdivision), and the levels the line offers a pick at (FR-013); and whether Accept and Ask shipper are available
-  on the line's default pick (FR-014), each with the page's reason when it is not, from the same rule the page's
-  buttons read (FR-013), both unavailable with "a job is running on this line" while a job
-  covers the line.
+  value the store takes, the heading and subheading labels, the confidence, the reasoning with its citation notes, the
+  history-only mark and the precedent (reference, member state, code, validity, description, link), the pre-selected
+  candidate or the typed code, and whether "Other HS-6 code…" is the pre-selection; (3) the nearest rulings' vote
+  (each code, whether it is the chosen one, its rulings' countries), the captions (agreement, no relevant rulings, the
+  chapters' veto, chapters not indexed) and the explanation of why the line waits; (4) for the pre-selected code, the
+  CN-8 lines under it; for a decided HS-6, the CN-8 rows with the chosen one's confidence and precedent, the
+  explanation lines, and, when the CN-8 is written, the subdivisions with description, duty, anti-dumping, the
+  suggestion and its confidence, the measures in the three groups as returned, the snapshot date and origin, the EU
+  TARIC and EZT links, the decided-codes line with who decided each code, and the levels "change the code at" offers
+  (CN-8 when the HS-6 has more than one line, TARIC-10 when the outcome has more than one subdivision), and the levels
+  the line offers a pick at (FR-013); and whether Accept and Ask shipper are available on the line's default pick
+  (FR-014), each with the page's reason when it is not, from the same rule the page's buttons read (FR-013), both
+  unavailable with "a job is running on this line" while a job covers the line.
 - **FR-012**: A line a job covers MUST read grey with its running or queued step in the list and the detail, and MUST
   refuse every decision, edit, reply and deletion with "a job is running on this line" until the job ends.
 
 **Deciding**
 
 - **FR-013**: A client MUST be able to decide a line's code at one level: at the HS-6, a candidate or a typed code,
-  which the store checks against the loaded nomenclature; then the CN-8 and TARIC steps run as a job. At the CN-8,
-  one of the lines under the decided HS-6; then the TARIC step runs as a job when the outcome is missing for the
-  origin. At the TARIC-10, one of the stored subdivisions, which confirms the CN-8 too; no job. Whether Accept and
-  Ask shipper are available on a line, and what Accept does with a pick, is one rule, today spread over the page's
-  buttons: it MUST be moved into one Streamlit-free function in `agent/` that the page's buttons and the API both
-  read (the author's decision of 2026-12-11), exactly as the page has it (an empty typed code still reaches Accept and
-  is refused with "type the HS-6 code first, e.g. 8452.90"), so that the API refuses what the page disables, with
-  the page's reason (a red line's lock reason, "Accepted; pick another code to change it"), including the lines the
-  store alone would take (a line with an open CN-8 question, a line sent to the shipper). A request names the level
-  and the code; the mapping onto the rule's inputs is fixed: at the HS-6 the code is the request's with no form; at
-  the CN-8 and the TARIC-10 the code is the decided HS-6, the form is the level and the pick is the request's code.
-    A level the detail does not offer (the block-4 form of the line's state and, on a line of kind `a_change` only,
-  the levels "change the code at" offers) is refused as "the detail offers no {level} choice for this line": the
-  levels a line offers are one Streamlit-free function beside the rule, and the rule makes the check from them, for
-  a decision and for a request to ask the shipper alike. The page's behaviour does not change and its tests pass
-  unchanged. The store's own
-  refusals (a locked flag, a code outside the nomenclature, the HS-6's lines or the subdivisions) come back with the
-  store's reason; a refusal changes nothing. The same request on a decided line (kind `a_change`) is "change the
-  code at": the HS-6 through the candidates, the CN-8 and the TARIC-10 only at the offered levels; the current code
-  on a Ready line accepts the line as it is, as the page's Accept does, and on an Accepted line is refused. The
-  decision records
-  (`chosen_how`, the audit records) are the store's own.
-- **FR-014**: A client MUST be able to accept one line, or every Ready line of the shipment. Accepting one line is
-  the page's Accept with the line's default pick, read from one Streamlit-free helper that the page's blocks open
-  with too: the pre-selected candidate, or the typed code the line holds (a decided HS-6 that is not a candidate;
-  empty when there is none), and block 4's open form with its pre-selected CN-8 or TARIC-10. So a Ready line's
-  written TARIC-10 (and with it its CN-8) or, for a line that stops at 8 digits, its CN-8, is confirmed as the
-  clerk's, a typed HS-6 included, so a threshold change no longer touches it; a line at the CN-8 or the TARIC-10 step
-  has its pre-selected CN-8 or subdivision confirmed, as the page's Accept confirms it, with the HS-6 it was decided
-  at untouched; a review line's pre-selected candidate is decided, as the page's Accept decides it, and the steps
-  after the decision run as a job; a review line with no candidate is refused as the page refuses an empty typed
-  code; a locked or Accepted line is refused with the rule's reason; "the line is not ready to accept" is the answer
-  when the rule allows an acceptance and nothing was confirmed. Accepting every Ready line gives how many lines were
-  confirmed.
+  which the store checks against the loaded nomenclature; then the CN-8 and TARIC steps run as a job. At the CN-8, one
+  of the lines under the decided HS-6; then the TARIC step runs as a job when the outcome is missing for the origin.
+  At the TARIC-10, one of the stored subdivisions, which confirms the CN-8 too; no job. Whether Accept and Ask shipper
+  are available on a line, and what Accept does with a pick, is one rule, today spread over the page's buttons: it
+  MUST be moved into one Streamlit-free function in `agent/` that the page's buttons and the API both read (the
+  author's decision of 2026-12-11), exactly as the page has it (an empty typed code still reaches Accept and is
+  refused with "type the HS-6 code first, e.g. 8452.90"), so that the API refuses what the page disables, with the
+  page's reason (a red line's lock reason, "Accepted; pick another code to change it"), including the lines the store
+  alone would take (a line with an open CN-8 question, a line sent to the shipper). A request names the level and the
+  code; the mapping onto the rule's inputs is fixed: at the HS-6 the code is the request's with no form; at the CN-8
+  and the TARIC-10 the code is the decided HS-6, the form is the level and the pick is the request's code. A level the
+  detail does not offer (the block-4 form of the line's state and, on a line of kind `a_change` only, the levels
+  "change the code at" offers) is refused as "the detail offers no {level} choice for this line": the levels a line
+  offers are one Streamlit-free function beside the rule, and the rule makes the check from them, for a decision and
+  for a request to ask the shipper alike. The page's behaviour does not change and its tests pass unchanged. The
+  store's own refusals (a locked flag, a code outside the nomenclature, the HS-6's lines or the subdivisions) come
+  back with the store's reason; a refusal changes nothing. The same request on a decided line (kind `a_change`) is
+  "change the code at": the HS-6 through the candidates, the CN-8 and the TARIC-10 only at the offered levels; the
+  current code on a Ready line accepts the line as it is, as the page's Accept does, and on an Accepted line is
+  refused. The decision records (`chosen_how`, the audit records) are the store's own.
+- **FR-014**: A client MUST be able to accept one line, or every Ready line of the shipment. Accepting one line is the
+  page's Accept with the line's default pick, read from one Streamlit-free helper that the page's blocks open with
+  too: the pre-selected candidate, or the typed code the line holds (a decided HS-6 that is not a candidate; empty
+  when there is none), and block 4's open form with its pre-selected CN-8 or TARIC-10. So a Ready line's written
+  TARIC-10 (and with it its CN-8) or, for a line that stops at 8 digits, its CN-8, is confirmed as the clerk's, a
+  typed HS-6 included, so a threshold change no longer touches it; a line at the CN-8 or the TARIC-10 step has its
+  pre-selected CN-8 or subdivision confirmed, as the page's Accept confirms it, with the HS-6 it was decided at
+  untouched; a review line's pre-selected candidate is decided, as the page's Accept decides it, and the steps after
+  the decision run as a job; a review line with no candidate is refused as the page refuses an empty typed code; a
+  locked or Accepted line is refused with the rule's reason; "the line is not ready to accept" is the answer when the
+  rule allows an acceptance and nothing was confirmed. Accepting every Ready line gives how many lines were confirmed.
 - **FR-015**: A client MUST be able to send a line to the shipper: the line's route becomes ask shipper with the
   page's question; in the TARIC-10 form the TARIC question listing the subdivisions is stored. A line that asks the
-    shipper already, or whose check failed, is refused through the rule of FR-013 with the page's reason ("This line
+  shipper already, or whose check failed, is refused through the rule of FR-013 with the page's reason ("This line
   asks the shipper already", "The check failed: re-check the line first"). A request may name a level: the TARIC-10
-  level asks the TARIC question, as the page's Ask does in that form, any other offered level the plain question,
-  and a level the line does not offer is refused through the same rule with "the detail offers no {level} choice for
-  this line"; without a level, the Ask is the page's for the line's open form.
+  level asks the TARIC question, as the page's Ask does in that form, any other offered level the plain question, and
+  a level the line does not offer is refused through the same rule with "the detail offers no {level} choice for this
+  line"; without a level, the Ask is the page's for the line's open form.
 
 **Updating a line**
 
@@ -558,14 +555,14 @@ process that imports the API's application and finds Streamlit never loaded.
 - **FR-028**: Descriptions, file contents, file names, reply texts and every other request value MUST be treated as
   untrusted data: never used as a path, a key, a command, an instruction or a tool hint; they reach the model only
   inside the existing tools' delimited data blocks, with one known gap shared with the page: the shipment reference
-  (the uploaded file's stem) reaches the agent's check message and context unfenced on both paths; at stage 1 the
-  API sends the same check message and context as the page (the author's decision of 2026-12-11), and backlog item
-  37 fences it in `agent/` for both. File sizes, kinds, line counts and description lengths are capped by the existing
+  (the uploaded file's stem) reaches the agent's check message and context unfenced on both paths; at stage 1 the API
+  sends the same check message and context as the page (the author's decision of 2026-12-11), and backlog item 37
+  fences it in `agent/` for both. File sizes, kinds, line counts and description lengths are capped by the existing
   named constants, the request body by a limit counted as it is read (FR-004) and a JSON body by its own named cap.
-    Secrets MUST never be logged or returned: the API scrubs the two secret values out of every response body it
-  sends, JSON and CSV alike and whatever wrote the text (an error reason a tool stored on a line included), and out
-  of every log record of the process, so that an error that quotes a key never reaches a client; shipper contact
-  details MUST NOT be logged (the constitution's wording; the draft's shipper name is not a contact detail).
+  Secrets MUST never be logged or returned: the API scrubs the two secret values out of every response body it sends,
+  JSON and CSV alike and whatever wrote the text (an error reason a tool stored on a line included), and out of every
+  log record of the process, so that an error that quotes a key never reaches a client; shipper contact details MUST
+  NOT be logged (the constitution's wording; the draft's shipper name is not a contact detail).
 - **FR-029**: Every request MUST return without waiting for a model; model calls happen only inside jobs. On the
   12-line sample, offline, every request, the ones that start or queue a job included, returns within 1 s and makes
   no model call.
@@ -645,7 +642,7 @@ process that imports the API's application and finds Streamlit never loaded.
 - **SC-006**: The adversarial fixtures run through the text check, the re-check and the reply of the API leave every
   route and every schema unaffected, and a reply version never auto-accepts.
 - **SC-007**: With the demo password set, a request without it or with a wrong one is refused; with both secrets set,
-    no response of any endpoint (success, refusal, a failed job's error, and the line's detail and the two CSV exports
+  no response of any endpoint (success, refusal, a failed job's error, and the line's detail and the two CSV exports
   after a re-check failed with a secret in its error) and no captured log record of any logger contains the password
   or the API key, and no URL path carries the session reference.
 - **SC-008**: A deleted line is absent from the list, the counts, the CSV, the email draft and the agent's context,

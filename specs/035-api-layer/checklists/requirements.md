@@ -42,7 +42,9 @@
     after the spec review of round 2): all items pass; the sections touched were the Edge Cases, FR-004, FR-007,
   FR-011, FR-013, FR-014, FR-027, FR-028, FR-032 and FR-035. Validation run 5 (2026-12-11, after the spec review of
   round 3): all items pass; the sections touched were the Edge Cases, FR-007, FR-011, FR-013, FR-014, FR-015, FR-028,
-  SC-007 and SC-011.
+  SC-007 and SC-011. Validation run 6 (2026-12-11, after the narrow spec review of round 4): all items pass; the
+  sections touched were the Edge Cases and FR-007 (a check that fails to start frees the slot), and the re-wrapped
+  paragraphs of FR-007, FR-011, FR-013, FR-015, FR-028 and SC-007.
 - The feature is itself a programmatic interface, so the spec speaks of sessions, jobs, requests and refusals; it
   names no framework, path or status code (those are the plan's and the contract's). FastAPI appears only in the
   author's input and in the Background, where the plan's Complexity Tracking entry is announced. As in features 006

@@ -400,8 +400,8 @@ page's default pick for Accept, from `ui/expand._block2`'s opening choice and `_
 form)[0]` for that form, `None` without one; it lives in `ui/view.py` and not in `agent/decisions.py` because it
 composes three view helpers, `preselect`, `hs6_rows` and `block4_plan`, and `agent/` imports nothing from `ui/`, as
 the author's ruling on round 3's finding 1 allows; `_block2` opens its radio on `code`, or on "Other HS-6 code…"
-with the typed field holding `code` when it is not a candidate, and `_block4` takes `picked` as the default of the
-plan's own form), `duty_line(taric_view, taric10)` ("Third-country duty {duty} · Requirements: {text}"), `tariff_caption(taric_view)` ("TARIC snapshot {date} · origin {XX}"), `ESTIMATE` and `FOLLOW` (from
+with the typed field holding `code` when it is not a candidate and starting empty when it is, and `_block4` takes
+`picked` as the default of the plan's own form), `duty_line(taric_view, taric10)` ("Third-country duty {duty} · Requirements: {text}"), `tariff_caption(taric_view)` ("TARIC snapshot {date} · origin {XX}"), `ESTIMATE` and `FOLLOW` (from
 `ui/expand.py`), `recheck_problem(zh, en)` ("Write the goods description first." when both parts are empty, "Not
 re-checked: {problem}" for a problem, `None` when the edit can go; from `ui/expand.description`), `cost_view(store,
 session_usage)`, `current_rules(store, kept_threshold, kept_hybrid)`, `audit_filename(store)`,
@@ -451,8 +451,10 @@ takes the registry lock first, so no cycle exists. **Claiming**: a request, or a
 about to start a check entry at the head of its queue holds its own session lock and takes the registry lock: if
 `check_running` is `None`, it sets `check_running` to its session and `check_job` to `RESERVED`, releases the
 registry lock, starts the entry through `jobs.start_entry`, and records the job in `check_job` under the registry
-lock again; otherwise it appends its session to `check_waiting` (if absent) and leaves the entry at the head,
-queued. A session whose own check is done but not handed over yet (`check_running` is that session) joins the line
+lock again; if the start raises (a thread that cannot start, a store error), the entry is dropped, its job marked
+`failed` with the error text and, in a `finally`, the reservation handed on as step 3 does, so no later check waits
+for ever (the review of round 4, finding 6); otherwise it appends its session to `check_waiting` (if absent) and
+leaves the entry at the head, queued. A session whose own check is done but not handed over yet (`check_running` is that session) joins the line
 like any other, so the order stays first come. **Handing over**, on every request, before the request takes its own
 session lock, in four steps: (1) registry lock alone: read `check_running` S and `check_job` J; stop unless J is a
 job whose `done` is set; (2) S's lock: S's finishing step if not finished (`finished` makes it idempotent); (3)
@@ -460,7 +462,7 @@ registry lock alone: if `check_job` is still J, pop the first waiting session W 
 `check_job` to `RESERVED`, or, with no one waiting, clear both; if `check_job` is not J any more, another request
 did this step: stop; (4) W's lock: if W's head entry is a check that has not started, start it through
 `jobs.start_entry` and record its job in `check_job` under the registry lock (nested in W's lock, the allowed
-order); if W was deleted or has no check at its head, hand the reservation on under the registry lock as step 3
+order), a start that raises handled as in the claim; if W was deleted or has no check at its head, hand the reservation on under the registry lock as step 3
 does (the next waiting session takes it, or the slot is cleared) and repeat this step for that session. The slot is
 therefore never free while a session waits: a third session's check request that arrives between step 3 and step 4
 finds `check_running` set and joins the line; two requests racing on the finishing step give one finish and one
@@ -468,7 +470,9 @@ hand-over, since only the one that still sees J does step 3. The tests: two sess
 overlap and each lands in its own store (spec SC-012); the waiting file check; a third session's check request
 between the hand-over and the start queues and does not start (the registry exposes the hand-over step and the start
 step so that the test runs them one at a time); a session whose own next entry is another check joins the end of
-the line; the two deletes; the race; the prepared job's elapsed time without its wait.
+the line; the two deletes; the race; a start failure (`jobs.start_entry` raising once, in a claim and in the
+hand-over) releasing the slot so that the next waiting check starts (the prepared job's elapsed time is T006's, with
+the real `jobs.start`; under `JobRecorder` nothing sets `started`, the review of round 4, finding 1).
 
 **Rationale**: the author's decision 1A on finding 1. A `check` job is an agent turn: `run_turn` calls
 `set_context(ctx)` (agent/agent.py:138), and the tool context is a process global (tools/common.py:57) that all seven
@@ -557,12 +561,20 @@ own evaluation rather than into this feature.
 **Decision**: `api/app.py: scrub(text) -> str` replaces the values of `OPENROUTER_API_KEY` and
 `CARGOLINT_APP_PASSWORD`, read by name from `get_settings()` at call time and skipped when empty, with `[redacted]`.
 It runs in two places only: a pure ASGI response middleware (`api/app.py: ScrubBody`) that buffers each response's
-body (the API streams nothing; the largest body is a 200-line CSV), replaces the UTF-8 bytes of each value, sets
-`Content-Length` to the new length and sends the body on, JSON, CSV and FastAPI's own error bodies alike; and a log
-record factory installed once with `logging.setLogRecordFactory` (wrapping the current factory; restored by the test
-fixture) that scrubs `msg` and `args` of every record of every logger as it is created and, for a record with
-`exc_info`, sets `exc_text` to the scrubbed traceback and clears `exc_info`, so no handler, the root's, uvicorn's or a
-test's, ever sees a value. No route scrubs on its own. `ui/jobs.py`, the tools and the store are not changed:
+body (the API streams nothing; the largest body is a 200-line CSV), replaces each value in its raw UTF-8 form, in
+its JSON-escaped form (`json.dumps(value)[1:-1]`, for a value holding `"`, `\` or a control character) and in its
+CSV-quoted form (each `"` doubled, as the `csv` module writes a quoted field) where those differ from the raw form,
+sets `Content-Length` to the new length and sends the body on, JSON, CSV and FastAPI's own error bodies alike; and a
+log record factory, `api/app.py: install_log_scrub()` and `remove_log_scrub()`: installed once per process in the
+app's lifespan start-up with `logging.setLogRecordFactory`, wrapping the factory found there and keeping it in a
+module-level reference, idempotent (a factory that is already the scrub wrapper is never wrapped again), and removed
+at the lifespan's shutdown, which restores the original factory (a `TestClient` used as a context manager runs both,
+so every test that installs it removes it, and T020's `client` fixture asserts the original is back); the wrapper
+formats each record's message first (`record.getMessage()`), scrubs the result in the same three forms and stores it
+as `record.msg` with `record.args = ()`, so an argument that is an exception object, or any `%` placeholder, is
+rendered before the scrub and no format error can arise, and, for a record with `exc_info`, sets `exc_text` to the
+scrubbed traceback and clears `exc_info`, so no handler, the root's, uvicorn's or a test's, ever sees a value. No
+route scrubs on its own. `ui/jobs.py`, the tools and the store are not changed:
 `jobs.start` keeps writing `str(exc)[:160]` into `job.error`, the tools keep writing `error_reason`, and the scrub
 happens on the way out.
 
@@ -577,6 +589,13 @@ logger creates, not for records propagated from child loggers (`agent`, `tools`,
 loggers do not propagate at all; the record factory runs for every record of every logger, before any handler, which
 is what "every log record" needs. SC-007 asks that no response and no log record contain either value, and the test
 of T026 fails a re-check with a fake error that quotes the key and reads the detail, the exports and the root logger.
+The review of round 4 settled three gaps: where the factory is installed and restored (finding 2: a factory installed
+by `create_app` would be wrapped again by every test's app and restored by none), the formatting before the scrub
+(finding 3: `getMessage()` renders `args` later, so an exception object passed as an argument would carry the key
+past a scrub of string arguments, and converting every argument would break a `%d`), and the escaped forms (finding
+7: a password holding `"`, `\` or a control character appears JSON-escaped in a JSON body and with its quotes doubled
+in a CSV field; the OpenRouter key's characters are safe and the gate never echoes the password, so this is defence in
+depth).
 
 **Alternatives**: scrubbing in `ui/jobs.start` and in the tools (page and tool changes the author did not accept, and
 still not every path); scrubbing the texts the API builds plus a filter on the `api` and `uvicorn` loggers (round 2's

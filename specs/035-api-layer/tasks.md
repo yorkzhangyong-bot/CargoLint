@@ -206,7 +206,8 @@ passes unchanged at T019.
   `view.NO_EVALUATION` and `view.QUALITY_HISTORY` are the two Admin texts; the docstring names `test_an_hs6_to_choose`,
   `test_a_typed_hs6_holds_it_in_other`, `test_other_hs6_code`, `test_accept_on_a_ready_line_accepts_it`,
   `test_a_radio_choice_then_accept_updates_the_export`, `test_ask_shipper_at_the_subdivision_step`,
-  `test_a_cn8_to_pick`, `test_a_subdivision_to_pick`, `test_a_decided_line_opens_on_its_codes`,
+  `test_a_cn8_to_pick`, `test_a_subdivision_to_pick`, `test_a_suggested_subdivision`,
+  `test_refused_confirmations_change_nothing`, `test_a_decided_line_opens_on_its_codes`,
   `test_the_change_levels_keep_their_picks`, `test_change_the_taric10`,
   `test_an_overridden_line_whose_cn8_is_to_pick_says_the_rulings_overrode_the_model`,
   `test_the_description_field_is_never_cut_and_names_the_original`, every test of tests/ui/test_admin_page.py
@@ -299,7 +300,8 @@ passes unchanged at T019.
   `CostView`, `current_rules`, `audit_filename`, `quality_files(history_path, results_path)`, `HISTORY`, `RESULTS`,
   `NO_EVALUATION`, `QUALITY_HISTORY` as data-model.md §7 defines them; ui/expand.py `_block2(store, line, status)`
   opens its radio on the pick's `code`, or on "Other HS-6 code…" with the typed field holding it when it is not a
-  candidate, and `_block4` takes the pick's `picked` as the default of the plan's own form (`_cn8_pick` and
+  candidate (the typed field starts empty when the default is a candidate, as `preselect`'s held code is `""` then),
+  and `_block4` takes the pick's `picked` as the default of the plan's own form (`_cn8_pick` and
   `_taric_pick` receive their default) and `preselect(store, line, "a_change", form)[0]` for a "Change the code at"
   form, passes its segmented control's value as `change_level` and renders `block4_plan`'s parts and caption with
   `duty_line` and `tariff_caption`, `ESTIMATE` and `FOLLOW` imported from the view, `description` showing `view.recheck_problem`'s text
@@ -339,7 +341,8 @@ business logic and Streamlit out of `api/` (spec FR-001, FR-002, FR-007, FR-009,
 
 - [ ] T020 [P] tests/api/__init__.py, tests/api/conftest.py and tests/api/test_sessions.py: fixtures `kb`
   (`tests.ui.harness.make_kb("sample")`), `app` (`api.app.create_app(kb=kb)`), `client` (`fastapi.testclient.TestClient`
-  used as a context manager), `guard` (`harness.ModelGuard`), `session` (opens a session and returns the
+  used as a context manager, which runs the lifespan's start-up and shutdown; after the context exits the fixture
+  asserts `logging.getLogRecordFactory()` is the factory that was installed before it), `guard` (`harness.ModelGuard`), `session` (opens a session and returns the
   `X-CargoLint-Session` header), `planted` (a session whose store is replaced by `harness.store_with(...)`'s through
   the registry), `gate` (monkeypatch `CARGOLINT_APP_PASSWORD`, then `agent.config.get_settings.cache_clear()`) and
   `joined_jobs` (records every `Job` started through `ui.jobs.start` by wrapping it on the module and joins each
@@ -389,8 +392,10 @@ business logic and Streamlit out of `api/` (spec FR-001, FR-002, FR-007, FR-009,
   behind B and does not start, `start_handed_over()` starts B's check and records it, and C's starts only after B's
   is finished; a session whose own check is done and whose next head entry is another typed-line check joins the end
   of the line and starts after the sessions that waited before it; a waiting session deleted between the two steps is
-  skipped and the next waiting session starts; the prepared job's `elapsed_s` and finish label exclude its wait
-  (`started` set by `jobs.start`); deleting the session whose check runs leaves its job to end, and the slot is
+  skipped and the next waiting session starts; a start failure releases the slot: with `jobs.start_entry`
+  monkeypatched to raise once for session A's check, in a claim and again in `start_handed_over()`, A's job reads
+  `failed` with the error text, A does not hold the slot, and session B's waiting check starts (handed on in the
+  `finally`, or on B's next request); deleting the session whose check runs leaves its job to end, and the slot is
   handed on at the next request through the registry's references; two requests racing on the finishing step (two
   threads on the same done check) give one finish and one hand-over, with no deadlock, the lock order asserted with
   a wrapper that records every acquisition (a session lock then the registry lock, never the reverse, session locks
@@ -406,7 +411,8 @@ business logic and Streamlit out of `api/` (spec FR-001, FR-002, FR-007, FR-009,
   entry_or_job)` (a check entry claims the slot or joins the line under the registry lock while the session's lock is
   held), `finish_if_done(session)`, `start_next(session)` and `advance_check_slot()` (the four steps of
   contracts/api.md §4, its step 3 as `hand_over()` and its step 4 as `start_handed_over()`, each callable on its own
-  for T022) running `ui.jobs`' rules (`activity`, `fail_pending`, `error_text`, `start_entry`, `merge_finer_codes`,
+  for T022; a start that raises during a claim or in `start_handed_over()` drops the entry, marks its job `failed`
+  with the error text and hands the reservation on in a `finally`) running `ui.jobs`' rules (`activity`, `fail_pending`, `error_text`, `start_entry`, `merge_finer_codes`,
   `check_job_for_file`, `check_job_for_lines`, `add_typed_lines`, `is_checking`); every request runs
   `advance_check_slot()` before it takes its own session lock; jobs started through `jobs.start(...)` called through
   the module; the job view's state and label; make T022 pass (spec FR-001, FR-007, FR-009, SC-012)
@@ -420,8 +426,12 @@ business logic and Streamlit out of `api/` (spec FR-001, FR-002, FR-007, FR-009,
   loader's error naming the key), `scrub(text)` replacing the values of `OPENROUTER_API_KEY` and
   `CARGOLINT_APP_PASSWORD` with `[redacted]`, run by a pure ASGI response middleware (`ScrubBody`: buffers each
   response's body, scrubs its bytes, sets `Content-Length`) over every outgoing body, JSON and CSV alike, and by a
-  log record factory installed once with `logging.setLogRecordFactory` over every record's `msg`, `args` and
-  formatted exception (`exc_text` set, `exc_info` cleared), so no route scrubs on its own (research R-20), the gate on every route, the gated `GET
+  log record factory (`install_log_scrub()`, `remove_log_scrub()`): installed in the lifespan's start-up once per
+  process with `logging.setLogRecordFactory`, idempotent (a scrub wrapper is never wrapped twice), removed at the
+  lifespan's shutdown, which restores the original factory; the wrapper formats each record's message first
+  (`record.getMessage()`), scrubs the result and stores it as `record.msg` with `record.args = ()`, and sets
+  `exc_text` to the scrubbed traceback with `exc_info` cleared; the middleware and the factory scrub each value in its
+  raw, JSON-escaped and CSV-quoted forms; so no route scrubs on its own (research R-20), the gate on every route, the gated `GET
   /openapi.json` returning `app.openapi()`, the routers of Phase 4 onwards registered, `GET /health`, `POST
   /sessions`, `GET /session`, `DELETE /session` (contracts/api.md §2); `python -m api` runs `uvicorn.run` with the
   factory on `127.0.0.1`, port `8000`, no setting (spec FR-036); make T020 pass (spec FR-001, FR-002, FR-028, FR-036,
@@ -436,8 +446,11 @@ business logic and Streamlit out of `api/` (spec FR-001, FR-002, FR-007, FR-009,
   `fail_pending`'s note), then read the job view, the line's detail (block 1's reason line, block 4's CN-8 error and
   TARIC suggestion error), `GET /session/lines`, `export.csv` and `audit.csv`, and assert `[redacted]` where the error
   shows and neither value in any response body or header nor in the root logger captured at DEBUG
-  (`caplog.set_level(logging.DEBUG)` on the root, with the `agent`, `tools` and `api` loggers logging the error); the
-  record factory restored by the fixture; kept green as each phase adds routes (spec FR-002, FR-028, SC-007)
+  (`caplog.set_level(logging.DEBUG)` on the root, with the `agent`, `tools` and `api` loggers logging the error, one
+  call passing the error as an exception object, `log.warning("failed: %s", exc)`, and one with `exc_info=True`; the
+  password set to a value holding `"` and `\`, so the JSON-escaped and CSV-quoted forms are exercised); the record
+  factory installed by the app's start-up and removed at its shutdown (the `client` fixture asserts the original is
+  back); kept green as each phase adds routes (spec FR-002, FR-028, SC-007)
 - [ ] T027 `.venv/Scripts/python -m pytest -q tests/unit tests/integration tests/ui tests/api`: green; `python -m api`
   starts on the worktree with the real loader over the store and TARIC snapshot copies of T001 (the key present in
   the environment, by name only; no model call: loading the store and `GET /health` call nothing), `GET /health`
