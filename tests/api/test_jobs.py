@@ -385,7 +385,7 @@ def test_two_requests_racing_on_the_finishing_step_give_one_finish_and_one_hand_
     assert [j.kind for j in recorder.jobs] == ["check", "check"] and len(b.store.lines) == 2          # one start
 
 
-# --------------------------------------------------------------------------- the job view by polling (FR-008, FR-009, SC-005; T029)
+# --------------------------------------------------------------------------- the job view by polling (035/FR-008, 035/FR-009, 035/SC-005; T029)
 import time  # noqa: E402
 
 from tests.api.conftest import SESSION  # noqa: E402

@@ -1,5 +1,5 @@
-"""The operator's reads and writes (feature 035, 035/FR-023 to 035/FR-026; contracts/api.md §10): the rules, the data
-statements, the cost, the quality rows."""
+"""The operator's reads and writes (feature 035, 035/FR-023, 035/FR-024, 035/FR-025, 035/FR-026; contracts/api.md §10): the
+rules, the data statements, the cost, the quality rows."""
 from __future__ import annotations
 
 import json

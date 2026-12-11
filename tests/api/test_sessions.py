@@ -10,7 +10,7 @@ import pytest
 from agent.config import get_settings
 from tests.api.conftest import PASSWORD, SESSION
 from tests.ui import harness as h
-from ui import view
+from ui import jobs, view
 
 pytestmark = pytest.mark.integration
 
@@ -170,3 +170,53 @@ def test_the_secrets_never_reach_a_response_or_a_log_record(client, secrets, cap
         _assert_clean(record.getMessage())
         _assert_clean(record.exc_text or "")
     assert any("[redacted]" in r.getMessage() for r in caplog.records)
+
+
+
+def test_the_secrets_never_reach_the_detail_the_exports_or_a_failed_job(client, secrets, kb, caplog, monkeypatch):
+    """The later phases' part of the scan: a re-check whose fake client fails quoting the key (the value lands in the
+    line's error reason, the reason line, the CSV's note and the audit), a check job failed with the key in its error,
+    and every route of the API, read with both secrets set."""
+    from agent import llm
+
+    caplog.set_level(logging.DEBUG)
+    recorder = h.JobRecorder().install(monkeypatch)
+    opened = client.post("/sessions", headers=secrets)
+    headers = {**secrets, SESSION: opened.json()["session_id"]}
+    store, nos = h.store_with("review", "ready", "sent", "taric_two", kb=kb)
+    current = client.app.state.registry.get(headers[SESSION])
+    current.backend, current.store = store._b, store
+    n = nos["review"]
+    assert client.post(f"/session/lines/{n}/recheck", headers=headers, json={"description": "Brake pads for bicycles, steel"}).status_code == 202
+    leaking = _LeakingClient()
+    llm.set_client_factory(lambda: leaking)
+    try:
+        jobs.run_job(recorder.jobs[-1], store, kb)                              # the check fails per line, quoting the key
+    finally:
+        llm.set_client_factory(None)
+    assert KEY in (store.get_line(n).current.error_reason or "")                # the store keeps the text as written
+    assert client.post("/session/checks/text", headers=headers, json={"descriptions": ["Ceramic coffee mugs"]}).status_code == 202
+    failed = recorder.jobs[-1]
+    failed.error, failed.done = f"The app hit an internal error ({KEY} / {DEMO_PASSWORD})", True
+    for name in ("agent", "tools", "api"):
+        logging.getLogger(name).warning("failed: %s", RuntimeError(f"the key {KEY} and the password {DEMO_PASSWORD} leaked"))
+    responses = {
+        "job1": client.get("/session/jobs/j1", headers=headers), "job2": client.get("/session/jobs/j2", headers=headers),
+        "session": client.get("/session", headers=headers), "lines": client.get("/session/lines", headers=headers),
+        "detail": client.get(f"/session/lines/{n}", headers=headers),
+        "detail_b": client.get(f"/session/lines/{nos['taric_two']}", headers=headers),
+        "csv": client.get("/session/export.csv", headers=headers), "audit": client.get("/session/audit.csv", headers=headers),
+        "email": client.get("/session/email", headers=headers), "rules": client.get("/session/rules", headers=headers),
+        "cost": client.get("/session/cost", headers=headers), "data": client.get("/admin/data", headers=secrets),
+        "quality": client.get("/admin/quality", headers=secrets),
+        "refused": client.post(f"/session/lines/{nos['sent']}/decision", headers=headers, json={"level": "hs6", "code": "8452.90"}),
+        "wrong": client.get("/session", headers={**headers, PASSWORD: "wrong"}),
+    }
+    for name, response in responses.items():
+        _assert_clean(response.text), name
+        _assert_clean(str(response.headers))
+    assert "[redacted]" in responses["detail"].json()["block1"]["reason_line"]
+    assert "[redacted]" in responses["csv"].text and "[redacted]" in responses["job2"].json()["error"]
+    _assert_clean(caplog.text)
+    for record in caplog.records:
+        _assert_clean(record.getMessage())

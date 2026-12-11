@@ -1,5 +1,6 @@
-"""The shipment through the API (feature 035, 035/FR-006, 035/FR-019 to 035/FR-022; contracts/api.md §3, §9): the origin
-change, the replacement's confirm data, the email draft, the CSV and the audit export with their download headers."""
+"""The shipment through the API (feature 035, 035/FR-006, 035/FR-019, 035/FR-020, 035/FR-021, 035/FR-022; contracts/api.md
+§3, §9): the origin change, the replacement's confirm data, the email draft, the CSV and the audit export with their
+download headers."""
 from __future__ import annotations
 
 from urllib.parse import unquote
