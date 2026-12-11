@@ -552,7 +552,7 @@ effect, its job and its refusals, the states and texts named.
 
 ### Tests for User Story 2
 
-- [ ] T034 [P] [US2] tests/api/test_lines.py (the detail part): on every state of `harness.CN_STATES` and the US store's
+- [X] T034 [P] [US2] tests/api/test_lines.py (the detail part): on every state of `harness.CN_STATES` and the US store's
   `ready_taric`, `GET /session/lines/{n}` equals, field by field, contracts/api.md §6: `top` (the `ready_to_accept`
   state's extracted fields, a contradiction note set in the test), `block1` (`stop_word_result`,
   `reason_is_stop_word`, `wording_caption`, `reason_line`, `question`, the current description), `block2` (`hs6_rows`
@@ -575,7 +575,7 @@ effect, its job and its refusals, the states and texts named.
   `test_a_typed_hs6_holds_it_in_other` builds it; `decide_hs6` for `review` with its candidates cleared; `confirm_cn8`
   for `cn8_pending`; `confirm_taric10` for `taric_two`) and both unavailable with "a job is running on this line" on
   a covered line (`keep_running`); a deleted or unknown line is 404 (spec FR-011, FR-012, FR-014)
-- [ ] T035 [P] [US2] tests/api/test_decisions.py, with `JobRecorder` installed, the states and texts named: `decision`
+- [X] T035 [P] [US2] tests/api/test_decisions.py, with `JobRecorder` installed, the states and texts named: `decision`
   level `hs6` with candidate 2 on `review` records `chosen_how` other_candidate, answers `action` "decide_hs6" and
   queues a `finer_codes` job; a typed `8452.90` records typed; an empty code is 409 "type the HS-6 code first, e.g.
   8452.90"; `845290` is 409 "'845290' is not an HS-6 code; type it as 8452.90"; `9999.99` is 409 with the store's "not
@@ -611,13 +611,13 @@ effect, its job and its refusals, the states and texts named.
 
 ### Implementation for User Story 2
 
-- [ ] T036 [US2] api/views.py `line_detail(session, kb, line)` and the detail models in api/schemas.py, built only from
+- [X] T036 [US2] api/views.py `line_detail(session, kb, line)` and the detail models in api/schemas.py, built only from
   the view (`block4_plan` with `change_level=None`, `duty_line`, `tariff_caption`, `ESTIMATE`, `FOLLOW` included, the
   change forms' `cn8_rows` and `taric` when offered), `agent.line_taric_view`, `agent.taric_rules.eu_taric_url`,
   `agent.taric_rules.EZT_ONLINE_URL`, `agent.taric_rules.GROUPS`, `view.default_pick` (the code block 4 is planned on
   and the actions act on), `agent.decisions.availability`, `agent.decisions.offered_levels`, and the line record, with both actions unavailable on a covered line; api/routes/lines.py `GET /session/lines/{n}`;
   make T034 pass (spec FR-011, FR-012)
-- [ ] T037 [US2] api/routes/lines.py `POST .../lines/{n}/decision`, `POST .../lines/{n}/accept`, `POST
+- [X] T037 [US2] api/routes/lines.py `POST .../lines/{n}/decision`, `POST .../lines/{n}/accept`, `POST
   .../lines/accept-all`, `POST .../lines/{n}/ask-shipper` as contracts/api.md §7 defines them (the covered-line
   refusal, the mapping of the request onto `availability`'s inputs with the offered levels, then the store's methods,
   `ui.actions.accept_ready`, `agent.decisions.steps_after_pick`, `view.taric_question`, `view.default_pick` for

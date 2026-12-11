@@ -301,7 +301,7 @@ def _taric_pick(store: Any, line: Any, kind: str, tv: Any, default: str | None) 
         c[3].markdown(_ad_cell(r.anti_dumping))
         _pick_button(c[4], pick_key, r.value, picked)
     if any(r.suggested for r in rows):
-        st.caption("Suggested: a model estimate; it is never written without your confirmation.")
+        st.caption(view.SUGGESTED_CAPTION)
     _measures(tv, picked, key=f"b_{n}")
     return picked
 

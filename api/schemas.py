@@ -3,7 +3,7 @@ The texts the responses carry come from the view, the decisions module, the jobs
 models only shape them."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -172,3 +172,221 @@ class LinesView(BaseModel):
     summary: SummaryView
     status_line: str
     file_name: str | None = None
+
+
+# --------------------------------------------------------------------------- §6 the detail
+class ExtractedView(BaseModel):
+    material: str
+    part_name: str
+    use: str
+
+
+class Top(BaseModel):
+    contradiction_note: str | None = None
+    extracted: ExtractedView | None = None
+
+
+class Block1(BaseModel):
+    original: str
+    stop_word_check: str
+    reason_is_stop_word: bool
+    wording_caption: str | None = None
+    reason_line: str | None = None
+    question: str | None = None
+    description: str
+
+
+class PrecedentView(BaseModel):
+    reference: str
+    member_state: str
+    code: str
+    valid_from: str | None = None
+    valid_to: str | None = None
+    description: str
+    url: str | None = None
+
+
+class CitationNoteView(BaseModel):
+    reference: str
+    kind: str
+    ruling_hs6: str | None = None
+
+
+class CandidateView(BaseModel):
+    code: str
+    value: str
+    description: str
+    label: str
+    confidence: int | None = None
+    rationale: str | None = None
+    reasoning_text: str | None = None
+    citation_notes: list[CitationNoteView]
+    history_only: bool
+    precedent: PrecedentView | None = None
+
+
+class Block2(BaseModel):
+    candidates: list[CandidateView]
+    preselected: str | None = None
+    held_code: str
+    other_preselected: bool
+    estimate_caption: str
+
+
+class VoteLine(BaseModel):
+    chosen: bool
+    code: str
+    countries: str
+
+
+class Block3(BaseModel):
+    votes: list[VoteLine]
+    captions: list[str]
+    explanation: str | None = None
+
+
+class PlanView(BaseModel):
+    form: str | None = None
+    show_cn8_lines: bool
+    show_follow: bool
+    show_decided: bool
+    show_tariff: bool
+    caption: str | None = None
+
+
+class Cn8Line(BaseModel):
+    code: str
+    label: str
+
+
+class Cn8RowView(BaseModel):
+    code: str
+    value: str
+    description: str
+    confidence: int | None = None
+    rationale: str | None = None
+    history_only: bool
+    precedent: PrecedentView | None = None
+
+
+class SuggestionView(BaseModel):
+    code: str
+    confidence: int
+
+
+class SubdivisionRowView(BaseModel):
+    code: str
+    value: str
+    description: str
+    duty: str
+    anti_dumping: str
+    has_trade_defence: bool
+    suggested: bool
+
+
+class MeasureView(BaseModel):
+    sid: int
+    measure_type: str
+    measure_type_label: str
+    geo_area: str
+    geo_area_name: str
+    additional_code: str | None = None
+    duty: str
+    regulation_id: str
+    regulation_ref: str
+
+
+class TaricBlock(BaseModel):
+    snapshot_date: str | None = None
+    origin: str
+    rule: str | None = None
+    suggestion: SuggestionView | None = None
+    suggestion_error: str | None = None
+    taric10: str | None = None
+    explain_b: list[str] | None = None
+    rows: list[SubdivisionRowView]
+    measures: dict[str, dict[str, list[MeasureView]]]
+    requirements_text: dict[str, str]
+    eu_taric_url: dict[str, str]
+    ezt_url: str
+    ezt_code: str | None = None
+    duty_line: str | None = None
+    caption: str
+    suggested_caption: str | None = None
+
+
+class Block4(BaseModel):
+    origin: str
+    plan: PlanView
+    cn8_lines: list[Cn8Line] | None = None
+    follow: str | None = None
+    explain_a: list[str] | None = None
+    cn8_rows: list[Cn8RowView] | None = None
+    preselected_cn8: str | None = None
+    taric: TaricBlock | None = None
+    preselected_taric10: str | None = None
+    decided_line: str | None = None
+    change_forms: list[str]
+    change_note: str | None = None
+    offered_levels: list[str]
+    note_8_digits: str | None = None
+
+
+class Actions(BaseModel):
+    accept_action: str | None = None
+    accept_label: str
+    accept_reason: str | None = None
+    ask_action: str | None = None
+    ask_reason: str | None = None
+
+
+class LineDetail(BaseModel):
+    line_no: int
+    version_no: int
+    status: LineRow
+    top: Top
+    block1: Block1
+    block2: Block2
+    block3: Block3
+    block4: Block4
+    actions: Actions
+
+
+# --------------------------------------------------------------------------- §7 deciding
+class DecisionRequest(BaseModel):
+    level: Literal["hs6", "cn8", "taric10"]
+    code: str
+
+
+class DecisionResult(BaseModel):
+    line_no: int
+    level: str
+    code: str
+    action: str
+    chosen_how: str | None = None
+    job_id: str | None = None
+    job_state: str | None = None
+    status: LineRow
+
+
+class AcceptResult(BaseModel):
+    confirmed: int
+    action: str
+    job_id: str | None = None
+    job_state: str | None = None
+    status: LineRow
+
+
+class AcceptAllResult(BaseModel):
+    confirmed: int
+
+
+class AskRequest(BaseModel):
+    level: Literal["hs6", "cn8", "taric10"] | None = None
+
+
+class AskResult(BaseModel):
+    line_no: int
+    route: str
+    question: str | None = None
+    status: LineRow

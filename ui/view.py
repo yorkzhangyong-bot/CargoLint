@@ -1066,6 +1066,7 @@ def origin_not_changed(error: str) -> str:
 ESTIMATE = "Confidence is a model estimate, not a calibrated probability."
 FOLLOW = "CN-8 and TARIC-10 follow when you accept this code."
 CHOOSE_CAPTION = "Choose a candidate, or type the HS-6 code."
+SUGGESTED_CAPTION = "Suggested: a model estimate; it is never written without your confirmation."   # kind (b)
 
 
 def no_cn8_caption(code: str) -> str:

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from agent import agent, decisions
+from agent.taric_rules import EZT_ONLINE_URL, GROUPS, eu_taric_url
 from api.sessions import Registry, Session, _entry_kind, _entry_line
 from ui import jobs, view
 
@@ -113,3 +115,132 @@ def lines_view(registry: Registry, session: Session) -> dict:
                         "ask": summary.ask, "failed": summary.failed, "running": summary.running,
                         "to_accept": summary.to_accept},
             "status_line": status_line_of(session, summary), "file_name": file_name_of(session, session.job)}
+
+
+# --------------------------------------------------------------------------- §6 the detail
+JOB_RUNNING = "a job is running on this line"
+
+
+def _precedent(p: Any) -> dict | None:
+    if p is None:
+        return None
+    return {"reference": p.reference, "member_state": p.member_state, "code": p.code,
+            "valid_from": p.valid_from.isoformat() if p.valid_from else None,
+            "valid_to": p.valid_to.isoformat() if p.valid_to else None, "description": p.description, "url": p.url}
+
+
+def _candidate(r: view.CandidateRow) -> dict:
+    return {"code": r.code, "value": r.value, "description": r.description, "label": view.candidate_label(r),
+            "confidence": r.confidence, "rationale": r.rationale,
+            "reasoning_text": view.reasoning_text(r.rationale, r.notes, r.value) if r.rationale else None,
+            "citation_notes": [{"reference": n.reference, "kind": n.kind, "ruling_hs6": n.ruling_hs6} for n in r.notes],
+            "history_only": r.history_only, "precedent": _precedent(r.precedent)}
+
+
+def _cn8_row(r: view.CandidateRow) -> dict:
+    return {"code": r.code, "value": r.value, "description": r.description, "confidence": r.confidence,
+            "rationale": r.rationale, "history_only": r.history_only, "precedent": _precedent(r.precedent)}
+
+
+def _measure(m: Any) -> dict:
+    return {"sid": m.sid, "measure_type": m.measure_type, "measure_type_label": m.measure_type_label, "geo_area": m.geo_area,
+            "geo_area_name": m.geo_area_name, "additional_code": m.additional_code, "duty": m.duty,
+            "regulation_id": m.regulation_id, "regulation_ref": m.regulation_ref}
+
+
+def taric_block(store: Any, line: Any, tv: Any, *, with_explanation: bool, picked: str | None) -> dict | None:
+    """Block 4's tariff: the subdivisions of agent.line_taric_view with their measures as returned (feature 004
+    FR-013), the links, the duty line of the written subdivision."""
+    if tv is None:
+        return None
+    rows = view.subdivision_rows(tv)
+    taric10 = store.decided_taric10(line)
+    shown = taric10 or picked
+    return {"snapshot_date": tv.snapshot_date.isoformat() if tv.snapshot_date else None, "origin": tv.origin,
+            "rule": tv.rule.value if tv.rule is not None else None,
+            "suggestion": {"code": tv.suggestion.code, "confidence": tv.suggestion.confidence} if tv.suggestion else None,
+            "suggestion_error": tv.suggestion_error, "taric10": tv.taric10,
+            "explain_b": list(view.explain_b(store, line, tv)) if with_explanation else None,
+            "rows": [{"code": r.code, "value": r.value, "description": r.description, "duty": r.duty,
+                      "anti_dumping": r.anti_dumping, "has_trade_defence": r.has_trade_defence, "suggested": r.suggested}
+                     for r in rows],
+            "measures": {sv.code: {g: [_measure(m) for m in sv.groups[g]] for g in GROUPS} for sv in tv.subdivisions},
+            "requirements_text": {sv.code: view.requirements_text(sv) for sv in tv.subdivisions},
+            "eu_taric_url": ({sv.code: eu_taric_url(sv.code, tv.origin, tv.snapshot_date) for sv in tv.subdivisions}
+                             if tv.snapshot_date else {}),
+            "ezt_url": EZT_ONLINE_URL, "ezt_code": f"{shown} {tv.origin}" if shown else None,
+            "duty_line": view.duty_line(tv, taric10), "caption": view.tariff_caption(tv),
+            "suggested_caption": view.SUGGESTED_CAPTION if any(r.suggested for r in rows) else None}
+
+
+def line_detail(registry: Registry, session: Session, kb: Any, line: Any) -> dict:
+    """The open line's four blocks (contracts/api.md §6), the page's default pick and the two actions."""
+    store = session.store
+    n = line.line_no
+    activity = jobs.activity(session.job, session.queue, n)
+    status = view.line_status(store, line, activity)
+    v = line.current
+    pick = view.default_pick(store, line, status)
+    decided_hs6 = store.decided_code(line)[0]
+    extracted = v.extracted
+    top = {"contradiction_note": v.contradiction_note,
+           "extracted": ({"material": extracted.material, "part_name": extracted.part_name, "use": extracted.use}
+                         if extracted is not None and any((extracted.material, extracted.part_name, extracted.use)) else None)}
+    block1 = {"original": line.versions[0].display_text, "stop_word_check": view.stop_word_result(line),
+              "reason_is_stop_word": view.reason_is_stop_word(line), "wording_caption": view.wording_caption(line),
+              "reason_line": view.reason_line(store, line) if status.colour == "red" else None,
+              "question": view.question(store, line, "en"), "description": v.display_text}
+    rows = view.hs6_rows(store, line)
+    values = [r.value for r in rows]
+    held = view.preselect(store, line, "a_change" if decided_hs6 else "a_hs6", "hs6")[1]
+    block2 = {"candidates": [_candidate(r) for r in rows], "preselected": pick.code if pick.code in values else None,
+              "held_code": held, "other_preselected": pick.code not in values, "estimate_caption": view.ESTIMATE}
+    vote = v.hs6_vote
+    block3 = {"votes": ([{"chosen": same, "code": code, "countries": countries}
+                         for same, code, countries in view.vote_lines(vote, pick.code)] if vote is not None else []),
+              "captions": view.rulings_captions(line, pick.code or None),
+              "explanation": view.explain_a(store, line, "a_hs6")[1] if status.kind == "a_hs6" else None}
+    plan = view.block4_plan(store, line, status, pick.code)
+    tv = agent.line_taric_view(store, kb, n)
+    change_forms = view.change_forms(store, line) if plan.show_decided else []
+    offered = decisions.offered_levels(status.colour, status.kind, plan.form, change_forms)
+    block4: dict = {"origin": store.shipment.taric_origin,
+                    "plan": {"form": plan.form, "show_cn8_lines": plan.show_cn8_lines, "show_follow": plan.show_follow,
+                             "show_decided": plan.show_decided, "show_tariff": plan.show_tariff, "caption": plan.caption},
+                    "cn8_lines": None, "follow": None, "explain_a": None, "cn8_rows": None, "preselected_cn8": None,
+                    "taric": None, "preselected_taric10": None, "decided_line": None, "change_forms": change_forms,
+                    "change_note": None, "offered_levels": list(offered),
+                    "note_8_digits": view.code_display(store, line).note if store.decided_cn8(line) else None}
+    if plan.show_cn8_lines:
+        block4["cn8_lines"] = [{"code": code, "label": label} for code, label in view.cn8_lines(store, line, pick.code)]
+        block4["follow"] = view.FOLLOW if plan.show_follow else None
+    if plan.form == "cn8":
+        block4["explain_a"] = list(view.explain_a(store, line, "a_cn8"))
+        block4["cn8_rows"] = [_cn8_row(r) for r in view.cn8_rows(store, line)]
+        block4["preselected_cn8"] = pick.picked
+    if plan.form == "taric10":
+        block4["taric"] = taric_block(store, line, tv, with_explanation=True, picked=pick.picked)
+        block4["preselected_taric10"] = pick.picked
+    if plan.show_decided:
+        block4["decided_line"] = view.explain_a(store, line, "a_change")[0]
+        block4["change_note"] = view.CHANGE_NOTE
+        if "CN-8" in change_forms:
+            block4["cn8_rows"] = [_cn8_row(r) for r in view.cn8_rows(store, line)]
+            block4["preselected_cn8"] = store.decided_cn8(line)
+        if store.decided_cn8(line):
+            block4["taric"] = taric_block(store, line, tv, with_explanation=False, picked=store.decided_taric10(line))
+            block4["preselected_taric10"] = store.decided_taric10(line) if "TARIC-10" in change_forms else None
+    elif plan.show_tariff:
+        block4["taric"] = taric_block(store, line, tv, with_explanation=False, picked=store.decided_taric10(line))
+    if activity is not None:
+        actions = {"accept_action": None, "accept_label": "Accept", "accept_reason": JOB_RUNNING, "ask_action": None,
+                   "ask_reason": JOB_RUNNING}
+    else:
+        a = decisions.availability(status.colour, status.kind, status.accepted, status.lock_reason, code=pick.code,
+                                   decided_hs6=decided_hs6, form=pick.form, picked=pick.picked,
+                                   decided_cn8=store.decided_cn8(line), decided_taric10=store.decided_taric10(line),
+                                   has_taric_view=tv is not None, offered_levels=offered)
+        actions = {"accept_action": a.accept_action, "accept_label": a.accept_label, "accept_reason": a.accept_reason,
+                   "ask_action": a.ask_action, "ask_reason": a.ask_reason}
+    return {"line_no": n, "version_no": v.version_no, "status": line_row(session, line, status), "top": top, "block1": block1,
+            "block2": block2, "block3": block3, "block4": block4, "actions": actions}
