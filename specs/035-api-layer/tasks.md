@@ -638,7 +638,7 @@ against the untouched lines.
 
 ### Tests for User Story 3
 
-- [ ] T038 [P] [US3] tests/api/test_updates.py: `recheck` on `ics2_term` with "Brake pads for bicycles, steel" stores a
+- [X] T038 [P] [US3] tests/api/test_updates.py: `recheck` on `ics2_term` with "Brake pads for bicycles, steel" stores a
   clerk version with the note "description updated by clerk", runs the `recheck` job (inline through the recorder)
   and ends in review and ready to accept, never auto-accepted; on `cn8_question` with "Plastic toy cars without a
   motor" the HS-6 is auto-decided and the CN-8 and TARIC steps run; an empty text is 400 "Write the goods
@@ -656,7 +656,7 @@ against the untouched lines.
 
 ### Implementation for User Story 3
 
-- [ ] T039 [US3] api/routes/lines.py `POST .../lines/{n}/recheck`, `POST .../lines/{n}/reply` and `DELETE
+- [X] T039 [US3] api/routes/lines.py `POST .../lines/{n}/recheck`, `POST .../lines/{n}/reply` and `DELETE
   .../lines/{n}` as contracts/api.md §8 defines them (`view.split_description`, `view.recheck_problem`,
   `store.update_description` or the queued entry, the `recheck` job; `store.register_reply` and the `reply_line` job
   with `line_no`, `reply_ref` and `new_line_nos`; `store.delete_line` after the activity check); make T038 pass (spec
@@ -675,7 +675,7 @@ download headers (spec FR-006, FR-019 to FR-022).
 
 ### Tests for User Story 4
 
-- [ ] T040 [P] [US4] tests/api/test_shipment.py: `PUT /session/origin` to `US` on the sample store answers
+- [X] T040 [P] [US4] tests/api/test_shipment.py: `PUT /session/origin` to `US` on the sample store answers
   `view.origin_toast`'s text ("Origin US — TARIC rules re-applied to {n} lines, no model call") with
   `guard.calls == 0`, re-applies the outcomes as `apply_taric_origin` does, keeps a clerk-confirmed TARIC-10
   (`accepted_taric` planted on the store) and makes `US` the kept origin (`GET /session`, and the next shipment opens
@@ -694,7 +694,7 @@ download headers (spec FR-006, FR-019 to FR-022).
 
 ### Implementation for User Story 4
 
-- [ ] T041 [US4] api/routes/sessions.py `PUT /session/origin` through `agent.change_origin` with `view.origin_toast`
+- [X] T041 [US4] api/routes/sessions.py `PUT /session/origin` through `agent.change_origin` with `view.origin_toast`
   and `view.origin_not_changed`, and api/routes/exports.py (`GET /session/email`, `GET /session/export.csv`, `GET
   /session/audit.csv`, the `Content-Disposition` encoding of contracts/api.md §9) as contracts/api.md §3 and §9 define
   them; the confirm branch of `checks/file` and `checks/sample` in api/routes/checks.py if T032 left it; make T040
@@ -713,7 +713,7 @@ and the store.
 
 ### Tests for User Story 5
 
-- [ ] T042 [P] [US5] tests/api/test_admin.py: `GET /session/rules` reads the open shipment's values with `source`
+- [X] T042 [P] [US5] tests/api/test_admin.py: `GET /session/rules` reads the open shipment's values with `source`
   "shipment", else the session's with "session" (`view.current_rules`); `PUT /session/rules` with `threshold` 90 on
   the `review` and `ready` states re-routes the unconfirmed line through `store.set_threshold` with `guard.calls ==
   0` and leaves the clerk-confirmed one, keeps 90 for a shipment opened later (through `agent.open_shipment`),
@@ -726,7 +726,7 @@ and the store.
 
 ### Implementation for User Story 5
 
-- [ ] T043 [US5] api/routes/sessions.py (`GET`/`PUT /session/rules`, `GET /session/cost`) and api/routes/admin.py (`GET
+- [X] T043 [US5] api/routes/sessions.py (`GET`/`PUT /session/rules`, `GET /session/cost`) and api/routes/admin.py (`GET
   /admin/data`, `GET /admin/quality`) as contracts/api.md §10 defines them; make T042 pass (spec FR-023 to FR-026)
 
 **Checkpoint**: every endpoint of the map exists and is tested.
