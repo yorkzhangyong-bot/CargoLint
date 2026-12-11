@@ -156,14 +156,24 @@ auditor can follow.
 
 ### VI. A Native Streamlit UI That Shows Its Work
 
-- The UI MUST be built from native Streamlit components and behaviour, in the visual language of
-  the design canvas: no custom components, no custom HTML elements and no JavaScript. One
-  exception: `ui/theme.py` MAY inject a single CSS block, through
+- The Streamlit UI (`app.py` and `ui/`) MUST be built from native Streamlit components and
+  behaviour, in the visual language of the design canvas: no custom components, no custom HTML
+  elements and no JavaScript. One exception: `ui/theme.py` MAY inject a single CSS block, through
   `st.markdown(..., unsafe_allow_html=True)`, that only adjusts spacing, padding, margins, font
   sizes, widths and card heights. The block MUST be one `<style>` element and nothing else: no
   HTML elements, no scripts, no components and no change of behaviour. The static native-UI test
   (feature 012's T035) MUST fail on CSS outside `ui/theme.py` and on custom HTML, JavaScript or
   components anywhere in `app.py` and `ui/`.
+- A React UI MAY run beside the Streamlit UI (backlog item 33, stage 2). It MUST live in `web/`
+  only; the rule above keeps binding `app.py` and `ui/`, so the React UI is never a Streamlit
+  component. It MUST reach the app only through the API (`api/`): it MUST NOT hold a route, a
+  gate, a threshold, a floor, a lock or a code check of its own, and every route, count, code,
+  lock reason and offered choice it shows MUST be read from the API, which reads it from the line
+  store (Principle I). It MUST render untrusted text (descriptions, file names, shipper replies,
+  model output) as text, never as markup (Principle II). The rules below bind it as they bind the
+  Streamlit UI. Until the switch-over (stage 3) the Streamlit UI stays the product: what the
+  React UI does not offer yet, and each element its layout puts in another place than this
+  principle names, is recorded in the feature's spec.
 - The UI MUST show context, sources, tool results and progress, split between two pages:
   - the main page, which has no sidebar: progress while a check runs (each line's code fills in
     and its running step shows), the routing counts in the count cards, the evidence behind each
@@ -185,7 +195,9 @@ auditor can follow.
 **Rationale**: the clerk must see why a line was flagged, which tool ran and where an answer
 came from, in a layout that feels native to Streamlit. The one CSS block changes only how much
 room things take, never what a control does, so the exception stays small, reviewable and
-tested.
+tested. The React UI is the front end the product moves to (backlog item 33). It may show only
+what the API returns, so the guardrails stay in tested Python code and are not written a second
+time in the browser.
 
 ### VII. Test-First and Measured (NON-NEGOTIABLE for guardrail code)
 
@@ -302,7 +314,8 @@ scope and behaviour. A conflict between them MUST be resolved in the spec, not s
 The inventory below is the minimum: cosmetic changes need no amendment, but removing or relocating
 a listed element needs a spec change.
 
-- Styling: native Streamlit theme with the canvas accent (`#1D4FB8`) and a base font size of 18;
+- Styling of the Streamlit UI (`app.py` and `ui/`): native Streamlit theme with the canvas accent
+  (`#1D4FB8`) and a base font size of 18;
   Source Sans 3 for text, Source Code Pro for codes and numbers, a CJK-capable font for Chinese;
   no custom HTML, and CSS only in the single layout block of `ui/theme.py` (Principle VI).
   Each line's status is a coloured badge: green "Ready" or "Accepted",
@@ -310,6 +323,13 @@ a listed element needs a spec change.
   "Confirm: …", "Ask: …") is the badge's tooltip. Confidence is a percentage in the line's row and
   a bar beside each candidate in the open line; the CN-8's is labelled "model estimate". "Needs
   action" means any orange or red line.
+- Styling of the React UI (`web/`, Principle VI): its own HTML and CSS, in the visual language of
+  its design reference (`specs/039-react-frontend/design/`), which supplies the layout, colours,
+  spacing, fonts and status chips; the Streamlit styling rule above does not bind it. It MUST use
+  a CJK-capable font for Chinese, and the CN-8's confidence stays labelled "model estimate". The
+  inventory below is what the React UI offers too by the switch-over (stage 3); the feature's
+  spec names the place of each listed element, each one it shows under another label or colour,
+  and each one it does not offer yet.
 - Main page, with no sidebar:
   - Header: "CargoLint", the subtitle, and the Origin box. The Origin is two letters, CN by
     default; a change re-applies the TARIC rules without a model call and shows a toast.
@@ -498,5 +518,22 @@ to depart from; MAY is optional.
   (iteration 35), leaves 1 wrong auto-accept by majority and 1 in every run, override off and on
   (`MTBTI2025-011`, at 95 in every run), and keeps 48 of 66 right auto-accepts; the fallback's
   bound changes nothing there, as every line had a vote.
+- 1.13.0 (2026-12-11): a React UI may run beside the Streamlit UI (backlog item 33, stage 2;
+  feature 039; Principle VI and the UI Design Contract's styling rule). Principle VI's rule of
+  native Streamlit components, with the one CSS block in `ui/theme.py` and the native-UI test,
+  now names its scope, `app.py` and `ui/`, and is otherwise unchanged. A new rule lets a React UI
+  live in `web/`: it reaches the app only through the API of feature 035, holds no route, gate,
+  threshold, floor, lock or code check of its own, shows only what the API returns, renders
+  untrusted text as text, and is bound by the rest of the principle; until the switch-over
+  (stage 3) the Streamlit UI stays the product, and the feature's spec records what the React UI
+  does not offer yet or places elsewhere. The styling rule is split in two: the Streamlit rule
+  with its scope named, and a rule for the React UI, styled with its own HTML and CSS after its
+  design reference (`specs/039-react-frontend/design/`). Reason: Streamlit limits the look and
+  the UX of a commercial product (backlog item 33), and stage 1 (feature 035) put the check flow
+  behind an API that a browser front end can call without a second copy of the guardrails. Not
+  changed, and left for stage 3, when Streamlit is retired: the Technology stack line (the React
+  toolchain is a Complexity Tracking entry in feature 039's plan), the Architecture section, the
+  UI Design Contract's "Streamlit's visual language", "Out of scope for the MVP" and the build
+  order.
 
-**Version**: 1.12.0 | **Ratified**: 2026-10-14 | **Last Amended**: 2026-12-10
+**Version**: 1.13.0 | **Ratified**: 2026-10-14 | **Last Amended**: 2026-12-11
