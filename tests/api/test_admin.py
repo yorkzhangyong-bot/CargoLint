@@ -22,10 +22,10 @@ def recorder(monkeypatch):
 
 # --------------------------------------------------------------------------- the rules (FR-023)
 def test_the_rules_read_the_shipment_or_the_session(client, session, planted):
-    assert client.get("/session/rules", headers=session).json() == {"threshold": 85, "hybrid": True, "source": "session"}
+    assert client.get("/session/rules", headers=session).json() == {"threshold": 85, "hybrid": True, "source": "session", "floor": 95}
     store, _ = planted("review", "ready")
     store.set_threshold(90)
-    assert client.get("/session/rules", headers=session).json() == {"threshold": 90, "hybrid": True, "source": "shipment"}
+    assert client.get("/session/rules", headers=session).json() == {"threshold": 90, "hybrid": True, "source": "shipment", "floor": 95}
 
 
 def test_setting_the_rules_reroutes_the_open_shipment_and_keeps_them_for_the_next(client, session, planted, guard, recorder):
@@ -46,7 +46,7 @@ def test_setting_the_rules_reroutes_the_open_shipment_and_keeps_them_for_the_nex
     later = client.app.state.registry.get(session[SESSION]).store.shipment
     assert later.id != before and later.reference == "HOL-2026-10-0472"
     assert (later.threshold, later.hybrid_search) == (96, False)
-    assert client.get("/session/rules", headers=session).json() == {"threshold": 96, "hybrid": False, "source": "shipment"}
+    assert client.get("/session/rules", headers=session).json() == {"threshold": 96, "hybrid": False, "source": "shipment", "floor": 95}
 
 
 @pytest.mark.parametrize("threshold", [59, 100])

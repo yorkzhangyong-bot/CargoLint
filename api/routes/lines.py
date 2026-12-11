@@ -4,9 +4,9 @@ then calls the store; a store refusal comes back with the store's text and chang
 Phase 6."""
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import ValidationError
 
 from agent import agent, decisions
@@ -22,6 +22,8 @@ from ui import actions, jobs, view
 
 router = APIRouter(prefix="/session/lines")
 CurrentSession = Annotated[Session, Depends(current_session)]
+PICK_MAX = 16          # feature 039: the cap on what the view's functions are handed; the longest code has ten digits
+PickText = Annotated[str | None, Query(max_length=PICK_MAX)]
 REFUSED = (LockedError, UnknownCodeError, ValueError)
 JOB_RUNNING = views.JOB_RUNNING
 
@@ -110,10 +112,13 @@ def list_lines(request: Request, session: CurrentSession) -> dict:
 
 
 @router.get("/{line_no}", response_model=LineDetail)
-def read_line(request: Request, session: CurrentSession, line_no: int) -> dict:
+def read_line(request: Request, session: CurrentSession, line_no: int, hs6: PickText = None,
+              level: Literal["cn8", "taric10"] | None = None, picked: PickText = None) -> dict:
+    """The detail, for the clerk's pick when the query names one (feature 039, contracts/api-additions.md §1)."""
     registry = registry_of(request)
     with session_scope(registry, session):
-        return views.line_detail(registry, session, request.app.state.kb, line_or_404(session, line_no))
+        return views.line_detail(registry, session, request.app.state.kb, line_or_404(session, line_no), hs6=hs6,
+                                 level=level, picked=picked)
 
 
 # --------------------------------------------------------------------------- §7 deciding

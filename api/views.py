@@ -62,6 +62,16 @@ def job_view(registry: Registry, session: Session, ref: str) -> dict:
             "file_name": None if job is None or not job.file_ref else file_name_of(session, job)}
 
 
+def entry_texts(entry: tuple) -> list[str] | None:
+    """What a queue entry waits with (feature 039, contracts/api-additions.md §4): a typed check's descriptions, an edit's
+    Chinese and English parts as they are stored, None for the steps after a decision and a prepared file check."""
+    if entry[0] == "check":
+        return [entry[1]] if isinstance(entry[1], str) else list(entry[1])
+    if entry[0] == "recheck":
+        return [entry[2], entry[3]]
+    return None
+
+
 def session_view(registry: Registry, session: Session) -> dict:
     """The session (contracts/api.md §2): its shipment, kept origin, rules, status line, job slot, queue and cost."""
     store = session.store
@@ -79,16 +89,17 @@ def session_view(registry: Registry, session: Session) -> dict:
     return {"session_id": session.session_id, "shipment": shipment, "origin": session.origin,
             "rules": {"threshold": threshold, "hybrid": hybrid, "source": source},
             "status_line": status_line_of(session, view.summary(store, statuses_of(session))), "job": job,
-            "queue": [{"job_id": ref, "kind": _entry_kind(entry), "line_no": _entry_line(entry)}
+            "queue": [{"job_id": ref, "kind": _entry_kind(entry), "line_no": _entry_line(entry), "texts": entry_texts(entry)}
                       for entry, ref in zip(session.queue, session.queue_refs)],
             "cost": {"total_tokens": cost.session.total_tokens, "cost_eur": cost.session.cost_eur}}
 
 
 # --------------------------------------------------------------------------- §5 the list
-def line_row(session: Session, line: Any, status: view.LineStatus) -> dict:
-    """One row of the list: the page's row cells and status, the store's route, the line's activity."""
+def line_row(session: Session, line: Any, status: view.LineStatus, selected: str | None = None) -> dict:
+    """One row of the list: the page's row cells and status, the store's route, the line's activity. `selected` is the
+    open line's chosen HS-6 (feature 039), shown with its confidence before anything is written, as the page's row."""
     store = session.store
-    cells = view.row_cells(store, line, status)
+    cells = view.row_cells(store, line, status, selected)
     return {"line_no": line.line_no, "version_no": line.current.version_no, "route": store.effective_route(line),
             "badge": cells.badge, "colour": cells.colour, "status_text": status.text, "filed": cells.filed,
             "need": cells.need, "code": cells.code, "code_note": cells.note, "confidence": cells.conf,
@@ -173,8 +184,15 @@ def taric_block(store: Any, line: Any, tv: Any, *, with_explanation: bool, picke
             "suggested_caption": view.SUGGESTED_CAPTION if any(r.suggested for r in rows) else None}
 
 
-def line_detail(registry: Registry, session: Session, kb: Any, line: Any) -> dict:
-    """The open line's four blocks (contracts/api.md §6), the page's default pick and the two actions."""
+CHANGE_LEVELS = {"cn8": "CN-8", "taric10": "TARIC-10"}   # the detail's `level` → the page's "Change the code at" value
+
+
+def line_detail(registry: Registry, session: Session, kb: Any, line: Any, *, hs6: str | None = None,
+                level: str | None = None, picked: str | None = None) -> dict:
+    """The open line's four blocks (contracts/api.md §6) and the two actions, for the clerk's pick when the request names
+    one (feature 039, contracts/api-additions.md §1: the page's own mapping in ui/expand.render), else for the page's
+    default pick. `hs6` is block 2's chosen code, `level` the open level of "Change the code at", `picked` the open
+    form's pick; no code is checked here."""
     store = session.store
     n = line.line_no
     activity = jobs.activity(session.job, session.queue, n)
@@ -182,6 +200,10 @@ def line_detail(registry: Registry, session: Session, kb: Any, line: Any) -> dic
     v = line.current
     pick = view.default_pick(store, line, status)
     decided_hs6 = store.decided_code(line)[0]
+    code = hs6.strip() if hs6 is not None else pick.code
+    plan = view.block4_plan(store, line, status, code, change_level=CHANGE_LEVELS.get(level))
+    opened = view.preselect(store, line, status.kind, plan.form)[0] if plan.form else None
+    chosen = picked.strip() if picked is not None else opened
     extracted = v.extracted
     top = {"contradiction_note": v.contradiction_note,
            "extracted": ({"material": extracted.material, "part_name": extracted.part_name, "use": extracted.use}
@@ -196,51 +218,60 @@ def line_detail(registry: Registry, session: Session, kb: Any, line: Any) -> dic
     block2 = {"candidates": [_candidate(r) for r in rows], "preselected": pick.code if pick.code in values else None,
               "held_code": held, "other_preselected": pick.code not in values, "estimate_caption": view.ESTIMATE}
     vote = v.hs6_vote
-    block3 = {"votes": ([{"chosen": same, "code": code, "countries": countries}
-                         for same, code, countries in view.vote_lines(vote, pick.code)] if vote is not None else []),
-              "captions": view.rulings_captions(line, pick.code or None),
+    block3 = {"votes": ([{"chosen": same, "code": c, "countries": countries}
+                         for same, c, countries in view.vote_lines(vote, code)] if vote is not None else []),
+              "captions": view.rulings_captions(line, code or None),
               "explanation": view.explain_a(store, line, "a_hs6")[1] if status.kind == "a_hs6" else None}
-    plan = view.block4_plan(store, line, status, pick.code)
     tv = agent.line_taric_view(store, kb, n)
+    default_plan = plan if hs6 is None and level is None else view.block4_plan(store, line, status, pick.code)
+    default_forms = view.change_forms(store, line) if default_plan.show_decided else []
+    offered = () if activity is not None else decisions.offered_levels(status.colour, status.kind, default_plan.form,
+                                                                       default_forms)
     change_forms = view.change_forms(store, line) if plan.show_decided else []
-    offered = () if activity is not None else decisions.offered_levels(status.colour, status.kind, plan.form, change_forms)
+    decided_cn8, decided_taric10 = store.decided_cn8(line), store.decided_taric10(line)
     block4: dict = {"origin": store.shipment.taric_origin,
                     "plan": {"form": plan.form, "show_cn8_lines": plan.show_cn8_lines, "show_follow": plan.show_follow,
                              "show_decided": plan.show_decided, "show_tariff": plan.show_tariff, "caption": plan.caption},
                     "cn8_lines": None, "follow": None, "explain_a": None, "cn8_rows": None, "preselected_cn8": None,
-                    "taric": None, "preselected_taric10": None, "decided_line": None, "change_forms": change_forms,
-                    "change_note": None, "offered_levels": list(offered),
-                    "note_8_digits": view.code_display(store, line).note if store.decided_cn8(line) else None}
+                    "taric": None, "preselected_taric10": None, "cn8_precedent": None, "decided_line": None,
+                    "change_forms": change_forms, "change_note": None, "offered_levels": list(offered),
+                    "note_8_digits": view.code_display(store, line).note if decided_cn8 else None}
     if plan.show_cn8_lines:
-        block4["cn8_lines"] = [{"code": code, "label": label} for code, label in view.cn8_lines(store, line, pick.code)]
+        block4["cn8_lines"] = [{"code": c, "label": label} for c, label in view.cn8_lines(store, line, code)]
         block4["follow"] = view.FOLLOW if plan.show_follow else None
     if plan.form == "cn8":
-        block4["explain_a"] = list(view.explain_a(store, line, "a_cn8"))
+        if status.kind == "a_cn8":                  # a decided line shows the change note instead, as the page does
+            block4["explain_a"] = list(view.explain_a(store, line, "a_cn8"))
         block4["cn8_rows"] = [_cn8_row(r) for r in view.cn8_rows(store, line)]
-        block4["preselected_cn8"] = pick.picked
+        block4["preselected_cn8"] = opened
     if plan.form == "taric10":
-        block4["taric"] = taric_block(store, line, tv, with_explanation=True, picked=pick.picked)
-        block4["preselected_taric10"] = pick.picked
+        block4["taric"] = taric_block(store, line, tv, with_explanation=True, picked=chosen)
+        if block4["taric"] is not None and chosen:
+            block4["taric"]["ezt_code"] = f"{chosen} {tv.origin}"       # the subdivision the open form shows
+        block4["preselected_taric10"] = opened
+        block4["cn8_precedent"] = _precedent(v.cn8.precedent) if v.cn8 is not None else None   # feature 039, §3
     if plan.show_decided:
         block4["decided_line"] = view.explain_a(store, line, "a_change")[0]
         block4["change_note"] = view.CHANGE_NOTE
         if "CN-8" in change_forms:
             block4["cn8_rows"] = [_cn8_row(r) for r in view.cn8_rows(store, line)]
-            block4["preselected_cn8"] = store.decided_cn8(line)
-        if store.decided_cn8(line):
-            block4["taric"] = taric_block(store, line, tv, with_explanation=False, picked=store.decided_taric10(line))
-            block4["preselected_taric10"] = store.decided_taric10(line) if "TARIC-10" in change_forms else None
+            block4["preselected_cn8"] = decided_cn8
+        if decided_cn8 and plan.form != "taric10":   # the tariff box; the TARIC-10 level's form shows its subdivision
+            block4["taric"] = taric_block(store, line, tv, with_explanation=False, picked=decided_taric10)
+            block4["preselected_taric10"] = decided_taric10 if "TARIC-10" in change_forms else None
     elif plan.show_tariff:
-        block4["taric"] = taric_block(store, line, tv, with_explanation=False, picked=store.decided_taric10(line))
+        block4["taric"] = taric_block(store, line, tv, with_explanation=False, picked=decided_taric10)
     if activity is not None:
         actions = {"accept_action": None, "accept_label": "Accept", "accept_reason": JOB_RUNNING, "ask_action": None,
                    "ask_reason": JOB_RUNNING}
     else:
-        a = decisions.availability(status.colour, status.kind, status.accepted, status.lock_reason, code=pick.code,
-                                   decided_hs6=decided_hs6, form=pick.form, picked=pick.picked,
-                                   decided_cn8=store.decided_cn8(line), decided_taric10=store.decided_taric10(line),
-                                   has_taric_view=tv is not None, offered_levels=offered)
+        a = decisions.availability(status.colour, status.kind, status.accepted, status.lock_reason, code=code,
+                                   decided_hs6=decided_hs6, form=plan.form, picked=chosen, decided_cn8=decided_cn8,
+                                   decided_taric10=decided_taric10, has_taric_view=tv is not None, level=level,
+                                   offered_levels=offered)
         actions = {"accept_action": a.accept_action, "accept_label": a.accept_label, "accept_reason": a.accept_reason,
                    "ask_action": a.ask_action, "ask_reason": a.ask_reason}
-    return {"line_no": n, "version_no": v.version_no, "status": line_row(session, line, status), "top": top, "block1": block1,
+    return {"line_no": n, "version_no": v.version_no,
+            "decided": {"hs6": decided_hs6, "cn8": decided_cn8, "taric10": decided_taric10},
+            "status": line_row(session, line, status, code if hs6 is not None else None), "top": top, "block1": block1,
             "block2": block2, "block3": block3, "block4": block4, "actions": actions}

@@ -46,7 +46,7 @@ LF, UTF-8 without a byte-order mark. Nothing in the main checkout `C:\ai\CargoLi
 
 **Purpose**: the worktree's environment and a green starting point (quickstart.md §1)
 
-- [ ] T001 Create the worktree's environment in `C:\Users\Yong\orca\workspaces\CargoLint\039-react-frontend`: `python
+- [X] T001 Create the worktree's environment in `C:\Users\Yong\orca\workspaces\CargoLint\039-react-frontend`: `python
   -m venv .venv`, then `.venv/Scripts/python -m pip install -e ".[dev]"` (`.venv/` is git-ignored; never use or change
   `C:\ai\CargoLint\.venv`); check `node --version` (24.15.0 or a later 24) and `npm --version`; run
   `.venv/Scripts/python -m pytest -q` on the unchanged branch and note the pass count as the starting point. No
@@ -59,7 +59,7 @@ LF, UTF-8 without a byte-order mark. Nothing in the main checkout `C:\ai\CargoLi
 **Purpose**: the data the front end needs and the API does not return yet (plan "The API's six additions";
 contracts/api-additions.md; research R-04). No write, no job, no model call, no rule in `api/`.
 
-- [ ] T002 Write `tests/api/test_039_additions.py` (`FEATURE = "039"`, offline, on `tests/ui/harness.py`'s seeded
+- [X] T002 Write `tests/api/test_039_additions.py` (`FEATURE = "039"`, offline, on `tests/ui/harness.py`'s seeded
   stores through the fixtures of `tests/api/conftest.py`), one group of tests per row of contracts/api-additions.md §7
   but the row "against the page" (T003): the detail for `hs6` (a second candidate, an empty value, a typed code with
   no CN-8 line, a value with spaces around it, which is answered as the stripped value), for `level` (`cn8`,
@@ -78,7 +78,7 @@ contracts/api-additions.md; research R-04). No write, no job, no model call, no 
   without a shipment, a `PUT` with `floor` in its body, no `floor` in the answer of `PUT` or in the `rules` of `GET
   /session`; no secret in any of these responses with both secrets set; each within 1 s. Run it and see it fail
   (FR-048, SC-012)
-- [ ] T003 Add to `tests/api/test_039_additions.py` the comparison of addition 1 with the Streamlit page itself
+- [X] T003 Add to `tests/api/test_039_additions.py` the comparison of addition 1 with the Streamlit page itself
   (contracts/api-additions.md §7, the row "against the page"; research R-04), first: plant the store in the API's
   session (`planted`) and open the same store in the harness's `AppTest` (`harness.app(store, kb)`); open the line
   (`open_{n}`), make the pick through the page's own widgets (the radio `pick_{n}_{vn}_hs6`, the field
@@ -92,38 +92,38 @@ contracts/api-additions.md; research R-04). No write, no job, no model call, no 
   row that reads "◉ Picked" with the answer's pre-selection or `picked`; the label, the disabled state and the help of
   `accept_{n}_{vn}` and `ask_{n}_{vn}` with `actions`; afterwards the store is unchanged and `guard.calls == 0`. Run
   it and see it fail (FR-048, SC-012)
-- [ ] T004 Change four assertions of feature 035's tests, first, and nothing else in the two files (the author's
+- [X] T004 Change four assertions of feature 035's tests, first, and nothing else in the two files (the author's
   decision of 2026-12-11; plan "Existing tests that change"): in `tests/api/test_admin.py` the three assertions on the
   answer of `GET /session/rules` (lines 25, 28 and 49) gain `"floor": 95`, and the two on the answer of `PUT
   /session/rules` (lines 37 and 60) stay as they are; in `tests/api/test_checks.py` the queue entry at line 95 gains
   `"texts": ["Wooden chopsticks", "Gift"]`. Run the two files and see the three tests that hold these assertions fail
   (FR-048, SC-012)
-- [ ] T005 `api/schemas.py` and `api/views.py`: `LineDetail.decided` (`hs6`, `cn8`, `taric10`, each text or null) from
+- [X] T005 `api/schemas.py` and `api/views.py`: `LineDetail.decided` (`hs6`, `cn8`, `taric10`, each text or null) from
   `store.decided_code(line)[0]`, `store.decided_cn8(line)` and `store.decided_taric10(line)`; `Block4.cn8_precedent`
   from `line.current.cn8.precedent` when the plan's form is `taric10`, else null (contracts/api-additions.md §2, §3)
   (FR-048)
-- [ ] T006 `api/routes/lines.py` and `api/views.py`: `GET /session/lines/{n}` takes the optional query parameters
+- [X] T006 `api/routes/lines.py` and `api/views.py`: `GET /session/lines/{n}` takes the optional query parameters
   `hs6` (at most 16 characters, may be empty), `level` (`cn8` or `taric10`) and `picked` (at most 16 characters);
   `hs6` and `picked` are stripped of the white space around them, as `decide` strips its `code`; `line_detail` builds
   `status`, `block3`, `block4` and `actions` from them with the mapping of contracts/api-additions.md §1, calling
   `view.block4_plan`, `vote_lines`, `rulings_captions`, `cn8_lines`, `row_cells`, `preselect` and
   `agent.decisions.availability`; no parameter gives today's answer; no code is checked here. The groups of T002 and
   T003 on addition 1 pass (FR-048)
-- [ ] T007 `api/schemas.py` and `api/views.py`: `QueueEntry.texts` in `session_view`: the typed descriptions of a
+- [X] T007 `api/schemas.py` and `api/views.py`: `QueueEntry.texts` in `session_view`: the typed descriptions of a
   check entry, the two parts of a re-check's edit as they are stored, null for the other entries
   (contracts/api-additions.md §4); the queue-entry assertion of T004 passes (FR-048)
-- [ ] T008 `api/routes/sessions.py` (beside the origin change; the admin router carries the `/admin` prefix) and
+- [X] T008 `api/routes/sessions.py` (beside the origin change; the admin router carries the `/admin` prefix) and
   `api/schemas.py`: `GET /origins` returns `{"codes": [...]}` from `ui.view.ORIGIN_CODES`, with no session
   (contracts/api-additions.md §5) (FR-048)
-- [ ] T009 `api/routes/sessions.py` and `api/schemas.py`: a rules model with `floor` for the answer of `GET
+- [X] T009 `api/routes/sessions.py` and `api/schemas.py`: a rules model with `floor` for the answer of `GET
   /session/rules`: the open shipment's `auto_accept_floor`, else `get_settings().auto_accept_floor`; `PUT
   /session/rules` (its request and its answer) and the `rules` of `GET /session` unchanged (contracts/api-additions.md
   §6); the three rules assertions of T004 pass (FR-048)
-- [ ] T010 Run `.venv/Scripts/python -m pytest -q`: `tests/api/test_039_additions.py` passes and every other test
+- [X] T010 Run `.venv/Scripts/python -m pytest -q`: `tests/api/test_039_additions.py` passes and every other test
   passes; `tests/api/test_guardrails.py` is unchanged; `git diff main -- tests/api/test_admin.py
   tests/api/test_checks.py` shows the four assertions of T004 and nothing else, and no other existing file under
   `tests/api/` differs from `main` (FR-048, SC-012, SC-003)
-- [ ] T011 [P] `specs/035-api-layer/contracts/api.md`: add the six additions as contracts/api-additions.md defines
+- [X] T011 [P] `specs/035-api-layer/contracts/api.md`: add the six additions as contracts/api-additions.md defines
   them (§8 there says where), each marked "(feature 039)": §2 (the queue's `texts`), §3 (`GET /origins`, beside `PUT
   /session/origin`), §6 (the three parameters with their stripping and their cap, `decided`, `cn8_precedent`) and §10
   (`floor` in the row of `GET /session/rules`; the row of `PUT /session/rules` names its own answer, `200
