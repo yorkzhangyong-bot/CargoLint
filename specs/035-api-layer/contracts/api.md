@@ -18,8 +18,12 @@ API carries of its own"). `{…}` marks a value.
   (`agent.config.WRONG_PASSWORD`, the page's text, the same for both cases). The comparison is
   `agent.config.password_matches`. The gate is a pure ASGI middleware, the outermost, so it answers on every path
   before routing and before the body is read: an unknown path, a wrong method, `/docs`, a malformed body and a
-  chunked body over the limit are 401 without the header, and 404, 405, 404, 422 and 413 with it; only a declared
-  `Content-Length` over the limit is FastAPI's 413 first. When the variable is unset or empty, no header is needed.
+  chunked body over the limit are 401 without the header, and 404, 405, 404, 422 and 413 with it. One limit sits
+  outside the gate: a request whose declared `Content-Length` is over the app's `MAX_JSON_BYTES` (1 MiB) is
+  FastAPI's 413 before the gate, on every path, `checks/file` included, since that route's own limit applies only
+  after routing; a client without the password that uploads a file over 1 MiB gets 413, not 401. `X-CargoLint-Password`
+  is declared in the schema as the API-key security scheme `password` on every operation, for documentation only:
+  it enforces nothing, the middleware is the gate. When the variable is unset or empty, no header is needed.
   `/docs` and `/redoc` do not exist (404): the interface serves no HTML or JavaScript.
 - **Body limits** (research R-17): FastAPI's `max_body_size`, `MAX_JSON_BYTES` on the app and `MAX_FILE_BYTES +
   MULTIPART_ALLOWANCE_BYTES` on `checks/file` (`checks/sample` takes a small JSON body and stays under the app's
@@ -27,10 +31,13 @@ API carries of its own"). `{…}` marks a value.
   the limit is passed.
 - **The scrub** (research R-20): one response middleware scrubs every body the API sends, JSON and CSV alike and
   whatever wrote the text (a job's error, a line's error reason, a CN-8 error, a TARIC suggestion error, a note
-  column), and every response header (the download's file name carries the client's reference), and one log record
-  factory scrubs every log record of the process: the values of `OPENROUTER_API_KEY` and `CARGOLINT_APP_PASSWORD`,
-  in their raw, JSON-escaped, CSV-quoted and percent-encoded forms, become `[redacted]`. A response that declared
-  no length (the `204` of `DELETE /session`) is sent without `Content-Length`. No route scrubs on its own.
+  column), and every response header but `Content-Type` and `Content-Length`, which carry no client data (the
+  download's file name carries the client's reference; inside `filename*` the percent-encoded form becomes the
+  percent-encoded `%5Bredacted%5D`, so the ext-value stays valid), and one log record factory scrubs every log
+  record of the process, a record whose format fails included (it is flattened to the scrubbed format string with
+  its arguments): the values of `OPENROUTER_API_KEY` and `CARGOLINT_APP_PASSWORD`, in their raw, JSON-escaped,
+  CSV-quoted and percent-encoded forms, become `[redacted]`. A response that declared no length (the `204` of
+  `DELETE /session`) is sent without `Content-Length`. No route scrubs on its own.
 - **Errors**: `{"detail": "{reason}"}`. `404` an unknown session, line or job (`"session not found"`, `"line {n} not
   found"`, `"job not found"`); `400` an input the existing checks refuse (the parser's message, an empty description, a
   text over its cap, a refused origin with the store's reason); `409` a conflict with the session's state (a job covers
@@ -40,10 +47,10 @@ API carries of its own"). `{…}` marks a value.
   the store's reason (`agent.check_origin`'s text), prefixed as `view.origin_not_changed` prefixes it ("Origin not
   changed: ") on `PUT /session/origin`, as the page shows it there.
 - **Jobs**: an endpoint that starts or queues a job answers `202` with `{"job_id": "j{n}", "state": "running" |
-  "queued"}` and, where lines were added, `"line_nos": [...]`; the state is `failed` when the start was refused or
-  raised at once (a queued edit the store refused, a thread that could not start, typed lines over the shipment cap
-  as they start): the job is done from the start, its reason is its `error` and its label (§4), and the lines it had
-  added are failed as a failed check's are. The job is read at §4.
+  "queued"}` and, where lines were added, `"line_nos": [...]`; the state is `failed` when the start raised at once
+  (a thread that could not start, typed lines over the shipment cap as they start): the job is done from the start,
+  its reason is its `error` and its label (§4), and the typed lines it had added are failed as a failed check's are,
+  their numbers in `line_nos`. The job is read at §4.
 - **The slot**: the session's slot is taken while a job runs, while a finished job waits for the next request to
   finish it, and while an entry waits at the head of the queue (a check waiting for the process-wide slot).
 - **Finishing**: on any request for a session, a job of that session that is done and not finished yet is finished
@@ -59,7 +66,7 @@ API carries of its own"). `{…}` marks a value.
 | Endpoint | Request | Response | Wraps |
 |---|---|---|---|
 | `GET /health` | none | `200 {"status": "ok", "model": "{chat_model}", "has_key": true, "snapshot_caption": "TARIC snapshot {date} · EBTI rulings {date}", "freshness_warning": "{text}" or null, "fetch_failures": {"taric": "{reason}"} or {}, "sessions": {n}}` | `get_settings`, `view.snapshot_caption`, `view.freshness_warning`, `kb.fetch_failures` |
-| `GET /openapi.json` | none | `200` the schema (`app.openapi()`) | one gated route; FastAPI's own schema route is off |
+| `GET /openapi.json` | none | `200` the schema (`app.openapi()`; `X-CargoLint-Password` declared as the API-key security scheme `password` on every operation, documentation only, §1) | one gated route; FastAPI's own schema route is off |
 | `POST /sessions` | none | `201 {"session_id": "{32 hex}"}` | the registry: `LineStore(backend={}, index=kb.index)` |
 | `GET /session` | the header | `200 {"session_id", "shipment": null or {"reference", "file_name" (the source's name or null), "origin", "threshold", "hybrid", "line_count", "created_at"}, "origin": "{kept}", "rules": {"threshold", "hybrid", "source": "shipment" \| "session"}, "status_line": "{view.status_line}", "job": null or the job view of §4, "queue": [{"job_id", "kind", "line_no" or null}], "cost": {"total_tokens", "cost_eur"}}` (`cost` is the session's totals, the `session` object of `GET /session/cost`: the replaced shipments and the open one) | `store.has_shipment`, `store.shipment`, `view.summary`, `view.status_line`, `view.current_rules`, `view.cost_view`, the slot and queue |
 | `DELETE /session` | the header | `204` | the registry: the session leaves `check_waiting` if it waited; a running check ends on its own and the slot is handed on afterwards (§4) |

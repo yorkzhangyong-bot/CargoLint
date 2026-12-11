@@ -251,19 +251,26 @@ After the refactor, every rule and page text comes from a Streamlit-free functio
   alike and whatever wrote the text (a tool's error reason stored on a line included), and one log record factory
   scrubs every log record of the process, installed once per process in the lifespan's start-up (idempotent: a scrub
   wrapper is never wrapped twice) and removed at its shutdown, which restores the original factory; the factory
-  formats each record's message first (`record.getMessage()`), scrubs the result and, when a value was found, scrubs
+  formats each record's message first (`record.getMessage()`; a format that fails is rendered as the format string
+  with its arguments' repr, so a value inside an argument is still seen, where logging's `handleError` would print
+  the arguments to stderr), scrubs the result and, when a value was found, scrubs
   the message and the string arguments in place, their number kept (uvicorn's access formatter unpacks five
   arguments of its own records), and flattens the record to the scrubbed text with no arguments only when a value
   remains inside a non-string argument (a clean record is left as it is); the response middleware scrubs the
-  headers too (the download's file name carries the client's reference) and keeps `Content-Length` off a response
+  headers too, `Content-Type` and `Content-Length` excepted (no client data; a short password must not break them),
+  with the percent-encoded `%5Bredacted%5D` inside `filename*` so the ext-value stays valid (the download's file
+  name carries the client's reference), and keeps `Content-Length` off a response
   that declared none, the 204; both replace the values of `OPENROUTER_API_KEY` and `CARGOLINT_APP_PASSWORD` (read by name from
   the settings), in their raw, JSON-escaped, CSV-quoted and percent-encoded forms, with `[redacted]` through
-  `scrub(text)`; no route scrubs on its own; `ui/jobs.py`, the tools and the store are not changed.
+  `scrub(text)`; no route scrubs on its own; `ui/jobs.py`, the tools and the store are not changed by the scrub.
 - **The gate and the session header** (`api/auth.py`): the gate a pure ASGI middleware (`PasswordGate`), the
   outermost user middleware, on `agent.config.password_matches` and `WRONG_PASSWORD`, so that an unknown path, a
   wrong method, `/docs`, a malformed body and a chunked body over the limit are refused with 401 before routing and
-  before the body is read (FastAPI's body-limit middleware sits outside it: a declared `Content-Length` over the
-  limit stays a 413); the session header a FastAPI dependency.
+  before the body is read (FastAPI's body-limit middleware sits outside it with the app's `MAX_JSON_BYTES`, 1 MiB: a
+  request declaring more is 413 before the gate on every path, `checks/file` included, since that route's own
+  limit applies only after routing); `X-CargoLint-Password` is declared in the schema as an `APIKeyHeader` security
+  scheme (`auto_error=False`, an app-level dependency that enforces nothing: documentation for the frontend's
+  builder); the session header a FastAPI dependency.
 - **Request validation and the mapping** (`api/schemas.py`, `api/views.py`, `api/routes/`): Pydantic models for
   every request and response, the detail assembled from the view's rows, the request's `(level, code)` mapped onto
   the availability rule's inputs, with the offered levels from `agent.decisions.offered_levels` and the default pick

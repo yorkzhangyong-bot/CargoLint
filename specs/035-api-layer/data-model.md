@@ -62,7 +62,8 @@ allowed order; a start that raises is handled as in the claim); if W was deleted
 step 3 does and repeat for the next session. The slot is never free while a session waits, so a check request from
 a third session between step 3 and step 4 joins the line; clearing `job` makes the finishing idempotent and step 3's
 identity check makes the hand-over idempotent, so two requests racing give one finish and one start. `DELETE
-/session` removes the session from `check_waiting` under the registry lock alone; the finishing step of a deleted
+/session` empties the session's queue under its lock and removes the session from `check_waiting` under the
+registry lock, nested in it (the allowed order); the finishing step of a deleted
 session starts none of its queued entries and only passes the slot on. Re-checks, the steps after a
 decision and the reply are not held by the slot.
 

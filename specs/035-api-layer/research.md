@@ -135,10 +135,14 @@ the moved `agent.config.password_matches(entered, expected)` (`hmac.compare_dige
 it); a missing or wrong header is 401 with the moved `agent.config.WRONG_PASSWORD` ("Wrong password."), answered
 before routing and before the body is read, so an unknown path, a wrong method, `/docs`, a malformed body and a
 chunked body over the limit are 401 too (a FastAPI dependency ran after routing and after the body was parsed: the
-review of round 1 of the code, finding 4; FastAPI's body-limit middleware sits outside the user middlewares, so a
-declared `Content-Length` over the limit stays a 413); when unset there is no gate. The app is created with `docs_url=None`, `redoc_url=None` and
+review of round 1 of the code, finding 4; FastAPI's body-limit middleware sits outside the user middlewares with
+the app's `MAX_JSON_BYTES`, 1 MiB, so a request declaring more is 413 before the gate on every path, `checks/file`
+included, since that route's own limit applies only after routing: the review of round 2 of the code, finding 2,
+documented rather than moved); when unset there is no gate. The app is created with `docs_url=None`, `redoc_url=None` and
 `openapi_url=None`, so FastAPI serves no Swagger UI, no ReDoc and no schema of its own; the API's one route `GET
-/openapi.json`, behind the gate like every route, returns `app.openapi()` (the review of round 1, finding 17).
+/openapi.json`, behind the gate like every route, returns `app.openapi()` (the review of round 1, finding 17), with
+`X-CargoLint-Password` declared as an `APIKeyHeader` security scheme (`auto_error=False`, an app-level dependency
+that enforces nothing) so the frontend's builder learns the header from the schema (round 2 of the code, finding 3).
 
 **Rationale**: feature 011's gate protects the demo; the API would otherwise be an open door beside it. A header, not
 a query string, keeps the password out of URLs and access logs. The settings keep the value out of reprs
@@ -573,7 +577,10 @@ body (the API streams nothing; the largest body is a 200-line CSV), replaces eac
 its JSON-escaped form (`json.dumps(value)[1:-1]`, for a value holding `"`, `\` or a control character) and in its
 CSV-quoted form (each `"` doubled, as the `csv` module writes a quoted field) and in its percent-encoded form
 (`urllib.parse.quote(value, safe="")`, as `filename*=` carries a name) where those differ from the raw form, scrubs
-the response headers the same way (the download's file name carries the client's reference), sets `Content-Length`
+the response headers the same way but `Content-Type` and `Content-Length`, which carry no client data (a password
+such as `json` must not break them), with the percent-encoded `%5Bredacted%5D` inside `filename*` so the ext-value
+stays valid under RFC 8187 (the download's file name carries the client's reference; round 2 of the code, finding
+4), sets `Content-Length`
 to the new length where the response declared one (a 204 keeps none, RFC 9110 §8.6) and sends the body on, JSON,
 CSV and FastAPI's own error bodies alike; and a
 log record factory, `api/app.py: install_log_scrub()` and `remove_log_scrub()`: installed once per process in the
@@ -581,15 +588,17 @@ app's lifespan start-up with `logging.setLogRecordFactory`, wrapping the factory
 module-level reference, idempotent (a factory that is already the scrub wrapper is never wrapped again), and removed
 at the lifespan's shutdown, which restores the original factory (a `TestClient` used as a context manager runs both,
 so every test that installs it removes it, and T020's `client` fixture asserts the original is back); the wrapper
-formats each record's message first (`record.getMessage()`), scrubs the result in the same forms and, when a value
-was found, scrubs the message and the string arguments in place with their number kept, and flattens the record to
+formats each record's message first (`record.getMessage()`; a format that fails is rendered as the format string
+with its arguments' repr, so a value inside an argument is still seen and the record flattened, where logging's
+`handleError` would otherwise print the arguments to stderr: round 2 of the code, finding 1), scrubs the result in
+the same forms and, when a value was found, scrubs the message and the string arguments in place with their number kept, and flattens the record to
 the scrubbed text with `record.args = ()` only when a value remains inside a non-string argument (a clean record is
 left as it is; uvicorn's access formatter unpacks five arguments of its own records, so a flattened access record
 raised a format error and was lost: the review of round 1 of the code, finding 7), so an argument that is an
 exception object, or any `%` placeholder, is rendered before the scrub and no format error can arise, and, for a
 record with `exc_info`, sets `exc_text` to the
 scrubbed traceback and clears `exc_info`, so no handler, the root's, uvicorn's or a test's, ever sees a value. No
-route scrubs on its own. `ui/jobs.py`, the tools and the store are not changed:
+route scrubs on its own. `ui/jobs.py`, the tools and the store are not changed by the scrub:
 `jobs.start` keeps writing `str(exc)[:160]` into `job.error`, the tools keep writing `error_reason`, and the scrub
 happens on the way out.
 

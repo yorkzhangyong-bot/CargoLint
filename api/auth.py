@@ -6,12 +6,16 @@ import json
 from typing import Annotated, Any, Callable
 
 from fastapi import Header, HTTPException, Request
+from fastapi.security import APIKeyHeader
 
 from agent.config import WRONG_PASSWORD, get_settings, password_matches
 from api.sessions import Session
 
 SESSION_NOT_FOUND = "session not found"
 WRONG_BODY = json.dumps({"detail": WRONG_PASSWORD}).encode()
+password_header = APIKeyHeader(name="X-CargoLint-Password", scheme_name="password", auto_error=False,
+                               description="The demo password, when CARGOLINT_APP_PASSWORD is set; the gate middleware "
+                                           "checks it on every path. Declared here for the schema only.")
 
 
 def password_ok(headers: list[tuple[bytes, bytes]]) -> bool:

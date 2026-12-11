@@ -99,6 +99,20 @@ def test_with_the_slot_taken_the_lines_wait_as_data_and_are_added_when_the_entry
     assert first.json()["job_id"] == "j1"
 
 
+def test_a_check_whose_thread_cannot_start_answers_failed_with_its_line_numbers(client, session, recorder, monkeypatch):
+    def boom(job, store, kb):
+        raise RuntimeError("can't start thread")
+    monkeypatch.setattr(jobs, "start", boom)                                            # after the recorder: the lines are added first
+    response = client.post("/session/checks/text", headers=session, json={"descriptions": ["Ceramic coffee mugs", "Wooden chopsticks"]})
+    assert response.status_code == 202, response.text
+    assert response.json() == {"job_id": "j1", "state": "failed", "line_nos": [1, 2]}
+    body = client.get("/session/jobs/j1", headers=session).json()
+    assert (body["state"], body["line_nos"], body["error"]) == ("failed", [1, 2], "The check did not finish: can't start thread")
+    assert body["label"] == body["error"] and body["elapsed_s"] == 0.0
+    rows = client.get("/session/lines", headers=session).json()["lines"]
+    assert [r["status_text"] for r in rows] == ["Check failed", "Check failed"] and not recorder.jobs
+
+
 # --------------------------------------------------------------------------- checks/file (FR-004, FR-028)
 def upload(client, session, name, data, **fields):
     return client.post("/session/checks/file", headers=session, files={"file": (name, data)}, data=fields)

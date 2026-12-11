@@ -85,6 +85,11 @@ def test_the_documentation_pages_are_off_and_the_schema_is_served(client):
     refusal = paths["/session/checks/file"]["post"]["responses"]["409"]["content"]["application/json"]["schema"]
     assert refusal["$ref"].endswith("/ConfirmRefused") and "ConfirmData" in models                 # the replacement refusal (§3)
     assert paths["/session"]["get"]["responses"]["4XX"]["content"]["application/json"]["schema"]["$ref"].endswith("/Detail")
+    scheme = schema.json()["components"]["securitySchemes"]["password"]                           # the header, documented only
+    assert (scheme["type"], scheme["in"], scheme["name"]) == ("apiKey", "header", "X-CargoLint-Password")
+    for path, operations in paths.items():
+        for method, operation in operations.items():
+            assert operation.get("security") == [{"password": []}], (path, method)
 
 
 # --------------------------------------------------------------------------- the gate (FR-002)
@@ -106,7 +111,7 @@ def test_with_the_gate_set_every_request_needs_the_password(client, gate, method
 
 
 def test_the_gate_refuses_before_routing_and_before_the_body_is_read(client, gate):
-    from agent.config import MAX_FILE_BYTES, MULTIPART_ALLOWANCE_BYTES
+    from agent.config import MAX_FILE_BYTES, MAX_JSON_BYTES, MULTIPART_ALLOWANCE_BYTES
 
     gate("demo-pass")
     right = {PASSWORD: "demo-pass"}
@@ -128,6 +133,8 @@ def test_the_gate_refuses_before_routing_and_before_the_body_is_read(client, gat
     chunks = (body[i:i + 1_000_000] for i in range(0, len(body), 1_000_000))                 # chunked: no Content-Length
     unread = client.post("/session/checks/file", headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}, content=chunks)
     assert (unread.status_code, unread.json()) == (401, {"detail": "Wrong password."})      # refused before the limit counts
+    declared = client.post("/session/checks/file", files={"file": ("photo.jpg", b"0" * (MAX_JSON_BYTES + 1))})
+    assert declared.status_code == 413                                                   # the app's 1 MiB limit sits outside the gate (§1)
 
 
 def test_without_the_gate_no_header_is_needed(client, gate):
@@ -217,6 +224,19 @@ def test_a_uvicorn_access_record_holding_a_value_is_scrubbed_and_still_formats(c
     assert flat.args == () and flat.getMessage() == "failed: the key [redacted]"    # a value inside a non-string argument
 
 
+def test_a_record_whose_format_fails_leaks_no_value_to_stderr(client, secrets, capsys):
+    """logging's handleError prints a record's arguments to stderr when its format fails (round 2, finding 1)."""
+    log = logging.getLogger("api.format_failure")
+    handler = logging.StreamHandler()                                                # sys.stderr, captured by capsys
+    log.addHandler(handler)
+    try:
+        log.warning("failed: %d", RuntimeError(f"provider refused the key {KEY}"))
+    finally:
+        log.removeHandler(handler)
+    err = capsys.readouterr().err
+    assert KEY not in err and "Logging error" not in err and "[redacted]" in err
+
+
 def test_a_file_name_holding_a_value_is_scrubbed_from_the_download_header(client, session, planted, gate):
     store, _ = planted("review")
     store.shipment.reference = "PL_pa$$word"
@@ -224,7 +244,17 @@ def test_a_file_name_holding_a_value_is_scrubbed_from_the_download_header(client
     response = client.get("/session/export.csv", headers={**session, PASSWORD: "pa$$word"})
     header = response.headers["content-disposition"]
     assert response.status_code == 200 and "pa$$word" not in header and "pa%24%24word" not in header   # raw and percent-encoded
-    assert header.count("[redacted]") == 2 and header.startswith('attachment; filename="cargolint_PL_[redacted]_')
+    fallback, ext_value = header.split('filename="', 1)[1].split('"', 1)[0], header.split("filename*=UTF-8''", 1)[1]
+    assert fallback.startswith("cargolint_PL_[redacted]_") and ext_value.startswith("cargolint_PL_%5Bredacted%5D_")
+    assert re.fullmatch(r"[A-Za-z0-9!#$&+.^_`|~%-]+", ext_value)                       # RFC 8187: attr-char and pct-encoded only
+    assert header.count("[redacted]") == 1
+
+
+def test_a_short_password_leaves_the_structural_headers_alone(client, session, gate):
+    gate("json")
+    response = client.get("/session/rules", headers={**session, PASSWORD: "json"})
+    assert response.status_code == 200 and response.headers["content-type"] == "application/json"
+    assert int(response.headers["content-length"]) == len(response.content)
 
 
 def test_the_secrets_never_reach_the_detail_the_exports_or_a_failed_job(client, secrets, kb, caplog, monkeypatch):

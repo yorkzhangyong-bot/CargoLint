@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import traceback
 from collections.abc import Mapping
 from contextlib import asynccontextmanager
@@ -16,7 +17,7 @@ from fastapi import Depends, FastAPI, Request
 
 from agent.config import MAX_JSON_BYTES, get_settings
 from api import routes
-from api.auth import PasswordGate, advance_check_slot
+from api.auth import PasswordGate, advance_check_slot, password_header
 from api.schemas import Detail, Health
 from api.sessions import Registry
 from ui import view
@@ -27,14 +28,16 @@ MISSING_KEY = ("OPENROUTER_API_KEY is not set. Set it as an operating-system env
 
 
 # --------------------------------------------------------------------------- the scrub (research R-20)
-def _secret_forms() -> list[str]:
-    """The two secret values in their raw, JSON-escaped, CSV-quoted and percent-encoded forms, longest first, empty
-    values skipped."""
+def _secret_values() -> list[str]:
+    """The two secret values, read by name, empty ones skipped."""
     settings = get_settings()
+    return [value for value in (settings.api_key or "", settings.app_password or "") if value]
+
+
+def _secret_forms() -> list[str]:
+    """The two secret values in their raw, JSON-escaped, CSV-quoted and percent-encoded forms, longest first."""
     forms: set[str] = set()
-    for value in (settings.api_key or "", settings.app_password or ""):
-        if not value:
-            continue
+    for value in _secret_values():
         forms.update({value, json.dumps(value, ensure_ascii=False)[1:-1], value.replace('"', '""'), quote(value, safe="")})
     return sorted(forms, key=len, reverse=True)
 
@@ -52,10 +55,24 @@ def scrub_bytes(body: bytes) -> bytes:
     return body if scrubbed == text else scrubbed.encode("utf-8", errors="surrogateescape")
 
 
-def scrub_header(value: bytes) -> bytes:
+_STRUCTURAL = (b"content-type", b"content-length")           # no client data: left alone, a short password cannot break them
+_EXT_VALUE = re.compile(r"(filename\*=\s*[^']*'[^']*')([^;]*)", re.IGNORECASE)   # RFC 8187: charset'language'value-chars
+
+
+def _scrub_ext_value(text: str) -> str:
+    """Inside `filename*`, a value's percent-encoded form becomes the percent-encoded replacement, so the ext-value
+    stays valid (brackets are not attr-chars)."""
+    for value in _secret_values():
+        text = text.replace(quote(value, safe=""), quote(REDACTED, safe=""))
+    return text
+
+
+def scrub_header(name: bytes, value: bytes) -> bytes:
     """A header value (latin-1, as HTTP carries it): the download's file name holds a client's reference."""
+    if name.lower() in _STRUCTURAL:
+        return value
     text = value.decode("latin-1")
-    scrubbed = scrub(text)
+    scrubbed = scrub(_EXT_VALUE.sub(lambda m: m.group(1) + _scrub_ext_value(m.group(2)), text))
     return value if scrubbed == text else scrubbed.encode("latin-1", errors="replace")
 
 
@@ -77,7 +94,7 @@ class ScrubBody:
         async def send_scrubbed(message: dict) -> None:
             nonlocal start
             if message["type"] == "http.response.start":
-                start = {**message, "headers": [(k, scrub_header(v)) for k, v in message.get("headers", [])]}
+                start = {**message, "headers": [(k, scrub_header(k, v)) for k, v in message.get("headers", [])]}
                 return
             if message["type"] == "http.response.body":
                 body.extend(message.get("body", b""))
@@ -99,10 +116,12 @@ _original_factory: Callable | None = None
 
 
 def _message_of(record: logging.LogRecord) -> str:
+    """The formatted message; a format that fails is rendered as the format string with its arguments, so a value
+    inside an argument is still seen (logging's handleError would print the arguments to stderr otherwise)."""
     try:
         return record.getMessage()
     except Exception:  # noqa: BLE001 - a bad format string must not break logging
-        return str(record.msg)
+        return f"{record.msg} {record.args!r}"
 
 
 def _scrub_record(record: logging.LogRecord) -> None:
@@ -181,7 +200,7 @@ def create_app(kb: Any = None) -> FastAPI:
 
     app = FastAPI(title="CargoLint API", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None,
                   max_body_size=MAX_JSON_BYTES, responses={"4XX": {"model": Detail, "description": "a refusal (contracts/api.md §1)"}},
-                  dependencies=[Depends(advance_check_slot)])
+                  dependencies=[Depends(advance_check_slot), Depends(password_header)])   # the header documented; the gate is the middleware
     app.add_middleware(ScrubBody)
     app.add_middleware(PasswordGate)         # added last: the outermost user middleware, before routing and the body
 

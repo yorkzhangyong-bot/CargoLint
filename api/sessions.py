@@ -196,9 +196,11 @@ class Registry:
         session.job = job
         session.jobs[ref] = job
 
-    def _fail(self, session: Session, ref: str, entry: tuple, text: str) -> None:
-        """A start the store or the thread refused: a placeholder job, failed, with the sentence as its error."""
-        placeholder = Placeholder(kind=_entry_kind(entry), message="", is_check=_is_check(entry), line_no=_entry_line(entry))
+    def _fail(self, session: Session, ref: str, entry: tuple, text: str, line_nos: list[int] | None = None) -> None:
+        """A start the store or the thread refused: a placeholder job, failed, with the sentence as its error and the
+        numbers of the typed lines it had added."""
+        placeholder = Placeholder(kind=_entry_kind(entry), message="", is_check=_is_check(entry), line_no=_entry_line(entry),
+                                  new_line_nos=line_nos)
         placeholder.done, placeholder.error, placeholder.ended = True, text, placeholder.started
         session.jobs[ref] = placeholder
         session.errors[ref] = text
@@ -219,16 +221,18 @@ class Registry:
         the entry, marks its job failed with the error text, fails the lines it added and hands the reservation on, so
         no later check waits. Typed lines are counted against the shipment cap again here: a file check parsed while
         they waited may have filled the shipment (contracts/api.md §3)."""
+        store = session.store
+        present = len(store.shipment.lines) if store.has_shipment() else 0
         try:
-            store = session.store
             if entry[0] == "check" and (len(store.lines) if store.has_shipment() else 0) + len(entry[1]) > MAX_LINES:
                 raise ValueError(SHIPMENT_FULL.format(cap=MAX_LINES))
             job = jobs.start_entry(entry, store, self.kb)
         except Exception as exc:  # noqa: BLE001 - a thread that cannot start, a store error: the client reads it
             failed = Job(kind="check", message="", is_check=True)
             failed.error = str(exc)
-            jobs.fail_pending(session.store, failed)                       # the typed lines added before the failure
-            self._fail(session, ref, entry, jobs.error_text(failed))
+            jobs.fail_pending(store, failed)                               # the typed lines added before the failure
+            added = [l.line_no for l in store.shipment.lines[present:]] if store.has_shipment() else []
+            self._fail(session, ref, entry, jobs.error_text(failed), line_nos=added or None)
             with self.lock:
                 self._hand_on_locked()
             return
