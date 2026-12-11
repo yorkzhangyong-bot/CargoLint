@@ -7,13 +7,13 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from agent.agent import ProgressEvent, TurnResult, after_hs6_decision, recheck_line, run_turn
+from agent.agent import ProgressEvent, TurnResult, after_hs6_decision, apply_reply_line, recheck_line, run_turn
 from agent.llm import classify_error
 
 
 @dataclass
 class Job:
-    kind: str                                  # check | reply | question | finer_codes (004) | recheck (005)
+    kind: str                                  # check | reply | question | finer_codes (004) | recheck (005) | reply_line (035)
     message: str
     is_check: bool
     file_ref: str | None = None
@@ -64,6 +64,9 @@ def run_job(job: Job, store: Any, kb: Any) -> None:
     if job.kind == "recheck":       # feature 005: the clerk's edited line, from the stop-word check onwards
         job.note = recheck_line(store, kb, job.line_no)
         return
+    if job.kind == "reply_line":    # feature 035: the API's reply, by the reply tool's plain function; no agent turn
+        job.note = apply_reply_line(store, kb, job.line_no, job.reply_ref)
+        return
     job.result = run_turn(job.message, store, kb, selected_line_no=job.selected_line_no, on_progress=job.events.append,
                           file_ref=job.file_ref, reply_ref=job.reply_ref, history=job.history, is_check=job.is_check,
                           reply_line_no=job.new_line_nos[0] if job.reply_ref and job.new_line_nos else None)
@@ -89,6 +92,8 @@ def finish_label(job: Job, store: Any) -> str:
         return f"Line {job.line_no}: {'TARIC' if job.taric_only else 'CN-8 and TARIC'} updated · {job.elapsed:.0f} s"
     if job.kind == "recheck":
         return f"Line {job.line_no} re-checked · {job.elapsed:.0f} s"
+    if job.kind == "reply_line":
+        return f"Line {job.line_no} updated from the shipper's reply · {job.elapsed:.0f} s"
     tools = job.result.tool_calls if job.result else sum(1 for e in job.events if e.phase in ("end", "error"))
     tools_txt = f"{tools} tool{'s' if tools != 1 else ''}"
     if job.is_check:
@@ -102,6 +107,8 @@ def running_label(job: Job, store: Any) -> str:
         return f"{'Looking up TARIC' if job.taric_only else 'Choosing the CN-8'} for line {job.line_no}… · {job.elapsed:.0f} s"
     if job.kind == "recheck":
         return f"Re-checking line {job.line_no}… · {job.elapsed:.0f} s"
+    if job.kind == "reply_line":
+        return f"Re-checking line {job.line_no} from the shipper's reply… · {job.elapsed:.0f} s"
     tool = job.current_tool
     if job.is_check:
         n = len(store.lines) if store.has_shipment() else 0

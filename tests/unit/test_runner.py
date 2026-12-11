@@ -106,3 +106,37 @@ def test_a_queued_recheck_whose_edit_fails_is_dropped(session, monkeypatch):
     assert store.get_line(n).current.version_no == 1
     assert [(j.kind, j.line_no) for j in recorder.jobs] == [("recheck", m)] and session[runner.QUEUE] == []
     assert store.get_line(m).current.created_by.value == "clerk"
+
+
+# --------------------------------------------------------------------------- feature 035: the reply_line kind (035/FR-017, 035/FR-030)
+# The API's reply job: its activity, its two labels and its branch in run_job are registrations only; no page starts it.
+# The page test that pins the gate and must pass unchanged: tests/ui/test_app_navigation.py.
+from ui import jobs  # noqa: E402
+
+
+def test_a_running_reply_line_job_covers_its_line_only():
+    assert runner.activity(job("reply_line", line_no=3), [], 3) == "running"
+    assert runner.activity(job("reply_line", line_no=3), [], 4) is None
+    assert runner.activity(job("reply", new_line_nos=[5]), [], 5) == "running"     # the chat's reply turn: unchanged
+
+
+def test_the_reply_line_labels():
+    store, _ = h.store_with("sent")
+    j = job("reply_line", line_no=3)
+    assert jobs.running_label(j, store) == f"Re-checking line 3 from the shipper's reply… · {j.elapsed:.0f} s"
+    assert jobs.finish_label(j, store) == f"Line 3 updated from the shipper's reply · {j.elapsed:.0f} s"
+    r = job("reply", new_line_nos=[5])
+    assert jobs.running_label(r, store).startswith("Thinking") and jobs.finish_label(r, store).startswith("Answered")
+
+
+def test_run_job_dispatches_a_reply_line_job_to_apply_reply_line_only(monkeypatch):
+    calls = []
+    monkeypatch.setattr(jobs, "apply_reply_line",
+                        lambda store, kb, line_no, reply_ref: calls.append((store, kb, line_no, reply_ref)) or "Applied to line 3: version 2")
+    monkeypatch.setattr(jobs, "run_turn", lambda *a, **k: pytest.fail("no agent turn"))
+    monkeypatch.setattr(jobs, "recheck_line", lambda *a, **k: pytest.fail("not a re-check"))
+    monkeypatch.setattr(jobs, "after_hs6_decision", lambda *a, **k: pytest.fail("not the finer codes"))
+    j = Job(kind="reply_line", message="", is_check=False, line_no=3, reply_ref="r1", new_line_nos=[3])
+    store, kb = object(), object()
+    jobs.run_job(j, store, kb)
+    assert calls == [(store, kb, 3, "r1")] and j.note == "Applied to line 3: version 2" and j.result is None

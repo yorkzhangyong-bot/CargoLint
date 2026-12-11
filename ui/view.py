@@ -1065,3 +1065,13 @@ def kb_statement(kb: Any) -> str:
     updated = when if how == "extract" else kb.updated                  # feature 013: the rulings' extract date when known
     return (f"HS 2022 / CN {year} · {len(kb.index):,} subheadings · ICS2 {facts['ics2_terms']} terms · "
             f"firm list {facts['firm_terms']} · {len(kb.bti):,} BTI rulings · updated {updated or 'unknown'}")
+
+
+# --------------------------------------------------------------------------- feature 035: texts moved out of the Streamlit modules
+WAIT = "Wait for the running check"   # from ui/upload.py and ui/main_page.py: the help of what waits while a job runs
+
+
+def replace_question(name: str) -> str:
+    """The question "Check all lines" asks on an open shipment (from ui/upload._replace_prompt); the page passes the
+    escaped file name, the API the name as it is."""
+    return f"A checked shipment is open. Replace it with {name}? Results, counts and cost reset."

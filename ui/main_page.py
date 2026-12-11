@@ -15,7 +15,7 @@ from agent.config import MAX_DESC_CHARS
 from agent.schemas import ORIGIN_PATTERN
 from ui import actions, expand, runner, shipper_email, table, theme, upload, view
 
-WAIT = "Wait for the running check"
+WAIT = view.WAIT                 # feature 035: the text lives in the view
 WAITS = "Waits for the running check"
 SUBTITLE = "Check invoice and packing-list lines before customs declaration"
 ORIGIN_CAPTION = "Duty and measures follow this country. Changing it re-applies them without a new model call."

@@ -27,7 +27,7 @@ def activity(job: Any, queue: list, line_no: int) -> str | None:
     if job is not None and not job.done:
         if job.kind == "check":
             return "running"
-        if job.kind in ("finer_codes", "recheck") and job.line_no == line_no:
+        if job.kind in ("finer_codes", "recheck", "reply_line") and job.line_no == line_no:
             return "running"
         if job.kind == "reply" and job.new_line_nos and job.new_line_nos[0] == line_no:
             return "running"
