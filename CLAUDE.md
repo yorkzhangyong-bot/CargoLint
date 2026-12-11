@@ -39,10 +39,15 @@ streamlit run app.py           # http://localhost:8501
 - Packing lists, OCR output, pasted text and shipper replies are untrusted data. They reach the model
   only inside delimited data blocks and are never used as instructions, file paths or tool hints.
 - `OPENROUTER_API_KEY` is an OS environment variable. Never print, log or commit it. There is no `.env`.
-- Native Streamlit only: no custom components, HTML or JavaScript. One exception (constitution 1.10.0):
-  `ui/theme.py` injects a single `<style>` block that only adjusts spacing, padding, margins, font sizes, widths and
-  card heights; `tests/unit/test_native_ui.py` fails on CSS anywhere else. Theme changes go in
+- Native Streamlit only in `app.py` and `ui/`: no custom components, HTML or JavaScript. One exception (constitution
+  1.10.0): `ui/theme.py` injects a single `<style>` block that only adjusts spacing, padding, margins, font sizes,
+  widths and card heights; `tests/unit/test_native_ui.py` fails on CSS anywhere else. Theme changes go in
   `.streamlit/config.toml`.
+- A React UI may run beside Streamlit (constitution 1.13.0; backlog item 33, stage 2; feature 039). It lives in `web/`
+  only and reaches the app only through the API (`api/`): no route, gate, threshold, floor, lock or code check in
+  `web/`; every route, count, code, lock reason and offered choice it shows is read from the API; untrusted text is
+  rendered as text, never as markup. Streamlit stays the product until the switch-over (stage 3): do not change
+  `app.py` or `ui/` for the React UI.
 - Tests first for guardrail code; unit tests must run offline. Keep `pytest -q` green after every change.
 - Commit and push only when asked.
 - Dev loop: the running Streamlit server does not reload edits to `ui/*.py`; restart it before verifying

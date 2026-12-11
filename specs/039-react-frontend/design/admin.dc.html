@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CargoLint · Admin</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F6F7FB}
+a{color:#18181B}a:hover{color:#3F3F46}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.5}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{border-bottom:1px solid #E4E4E7}
+.t tbody tr:last-child td{border-bottom:none}
+input:focus,textarea:focus{outline:none;box-shadow:0 0 0 3px #E4E4E7}
+</style>
+</helmet>
+<div style="min-height: 1100px; font-family: Inter, 'Noto Sans SC', system-ui, sans-serif; color: #09090B; background: #F6F7FB; font-size: 14px">
+
+<header style="background: #FFFFFF; border-bottom: 1px solid #E4E4E7">
+<div style="max-width: 1440px; box-sizing: border-box; margin: 0 auto; padding: 0 32px; min-height: 64px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px">
+<div style="display: flex; align-items: center; gap: 24px; flex-wrap: wrap">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="font-weight: 700; font-size: 17px; letter-spacing: -0.02em; color: {{accent}}">CargoLint</span>
+</div>
+<nav aria-label="Main" style="display: flex; gap: 4px">
+<a href="Main.dc.html" style="padding: 8px 12px; border-radius: 6px; color: #71717A; text-decoration: none; font-weight: 500">Check shipment</a>
+<a href="Admin.dc.html" aria-current="page" style="padding: 8px 12px; border-radius: 6px; background: #F4F4F5; color: #09090B; text-decoration: none; font-weight: 500">Admin</a>
+</nav>
+</div>
+
+</div>
+</header>
+
+<main style="max-width: 1440px; margin: 0 auto; padding: 24px 24px 48px; display: flex; flex-direction: column; gap: 20px">
+<div>
+<h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em">Admin</h1>
+<p style="margin: 6px 0 0; color: #71717A">For the operator. Clerks never see this page; their work happens on Check shipment.</p>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<nav aria-label="Admin sections" style="flex: 1 1 200px; max-width: 100%; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{sections}}" as="s" hint-placeholder-count="5">
+<button onClick="{{s.pick}}" aria-current="{{s.current}}" style="text-align: left; padding: 9px 12px; border: none; border-radius: 6px; font: inherit; font-weight: 500; min-height: 40px; background: {{s.bg}}; color: {{s.fg}}">{{s.label}}</button>
+</sc-for>
+</nav>
+
+<section style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+<sc-if value="{{showRules}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(0,0,0,0.04)">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><label for="floor" style="font-weight: 600">Auto-accept floor</label><span style="font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums">95</span></div>
+<input id="floor" type="range" min="0" max="100" value="95" style="width: 100%; margin-top: 12px; accent-color: #4F46E5">
+<p style="margin: 8px 0 0; font-size: 13px; color: #71717A; line-height: 1.55">Every auto-accept, by the ruling vote or the override, needs at least this confidence; below it the line goes to review. Set from the feature 026 threshold analysis.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(0,0,0,0.04)">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><label for="thr" style="font-weight: 600">Threshold when no ruling can vote</label><span style="font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums">85</span></div>
+<input id="thr" type="range" min="0" max="100" value="85" style="width: 100%; margin-top: 12px; accent-color: #4F46E5">
+<p style="margin: 8px 0 0; font-size: 13px; color: #71717A; line-height: 1.55">The higher of this and the floor applies. Changing it re-routes every unconfirmed line with no model call; clerk-confirmed lines are never touched.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; padding: 18px 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04)">
+<div><div style="font-weight: 600">Hybrid search</div><div style="font-size: 13px; color: #71717A; margin-top: 3px">BM25 keyword search plus vectors when finding similar rulings.</div></div>
+<button role="switch" aria-checked="{{hybridOn}}" aria-label="Hybrid search" onClick="{{toggleHybrid}}" style="width: 44px; height: 24px; border-radius: 99px; border: none; padding: 2px; background: {{switchBg}}; display: flex; justify-content: {{switchJustify}}"><span style="width: 20px; height: 20px; border-radius: 99px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2)"></span></button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showData}}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; padding: 18px 20px">
+<div style="font-size: 13px; color: #71717A">EBTI rulings</div>
+<div style="font-size: 26px; font-weight: 600; margin-top: 4px">123,531</div>
+<div style="font-size: 13px; color: #52525B; margin-top: 4px">95 chapters · full extract of 2026-11-18</div>
+<div style="display: inline-flex; margin-top: 10px; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 500; background: #F0FDF4; color: #15803D; border: 1px solid #BBF7D0">Fresh · warns after 45 days</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; padding: 18px 20px">
+<div style="font-size: 13px; color: #71717A">TARIC snapshot</div>
+<div style="font-size: 26px; font-weight: 600; margin-top: 4px">[date]</div>
+<div style="font-size: 13px; color: #52525B; margin-top: 4px">Measures, duties and requirements by origin</div>
+<div style="display: inline-flex; margin-top: 10px; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 500; background: #F4F4F5; color: #52525B; border: 1px solid #E4E4E7">Warns after 40 days</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; padding: 18px 20px">
+<div style="font-size: 13px; color: #71717A">Model</div>
+<div style="font-size: 18px; font-weight: 600; margin-top: 6px">google/gemini-3.8-flash</div>
+<div style="font-size: 13px; color: #52525B; margin-top: 4px">via OpenRouter · reasoning low</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px">
+<div><div style="font-size: 13px; color: #71717A">Knowledge base releases</div><div style="font-size: 13px; color: #52525B; margin-top: 6px; line-height: 1.5">Rebuilt by the refresh scripts and published as one release per kind.</div></div>
+<div><button disabled="{{ true }}" style="padding: 8px 14px; border-radius: 8px; border: 1px solid #E4E4E7; background: #FFFFFF; font: inherit; font-weight: 500; min-height: 38px">Refresh data (later)</button></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showCost}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="font-weight: 600">This shipment</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px">
+<sc-for list="{{shipmentStats}}" as="m" hint-placeholder-count="4">
+<div style="background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; padding: 14px 16px"><div style="font-size: 13px; color: #71717A">{{m.label}}</div><div style="font-size: 24px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums">{{m.value}}</div></div>
+</sc-for>
+</div>
+<div style="font-weight: 600">This session</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px">
+<sc-for list="{{sessionStats}}" as="m" hint-placeholder-count="2">
+<div style="background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; padding: 14px 16px"><div style="font-size: 13px; color: #71717A">{{m.label}}</div><div style="font-size: 24px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums">{{m.value}}</div></div>
+</sc-for>
+</div>
+<div style="font-size: 12px; color: #A1A1AA">Sample figures · costs at the price the endpoint charged</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showQuality}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
+<div><div style="font-weight: 600">Last evaluation · Gemini 3.8 Flash, floor 95</div><div style="font-size: 13px; color: #71717A; margin-top: 2px">Majority of 3 runs per line, family exclusion on</div></div>
+<button style="padding: 8px 14px; border-radius: 8px; border: 1px solid #E4E4E7; background: #FFFFFF; font: inherit; font-weight: 500; min-height: 38px">Export audit trail</button>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; overflow-x: auto">
+<table class="t" style="width: 100%; text-align: left">
+<thead><tr>
+<th scope="col" style="width: 34%; padding: 10px 14px; font-size: 12px; font-weight: 500; color: #71717A; background: #FAFAFA">Eval set</th>
+<th scope="col" style="width: 22%; padding: 10px 14px; font-size: 12px; font-weight: 500; color: #71717A; background: #FAFAFA">HS-6 right</th>
+<th scope="col" style="width: 22%; padding: 10px 14px; font-size: 12px; font-weight: 500; color: #71717A; background: #FAFAFA">Chapter right</th>
+<th scope="col" style="width: 22%; padding: 10px 14px; font-size: 12px; font-weight: 500; color: #71717A; background: #FAFAFA">Wrong auto-accepts</th>
+</tr></thead>
+<tbody>
+<tr><td style="padding: 11px 14px; font-weight: 500">120 rulings</td><td style="padding: 11px 14px; font-variant-numeric: tabular-nums">88 / 120</td><td style="padding: 11px 14px; font-variant-numeric: tabular-nums">101 / 120</td><td style="padding: 11px 14px; font-variant-numeric: tabular-nums">1</td></tr>
+<tr><td style="padding: 11px 14px; font-weight: 500">Coolant</td><td style="padding: 11px 14px; font-variant-numeric: tabular-nums">8 / 9</td><td style="padding: 11px 14px; color: #71717A">—</td><td style="padding: 11px 14px; font-variant-numeric: tabular-nums">0</td></tr>
+<tr><td style="padding: 11px 14px; font-weight: 500">Outside set</td><td style="padding: 11px 14px; font-variant-numeric: tabular-nums">12 / 14</td><td style="padding: 11px 14px; color: #71717A">—</td><td style="padding: 11px 14px; font-variant-numeric: tabular-nums">0</td></tr>
+</tbody>
+</table>
+</div>
+<div style="font-size: 12px; color: #A1A1AA">From docs/reports/026-rebaseline.md</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showAgent}}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; display: flex; flex-direction: column; min-height: 420px">
+<div style="padding: 18px 20px; flex: 1 1 auto; display: flex; flex-direction: column; gap: 12px">
+<div style="align-self: flex-start; max-width: 80%; padding: 10px 14px; border-radius: 16px; background: #F4F4F5; line-height: 1.55">Ask about any line, or paste the shipper's reply for the line open on the shipment page.</div>
+<div style="align-self: flex-end; max-width: 80%; padding: 10px 14px; border-radius: 16px; background: {{accent}}; color: #FFFFFF; line-height: 1.55">Why is line 2 in review?</div>
+<div style="align-self: flex-start; max-width: 80%; padding: 10px 14px; border-radius: 16px; background: #F4F4F5; line-height: 1.55">3 of the 5 nearest rulings point to 2710.19, but the model's confidence is 90, below the auto-accept floor of 95. A clerk confirms it.</div>
+</div>
+<div style="padding: 12px 14px; border-top: 1px solid #E4E4E7; display: flex; gap: 8px">
+<input aria-label="Message the agent" placeholder="Ask about a line…" style="flex: 1 1 auto; min-width: 0; padding: 9px 12px; border: 1px solid #E4E4E7; border-radius: 8px; font: inherit">
+<button style="padding: 8px 16px; border-radius: 8px; border: none; background: {{accent}}; color: #FFFFFF; font: inherit; font-weight: 500; min-height: 40px">Send</button>
+</div>
+</div>
+</sc-if>
+
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#4F46E5","options":["#4F46E5","#0B5D5B","#1D4ED8","#18181B"]},"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { section: 'rules', hybrid: true }; }
+  renderVals() {
+    const accent = this.props.accent ?? '#4F46E5';
+    const cur = this.state.section;
+    const sections = [['rules', 'Rules'], ['data', 'Data'], ['cost', 'Cost'], ['quality', 'Quality'], ['agent', 'Ask the agent']].map(([k, label]) => ({
+      label, current: cur === k ? 'page' : 'false', bg: cur === k ? '#F4F4F5' : 'transparent', fg: cur === k ? '#09090B' : '#52525B',
+      pick: () => this.setState({ section: k }) }));
+    const h = this.state.hybrid;
+    return {
+      accent, sections,
+      showRules: cur === 'rules', showData: cur === 'data', showCost: cur === 'cost', showQuality: cur === 'quality', showAgent: cur === 'agent',
+      hybridOn: h ? 'true' : 'false', switchBg: h ? '#18181B' : '#D4D4D8', switchJustify: h ? 'flex-end' : 'flex-start',
+      toggleHybrid: () => this.setState({ hybrid: !h }),
+      shipmentStats: [{ label: 'Tokens', value: '126,140' }, { label: 'Cost', value: '€0.10' }, { label: 'Lines', value: '7' }, { label: 'Check time', value: '148 s' }],
+      sessionStats: [{ label: 'Tokens', value: '412,880' }, { label: 'Cost', value: '€0.33' }]
+    };
+  }
+}
+</script>
+</body>
+</html>
