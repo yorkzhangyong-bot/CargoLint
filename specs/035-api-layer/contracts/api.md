@@ -54,7 +54,7 @@ API carries of its own"). `{…}` marks a value.
 | `GET /health` | none | `200 {"status": "ok", "model": "{chat_model}", "has_key": true, "snapshot_caption": "TARIC snapshot {date} · EBTI rulings {date}", "freshness_warning": "{text}" or null, "fetch_failures": {"taric": "{reason}"} or {}, "sessions": {n}}` | `get_settings`, `view.snapshot_caption`, `view.freshness_warning`, `kb.fetch_failures` |
 | `GET /openapi.json` | none | `200` the schema (`app.openapi()`) | one gated route; FastAPI's own schema route is off |
 | `POST /sessions` | none | `201 {"session_id": "{32 hex}"}` | the registry: `LineStore(backend={}, index=kb.index)` |
-| `GET /session` | the header | `200 {"session_id", "shipment": null or {"reference", "file_name" (the source's name or null), "origin", "threshold", "hybrid", "line_count", "created_at"}, "origin": "{kept}", "rules": {"threshold", "hybrid", "source": "shipment" \| "session"}, "status_line": "{view.status_line}", "job": null or the job view of §4, "queue": [{"job_id", "kind", "line_no" or null}], "cost": {"total_tokens", "cost_eur"}}` | `store.has_shipment`, `store.shipment`, `view.summary`, `view.status_line`, `view.current_rules`, the slot and queue |
+| `GET /session` | the header | `200 {"session_id", "shipment": null or {"reference", "file_name" (the source's name or null), "origin", "threshold", "hybrid", "line_count", "created_at"}, "origin": "{kept}", "rules": {"threshold", "hybrid", "source": "shipment" \| "session"}, "status_line": "{view.status_line}", "job": null or the job view of §4, "queue": [{"job_id", "kind", "line_no" or null}], "cost": {"total_tokens", "cost_eur"}}` (`cost` is the session's totals, the `session` object of `GET /session/cost`: the replaced shipments and the open one) | `store.has_shipment`, `store.shipment`, `view.summary`, `view.status_line`, `view.current_rules`, `view.cost_view`, the slot and queue |
 | `DELETE /session` | the header | `204` | the registry: the session leaves `check_waiting` if it waited; a running check ends on its own and the slot is handed on afterwards (§4) |
 
 ## 3. Starting a check
@@ -250,8 +250,10 @@ references.
   else null; `question` = `view.question(store, line, "en")`; `description` = `line.current.display_text`.
 - **block2**: `view.hs6_rows(store, line)` with `label` = `view.candidate_label(row)` and `reasoning_text` =
   `view.reasoning_text(rationale, notes, value)`; `preselected`, `held_code` = `view.preselect(store, line, "a_change"
-  if store.decided_code(line)[0] else "a_hs6", "hs6")`, `other_preselected` true when the pre-selection is
-  "Other HS-6 code…" (`view.OTHER`); `estimate_caption` = `view.ESTIMATE` (Principle III).
+  if store.decided_code(line)[0] else "a_hs6", "hs6")`, where `preselected` is the candidate's value, or null when
+  the pre-selection is "Other HS-6 code…" (`view.OTHER`, a typed code, held in `held_code`) or the line has no
+  candidate (the page opens on "Other HS-6 code…" then too); `other_preselected` true in both null cases;
+  `estimate_caption` = `view.ESTIMATE` (Principle III).
 - **block3**: `votes` = `view.vote_lines(vote, preselected)` when the line has a vote; `captions` =
   `view.rulings_captions(line, preselected)`; `explanation` = `view.explain_a(store, line, "a_hs6")[1]` when the
   status kind is `a_hs6`, else null. The candidates' precedents are in block 2.
