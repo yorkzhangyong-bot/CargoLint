@@ -798,7 +798,7 @@ to FR-035).
   assertion: the line checked and the job done with a cost at or under $0.03 plus at most one call's cost, or the
   guard's stop reported with the spend; `pytest -q` still collects nothing live (`addopts`) and the file passes the
   offline guard untouched (spec FR-035, SC-010, SC-011)
-- [ ] T051 [US6] **LIVE** (hard cap $0.03; estimate $0.0156, the single-line check measured on 2026-12-08: 21 s, 9
+- [X] T051 [US6] **LIVE** (hard cap $0.03; estimate $0.0156, the single-line check measured on 2026-12-08: 21 s, 9
   model calls; the author's approval of 2026-12-11): after T047 is green, ask the coordinator for the go-ahead with
   the command, the estimate and the cap, and run only after it: `env | cut -d= -f1 | grep -x OPENROUTER_API_KEY` (the
   key present, by name only), then `.venv/Scripts/python -m pytest -m live tests/live/test_api_smoke.py -s`; record

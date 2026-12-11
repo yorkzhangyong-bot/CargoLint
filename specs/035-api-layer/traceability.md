@@ -38,6 +38,10 @@ guard's test (tests/unit/test_cost_guard.py).
 - 035/SC-010: the offline suite and the checks spend nothing: `pytest -q` selects no live test (`addopts`
   deselects the `live` marker), the offline guard of tests/conftest.py fails any test that reaches OpenRouter instead
   of spending, and the API tests build the app with the harness's knowledge base, so the key is never read.
-- 035/SC-011: the live smoke's result (T051): recorded in the pull request's description after the run, with the
-  shipment's cost and the key's usage difference against the cap; offline, the guard's stop on both paths is
-  tests/unit/test_cost_guard.py.
+- 035/SC-011: the live smoke's result (T051), run once on 2026-12-11 after the coordinator's go-ahead: the typed line
+  checked through the API in 18 s (5 tools: check_description, classify_hs6, lookup_precedent, classify_cn8,
+  lookup_taric; route auto_accept, badge Ready, code 9617 00 00 00, the TARIC step run on the snapshot copy); the guard
+  stopped nothing: $0.0153 over 10 model calls at the price table's listed prices (the shipment's cost $0.0153, €0.0141),
+  the key's usage difference $0.0119 once it settled (OpenRouter charges below the listed price, backlog item 32), both
+  under the $0.03 cap and near the $0.0156 estimate; recorded in the pull request's description too. Offline, the
+  guard's stop on both paths is tests/unit/test_cost_guard.py.
