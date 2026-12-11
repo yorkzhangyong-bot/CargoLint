@@ -12,10 +12,11 @@ from pydantic import ValidationError
 from agent import agent, decisions
 from agent.schemas import Decision, DecisionRoute
 from agent.store import LockedError, UnknownCodeError
+from tools.apply_shipper_reply import MAX_REPLY_CHARS
 from api import views
 from api.auth import current_session
-from api.schemas import (AcceptAllResult, AcceptResult, AskRequest, AskResult, DecisionRequest, DecisionResult, LineDetail,
-                         LinesView)
+from api.schemas import (AcceptAllResult, AcceptResult, AskRequest, AskResult, DecisionRequest, DecisionResult, Deleted,
+                         LineDetail, LineJobStarted, LinesView, RecheckRequest, ReplyRequest)
 from api.sessions import Session, session_scope
 from ui import actions, jobs, view
 
@@ -192,3 +193,59 @@ def ask_shipper(request: Request, session: CurrentSession, line_no: int, body: A
         line = store.get_line(line_no)
         return {"line_no": line_no, "route": store.effective_route(line), "question": view.question(store, line, "en"),
                 "status": row_of(session, line_no)}
+
+
+# --------------------------------------------------------------------------- §8 updating
+WRITE_REPLY = "write the shipper's reply"
+REPLY_TOO_LONG = f"a reply is at most {MAX_REPLY_CHARS} characters"
+
+
+@router.post("/{line_no}/recheck", status_code=202, response_model=LineJobStarted)
+def recheck(request: Request, session: CurrentSession, line_no: int, body: RecheckRequest) -> dict:
+    registry = registry_of(request)
+    with session_scope(registry, session):
+        line_or_404(session, line_no)
+        uncovered_or_409(session, line_no)
+        zh, en = view.split_description(body.description)
+        problem = view.recheck_problem(zh, en)
+        if problem is not None:
+            raise HTTPException(status_code=400, detail=problem)
+        if session.slot_taken():
+            ref, state = registry.start_or_queue(session, ("recheck", line_no, zh, en))     # the edit waits as data
+        else:
+            try:
+                session.store.update_description(line_no, zh, en)
+            except (ValueError, KeyError) as exc:
+                reason = str(exc.args[0]) if isinstance(exc, KeyError) and exc.args else str(exc)
+                raise HTTPException(status_code=400, detail=f"Not re-checked: {reason}") from None
+            ref, state = registry.start_or_queue(session, ("job", jobs.Job(kind="recheck", message="", is_check=False, line_no=line_no)))
+        return {"job_id": ref, "state": state, "line_no": line_no}
+
+
+@router.post("/{line_no}/reply", status_code=202, response_model=LineJobStarted)
+def reply(request: Request, session: CurrentSession, line_no: int, body: ReplyRequest) -> dict:
+    text = body.text
+    if not text.strip():
+        raise HTTPException(status_code=400, detail=WRITE_REPLY)
+    if len(text) > MAX_REPLY_CHARS:
+        raise HTTPException(status_code=400, detail=REPLY_TOO_LONG)
+    registry = registry_of(request)
+    with session_scope(registry, session):
+        line_or_404(session, line_no)
+        if session.slot_taken():
+            raise HTTPException(status_code=409, detail=view.WAIT)                        # a reply is never queued
+        uncovered_or_409(session, line_no)
+        reply_ref = session.store.register_reply(text)
+        job = jobs.Job(kind="reply_line", message="", is_check=False, line_no=line_no, reply_ref=reply_ref, new_line_nos=[line_no])
+        ref, state = registry.start_or_queue(session, ("job", job))
+        return {"job_id": ref, "state": state, "line_no": line_no}
+
+
+@router.delete("/{line_no}", response_model=Deleted)
+def delete_line(request: Request, session: CurrentSession, line_no: int) -> dict:
+    registry = registry_of(request)
+    with session_scope(registry, session):
+        line_or_404(session, line_no)
+        uncovered_or_409(session, line_no)
+        line = session.store.delete_line(line_no)
+        return {"line_no": line_no, "deleted_at": line.deleted_at.isoformat()}

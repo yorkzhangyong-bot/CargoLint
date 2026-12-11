@@ -7,6 +7,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from agent.config import THRESHOLD_MAX, THRESHOLD_MIN
+
 
 # --------------------------------------------------------------------------- §2 sessions
 class Health(BaseModel):
@@ -390,3 +392,87 @@ class AskResult(BaseModel):
     route: str
     question: str | None = None
     status: LineRow
+
+
+# --------------------------------------------------------------------------- §8 updating
+class RecheckRequest(BaseModel):
+    description: str
+
+
+class ReplyRequest(BaseModel):
+    text: str
+
+
+class LineJobStarted(BaseModel):
+    job_id: str
+    state: str
+    line_no: int
+
+
+class Deleted(BaseModel):
+    line_no: int
+    deleted_at: str
+
+
+# --------------------------------------------------------------------------- §3, §9, §10 the shipment and admin
+class OriginRequest(BaseModel):
+    origin: str
+
+
+class OriginChanged(BaseModel):
+    origin: str
+    message: str
+
+
+class EmailView(BaseModel):
+    lang: str
+    subject: str
+    body: str
+    text: str
+    line_nos: list[int]
+
+
+class RulesRequest(BaseModel):
+    threshold: int | None = Field(default=None, ge=THRESHOLD_MIN, le=THRESHOLD_MAX)
+    hybrid: bool | None = None
+
+
+class ShipmentCost(BaseModel):
+    prompt_tokens: int
+    completion_tokens: int
+    total_tokens: int
+    cost_usd: float
+    cost_eur: float
+    calls: int
+    lines: int
+    seconds: float
+
+
+class SessionTotals(BaseModel):
+    total_tokens: int
+    cost_usd: float
+    cost_eur: float
+    calls: int
+
+
+class CostView(BaseModel):
+    shipment: ShipmentCost | None = None
+    session: SessionTotals
+
+
+class DataView(BaseModel):
+    rulings: str
+    taric: str
+    releases: str | None = None
+    model: str
+    knowledge_base: str
+    snapshot_caption: str
+    freshness_warning: str | None = None
+    fetch_failures: dict[str, str]
+
+
+class QualityView(BaseModel):
+    rows: list[dict[str, str]]
+    captions: list[str]
+    empty: str | None = None
+    history: str
