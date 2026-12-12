@@ -23,12 +23,16 @@ export function Rules() {
   const write = useSetRules()
   const writing = useIsMutating({ mutationKey: [...RULES_WRITE] }) > 0
   const [threshold, setThreshold] = useState<number | null>(null)
+  const [hybrid, setHybrid] = useState<boolean | null>(null)
   const error = sentenceOf(write.error)
 
   useEffect(() => {
-    // The API's value, after every read once no write is left; while the operator steps the slider and the writes run
-    // one after another, the slider keeps the step they are at.
-    if (rules && !writing) setThreshold(rules.threshold)
+    // The API's values, after every read once no write is left; while the operator steps the slider or flips the switch
+    // and the writes run one after another, each control keeps the value it is at.
+    if (rules && !writing) {
+      setThreshold(rules.threshold)
+      setHybrid(rules.hybrid)
+    }
   }, [rules, writing])
 
   if (!rules) return <div aria-busy="true" />
@@ -61,8 +65,12 @@ export function Rules() {
           <div id="hybrid-label" className="font-semibold">{HYBRID_TITLE}</div>
           <div className="mt-0.5 text-[13px] text-ink-3">{HYBRID_TEXT}</div>
         </div>
-        <Switch checked={rules.hybrid} aria-labelledby="hybrid-label" disabled={write.isPending}
-          onCheckedChange={(checked) => write.mutate({ hybrid: checked })} />
+        {/* Not disabled while a write runs either, like the slider (FR-038). */}
+        <Switch checked={hybrid ?? rules.hybrid} aria-labelledby="hybrid-label"
+          onCheckedChange={(checked) => {
+            setHybrid(checked)
+            write.mutate({ hybrid: checked })
+          }} />
       </div>
     </div>
   )

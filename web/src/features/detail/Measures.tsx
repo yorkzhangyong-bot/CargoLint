@@ -1,13 +1,17 @@
 // The shown subdivision's requirements, all its measures in their three groups as the API returns them, the link to EU
-// TARIC and the EZT-online link with the code to copy (spec FR-022; contracts/ui.md §4).
+// TARIC and the EZT-online link with the code to copy (spec FR-022; contracts/ui.md §4); a link only for a web address
+// (FR-036).
 import type { TaricBlock } from "@/api/types"
 import { ALL_MEASURES, EU_TARIC, EZT, MEASURE_COLS, MEASURE_GROUPS, NONE, requirements } from "@/lib/copy"
+import { webAddress } from "@/lib/links"
 
 const GROUPS = ["duties", "trade_defence", "requirements"] as const
 
 export function Measures({ taric, code }: { taric: TaricBlock; code: string | null }) {
   if (!code || !taric.measures[code]) return null
   const groups = taric.measures[code]
+  const euTaric = webAddress(taric.eu_taric_url[code])
+  const ezt = webAddress(taric.ezt_url)
   return (
     <div className="flex flex-col gap-2 text-[13px]">
       {taric.requirements_text[code] !== undefined && (
@@ -53,11 +57,13 @@ export function Measures({ taric, code }: { taric: TaricBlock; code: string | nu
         })}
       </details>
       <div className="flex flex-wrap items-center gap-3.5">
-        {taric.eu_taric_url[code] && (
-          <a data-testid="eu-taric" href={taric.eu_taric_url[code]} target="_blank" rel="noreferrer noopener"
+        {euTaric && (
+          <a data-testid="eu-taric" href={euTaric} target="_blank" rel="noreferrer noopener"
             className="rounded-sm underline underline-offset-2 focus-visible:shadow-focus focus-visible:outline-none">{EU_TARIC}</a>
         )}
-        <a data-testid="ezt" href={taric.ezt_url} target="_blank" rel="noreferrer noopener" className="rounded-sm underline underline-offset-2 focus-visible:shadow-focus focus-visible:outline-none">{EZT}</a>
+        {ezt && (
+          <a data-testid="ezt" href={ezt} target="_blank" rel="noreferrer noopener" className="rounded-sm underline underline-offset-2 focus-visible:shadow-focus focus-visible:outline-none">{EZT}</a>
+        )}
         {taric.ezt_code && <code className="select-all rounded bg-[#F4F4F5] px-1.5 py-0.5 font-mono text-xs">{taric.ezt_code}</code>}
       </div>
     </div>

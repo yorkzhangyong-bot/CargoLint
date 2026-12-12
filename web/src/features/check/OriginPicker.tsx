@@ -2,7 +2,7 @@
 // code alone; it opens on the open shipment's origin, else the session's kept one, and narrows as the clerk types. A
 // change goes to the API, which re-applies the tariff rules or keeps the origin for the next shipment; its message
 // shows as a short message, a refusal at the picker, which returns to the kept origin. A running job does not block it.
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useId, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import { useChangeOrigin } from "@/api/mutations"
@@ -24,6 +24,7 @@ export function OriginPicker({ session, snapshotCaption }: { session: SessionVie
   const [value, setValue] = useState<string | null>(kept)
   const change = useChangeOrigin()
   const error = sentenceOf(change.error)
+  const id = useId()                                             // each input tab has a picker of its own
 
   useEffect(() => setValue(kept), [kept])                        // the API's origin, after a change or a refusal
 
@@ -44,10 +45,10 @@ export function OriginPicker({ session, snapshotCaption }: { session: SessionVie
   return (
     <div data-testid="origin-picker" className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="origin-input" className="text-[13px] text-[#3F3F46]">{ORIGIN_LABEL}</label>
+        <label htmlFor={`${id}-input`} className="text-[13px] text-[#3F3F46]">{ORIGIN_LABEL}</label>
         <Combobox items={items} value={value} onValueChange={(code: string | null) => pick(code)}
           itemToStringLabel={(code: string) => originLabel(code)}>
-          <ComboboxInput id="origin-input" aria-label={ORIGIN_LABEL} aria-describedby="origin-help" triggerLabel={ORIGIN_OPTIONS}
+          <ComboboxInput id={`${id}-input`} aria-label={ORIGIN_LABEL} aria-describedby={`${id}-help`} triggerLabel={ORIGIN_OPTIONS}
             className="min-h-[38px] w-56 rounded-control border-[#A1A1AA] bg-white text-[13px]" />
           <ComboboxContent>
             <ComboboxEmpty>—</ComboboxEmpty>
@@ -59,7 +60,7 @@ export function OriginPicker({ session, snapshotCaption }: { session: SessionVie
           </ComboboxContent>
         </Combobox>
       </div>
-      <span id="origin-help" className="text-xs text-ink-3">{ORIGIN_HELP}</span>
+      <span id={`${id}-help`} className="text-xs text-ink-3">{ORIGIN_HELP}</span>
       <span data-testid="snapshot-caption" className="text-xs text-ink-3">{snapshotCaption}</span>
       {error && <span data-testid="origin-error" role="alert" className="text-[13px] text-danger">{error}</span>}
     </div>

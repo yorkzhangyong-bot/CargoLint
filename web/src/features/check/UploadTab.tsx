@@ -93,15 +93,18 @@ export function UploadTab({ session, snapshotCaption }: { session: SessionView; 
           <div className="min-w-0">
             <div className="font-medium">
               {DROP_ZONE.replace(BROWSE, "")}
-              <label htmlFor="upload-input" className={cn("cursor-pointer underline underline-offset-[3px]", taken && "cursor-not-allowed")}>
-                {BROWSE}
-              </label>
-              <input id="upload-input" data-testid="upload-input" type="file" className="sr-only" disabled={taken}
+              {/* the input comes first: its label, which follows it, shows the keyboard focus (FR-038) */}
+              <input id="upload-input" data-testid="upload-input" type="file" className="peer sr-only" disabled={taken}
                 onChange={(e) => {
                   const file = e.target.files?.[0]
                   if (file) wait({ kind: "file", file })
                   e.target.value = ""
                 }} />
+              <label htmlFor="upload-input"
+                className={cn("cursor-pointer rounded-sm underline underline-offset-[3px] peer-focus-visible:shadow-focus",
+                  taken && "cursor-not-allowed")}>
+                {BROWSE}
+              </label>
             </div>
             <div className="mt-0.5 text-[13px] text-ink-3">
               {name && <span data-testid="ready-to-check" className="break-words">{readyToCheck(name)} · </span>}
@@ -126,7 +129,7 @@ export function UploadTab({ session, snapshotCaption }: { session: SessionView; 
         <div data-testid="upload-error" role="alert" className="px-[18px] pb-3 text-[13px] text-danger break-words">{error}</div>
       )}
       {confirm && (
-        <ReplaceConfirm question={confirm.question} counts={confirm.counts}
+        <ReplaceConfirm question={confirm.question} counts={confirm.counts} pending={pending}
           onCancel={() => {
             setConfirm(null)
             checkAll.current?.focus()

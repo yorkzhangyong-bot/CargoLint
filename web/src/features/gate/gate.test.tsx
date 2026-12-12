@@ -7,15 +7,37 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { resetClient } from "@/api/client"
 import { createQueryClient, resetQueries } from "@/api/queries"
 import App from "@/App"
+import emailEn from "@/test/fixtures/email.en.json"
 import health from "@/test/fixtures/health.json"
 import linesEmpty from "@/test/fixtures/lines.empty.json"
+import linesSample from "@/test/fixtures/lines.sample.json"
 import origins from "@/test/fixtures/origins.json"
+import sessionChecked from "@/test/fixtures/session.checked.json"
 import sessionEmpty from "@/test/fixtures/session.empty.json"
-import { json, mockApi, type MockTable, sequence } from "@/test/mockApi"
+import { json, mockApi, type MockTable, type RecordedRequest, sequence } from "@/test/mockApi"
 
 export const FEATURE = "039"
 
 const opened = json({ session_id: "s".repeat(32) }, 201)
+const OLD = "o".repeat(32)
+const reviewNo = linesSample.lines.find((r) => r.kind === "a_hs6")!.line_no
+
+/** The checked sample in the tab's session OLD; a session the API opens later has no shipment. */
+function checkedTable(extra: MockTable = {}): MockTable {
+  const old = (r: RecordedRequest) => r.headers["x-cargolint-session"] === OLD
+  return table({
+    "GET /api/session": (r) => json(old(r) ? sessionChecked : sessionEmpty),
+    "GET /api/session/lines": (r) => json(old(r) ? linesSample : linesEmpty),
+    "GET /api/session/email": json(emailEn),
+    ...extra,
+  })
+}
+
+async function openRow(lineNo: number) {
+  const row = (await screen.findAllByTestId("line-row")).find((r) => r.getAttribute("data-line-no") === String(lineNo))!
+  await userEvent.click(within(row).getByRole("button"))
+  return row
+}
 
 function table(extra: MockTable = {}): MockTable {
   return {
@@ -100,6 +122,35 @@ describe("a read that failed while the API answers (FR-037)", () => {
     await act(() => client.invalidateQueries({ queryKey: ["session"] }))
     await waitFor(() => expect(screen.queryByTestId("request-failed")).toBeNull())
   })
+
+  it("shows a read the API refused with the API's reason in the box, and closes the panel the read was for", async () => {
+    sessionStorage.setItem("cargolint.session", OLD)
+    mockApi(checkedTable({ [`GET /api/session/lines/${reviewNo}`]: json({ detail: "boom inside" }, 500) }))
+    render(<App />)
+    const row = await openRow(reviewNo)
+    expect(await screen.findByTestId("request-failed")).toHaveTextContent("boom inside")
+    await waitFor(() => expect(screen.queryByTestId("detail-panel")).toBeNull())
+    expect(row).toHaveAttribute("aria-selected", "false")
+    expect(screen.queryByTestId("api-unreachable")).toBeNull()
+  })
+
+  it("never says that the shipment has no lines while its list is unread", async () => {
+    sessionStorage.setItem("cargolint.session", OLD)
+    mockApi(checkedTable({ "GET /api/session/lines": () => new Promise<never>(() => {}) }))
+    render(<App />)
+    expect(await screen.findByTestId("page-lead")).toHaveTextContent("Shipment ·")
+    expect(screen.queryByTestId("no-lines")).toBeNull()
+    expect(screen.queryByTestId("card-all")).toBeNull()
+  })
+
+  it("never says that the shipment has no lines when its list's read failed", async () => {
+    sessionStorage.setItem("cargolint.session", OLD)
+    mockApi(checkedTable({ "GET /api/session/lines": { status: 500, text: "Internal Server Error" } }))
+    render(<App />)
+    expect(await screen.findByTestId("request-failed")).toHaveTextContent("The request failed: the API answered 500.")
+    expect(screen.getByTestId("page-lead")).toHaveTextContent("Shipment ·")
+    expect(screen.queryByTestId("no-lines")).toBeNull()
+  })
 })
 
 describe("the lost session and the knowledge base's notices (FR-004, FR-005)", () => {
@@ -114,6 +165,23 @@ describe("the lost session and the knowledge base's notices (FR-004, FR-005)", (
     expect(lost).toHaveTextContent("The session was lost because the API was restarted.")
     await userEvent.click(within(lost).getByRole("button", { name: "Dismiss" }))
     expect(screen.queryByTestId("session-lost")).toBeNull()
+  })
+
+  it("starts empty with the new session when a read finds the session lost, the open line closed, with no reload", async () => {
+    sessionStorage.setItem("cargolint.session", OLD)
+    const mock = mockApi(checkedTable({
+      [`GET /api/session/lines/${reviewNo}`]: (r) => (r.headers["x-cargolint-session"] === OLD
+        ? json({ detail: "session not found" }, 404) : json({ detail: `line ${reviewNo} not found` }, 404)),
+    }))
+    render(<App />)
+    await openRow(reviewNo)
+    expect(await screen.findByTestId("session-lost")).toBeInTheDocument()
+    expect(await screen.findByTestId("empty-state")).toBeInTheDocument()
+    expect(screen.queryAllByTestId("line-row")).toHaveLength(0)
+    expect(screen.queryByTestId("detail-panel")).toBeNull()
+    expect(screen.queryByTestId("request-failed")).toBeNull()
+    expect(sessionStorage.getItem("cargolint.session")).toBe("s".repeat(32))
+    expect(mock.calls("POST /api/sessions")).toHaveLength(1)
   })
 
   it("shows the freshness warning and each release that could not be fetched", async () => {

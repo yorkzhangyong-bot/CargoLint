@@ -1,7 +1,8 @@
 // The detail panel beside the table (spec FR-016 to FR-025; contracts/ui.md §4): a head that stays, a body that
 // scrolls, a foot that stays. The panel reads the line's detail for the clerk's unsent pick; every value, mark,
 // pre-selection and availability is the API's answer. A line a job covers has its controls disabled with the API's
-// reason; a checking line shows the shimmer in place of the blocks.
+// reason; a checking line shows the shimmer in place of the blocks. When the line's read failed and no answer is held,
+// the panel asks to be closed: the box under the header shows the failure.
 import { useEffect, useState } from "react"
 
 import { slotTaken, useDetail } from "@/api/queries"
@@ -27,21 +28,27 @@ function jump(event: React.MouseEvent, id: string) {
   document.getElementById(id)?.scrollIntoView?.({ block: "start", behavior: "smooth" })
 }
 
-export function DetailPanel({ lineNo, lineCount, session, snapshotCaption, onRow, onDeleted }: {
+export function DetailPanel({ lineNo, lineCount, session, snapshotCaption, onRow, onDeleted, onFailed }: {
   lineNo: number
   lineCount: number
   session: SessionView
   snapshotCaption: string
   onRow?: (override: RowOverride | null) => void
   onDeleted?: (lineNo: number) => void
+  onFailed?: () => void
 }) {
   const [version, setVersion] = useState<number | null>(null)
   const pickApi: PickApi = usePick(lineNo, version)
-  const detail = useDetail(lineNo, pickApi.pick).data
+  const read = useDetail(lineNo, pickApi.pick)
+  const detail = read.data
 
   useEffect(() => {
     if (detail && detail.line_no === lineNo) setVersion(detail.version_no)
   }, [detail, lineNo])
+
+  useEffect(() => {
+    if (read.isError && read.data === undefined) onFailed?.()
+  }, [read.isError, read.data, onFailed])
 
   useEffect(() => {
     onRow?.(detail && detail.line_no === lineNo
@@ -97,8 +104,8 @@ export function DetailPanel({ lineNo, lineCount, session, snapshotCaption, onRow
           </div>
         ) : (
           <>
-            <Block1 key={`${detail.line_no}-${detail.version_no}`} detail={detail} covered={covered} slotTaken={slotTaken(session)} />
-            <Block2 key={`${detail.line_no}-${detail.version_no}`} detail={detail} selected={selected} pickApi={pickApi}
+            <Block1 key={`b1-${detail.line_no}-${detail.version_no}`} detail={detail} covered={covered} slotTaken={slotTaken(session)} />
+            <Block2 key={`b2-${detail.line_no}-${detail.version_no}`} detail={detail} selected={selected} pickApi={pickApi}
               disabled={covered} />
             <Block3 detail={detail} />
             <Block4 detail={detail} chosen={chosen} pickApi={pickApi} disabled={covered} />
@@ -106,7 +113,8 @@ export function DetailPanel({ lineNo, lineCount, session, snapshotCaption, onRow
         )}
       </div>
       <div className="mt-auto border-t border-line-soft px-[18px] py-3.5">
-        <Actions detail={detail} selected={selected} chosen={chosen} pickApi={pickApi} disabled={covered}>
+        <Actions detail={detail} selected={selected} chosen={chosen} pickApi={pickApi} disabled={covered}
+          waiting={pickApi.typing || read.isPlaceholderData}>
           <DeleteConfirm key={detail.line_no} lineNo={detail.line_no} disabled={covered} onDeleted={onDeleted} />
         </Actions>
       </div>

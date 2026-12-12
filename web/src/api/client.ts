@@ -241,6 +241,10 @@ export async function download(path: string): Promise<{ name: string; blob: Blob
   return { name: fileNameOf(response.headers.get("content-disposition")), blob: await response.blob() }
 }
 
+/** How long a download's temporary address lives after the click: a browser may abort a download whose address is freed
+ * at once (Firefox and Safari have done so), and the file is small. */
+const REVOKE_AFTER_MS = 40_000
+
 /** Saves a downloaded file under its name through a temporary object address; the name is never markup. */
 export function saveFile(name: string, blob: Blob): void {
   const url = URL.createObjectURL(blob)
@@ -250,5 +254,5 @@ export function saveFile(name: string, blob: Blob): void {
   document.body.appendChild(link)
   link.click()
   link.remove()
-  URL.revokeObjectURL(url)
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS)
 }

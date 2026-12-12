@@ -2,8 +2,9 @@
 // count cards, then the progress row above the table, the detail panel beside them and the email card under the table,
 // as the design reference lays them out; before any line exists, the progress row and the empty state. The open line
 // is the screen's own state; a single typed line opens by itself when its check ends, and the panel closes when its
-// line is gone.
-import { useEffect, useState } from "react"
+// line is gone or its read failed (the box under the header says why). The table, the cards and the email card wait
+// for the list.
+import { useCallback, useEffect, useState } from "react"
 
 import { shell, slotTaken, useConnection, useHealth, useLines, useSession } from "@/api/queries"
 
@@ -42,6 +43,8 @@ export function CheckScreen() {
     setOpenLine(order[at + 1] ?? order[at - 1] ?? null)
   }
 
+  const closeLine = useCallback(() => setOpenLine(null), [])
+
   if (!session) return <div data-testid="check-screen" />
   const caption = health?.kind === "open" ? health.health.snapshot_caption : ""
   const rows = lines?.lines ?? []
@@ -62,12 +65,12 @@ export function CheckScreen() {
           <div className="flex flex-wrap items-start gap-6">
             <section className="flex min-w-0 flex-[999_1_460px] flex-col gap-3">
               <Progress session={session} lines={lines} />
-              <LineTable rows={rows} origin={origin} openLine={openLine} onOpen={setOpenLine} override={override} />
+              {lines && <LineTable rows={rows} origin={origin} openLine={openLine} onOpen={setOpenLine} override={override} />}
               {lines && <EmailCard lines={lines} />}
             </section>
             {openLine !== null && lines && (
-              <DetailPanel lineNo={openLine} lineCount={lines.summary.lines} session={session} snapshotCaption={caption}
-                onRow={setOverride} onDeleted={moveOn} />
+              <DetailPanel key={openLine} lineNo={openLine} lineCount={lines.summary.lines} session={session}
+                snapshotCaption={caption} onRow={setOverride} onDeleted={moveOn} onFailed={closeLine} />
             )}
           </div>
         </div>

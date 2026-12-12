@@ -1,14 +1,19 @@
 // The detail panel's head, summary, jump links and foot (tasks T046; contracts/ui.md §4; spec FR-016 to FR-018,
 // FR-025): every value from the API's detail; no summary on a line that asks the shipper or is being checked; a
 // checking line shows the shimmer and its status text.
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
 import type { LineDetail, SessionView } from "@/api/types"
+import { CheckScreen } from "@/features/check/CheckScreen"
 import ics2 from "@/test/fixtures/detail.ics2_term.json"
 import pending from "@/test/fixtures/detail.pending.json"
 import review from "@/test/fixtures/detail.review.json"
+import taricTwo from "@/test/fixtures/detail.taric_two.json"
+import emailEn from "@/test/fixtures/email.en.json"
+import linesSample from "@/test/fixtures/lines.sample.json"
+import origins from "@/test/fixtures/origins.json"
 import sessionChecked from "@/test/fixtures/session.checked.json"
 import { json } from "@/test/mockApi"
 import { renderWithApi } from "@/test/render"
@@ -71,11 +76,44 @@ describe("the summary, the jump links and the foot (FR-017, FR-018)", () => {
     expect(screen.getByTestId("block-1")).toBeInTheDocument()
   })
 
+  it("renders its blocks with a key of their own each, with no warning from React", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      renderPanel(review as LineDetail)
+      await screen.findByTestId("block-2")
+      expect(errors.mock.calls.map((call) => String(call[0])).filter((m) => m.includes("same key"))).toEqual([])
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
   it("shows the shimmer and the status text in place of the blocks on a checking line, and no summary", async () => {
     renderPanel(pending as LineDetail)
     const checking = await screen.findByTestId("detail-checking")
     expect(checking).toHaveTextContent(pending.status.status_text)
     expect(screen.queryByTestId("summary")).toBeNull()
     expect(screen.queryByTestId("block-2")).toBeNull()
+  })
+})
+
+describe("another line opened (data-model.md §3)", () => {
+  it("drops the pick: the next line's first read names no pick of the line before", async () => {
+    const reviewNo = linesSample.lines.find((r) => r.kind === "a_hs6")!.line_no
+    const taricNo = linesSample.lines.find((r) => r.kind === "b")!.line_no
+    const { mock } = renderWithApi(<CheckScreen />, {
+      "GET /api/session": json(sessionChecked),
+      "GET /api/session/lines": json(linesSample),
+      "GET /api/origins": json(origins),
+      "GET /api/session/email": json(emailEn),
+      [`GET /api/session/lines/${reviewNo}`]: json({ ...review, line_no: reviewNo }),
+      [`GET /api/session/lines/${taricNo}`]: json({ ...taricTwo, line_no: taricNo }),
+    })
+    const rowOf = async (n: number) => (await screen.findAllByTestId("line-row")).find((r) => r.getAttribute("data-line-no") === String(n))!
+    await userEvent.click(within(await rowOf(reviewNo)).getByRole("button"))
+    await userEvent.click(within(await screen.findByTestId("other-code")).getByRole("radio"))
+    await waitFor(() => expect(mock.calls(`GET /api/session/lines/${reviewNo}`).at(-1)?.query).toEqual({ hs6: "" }))
+    await userEvent.click(within(await rowOf(taricNo)).getByRole("button"))
+    await waitFor(() => expect(mock.calls(`GET /api/session/lines/${taricNo}`).length).toBeGreaterThan(0))
+    expect(mock.calls(`GET /api/session/lines/${taricNo}`)[0].query).toEqual({})
   })
 })

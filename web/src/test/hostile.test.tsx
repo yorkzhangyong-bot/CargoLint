@@ -1,7 +1,8 @@
 // Untrusted text as text (tasks T056; spec FR-036, SC-006): descriptions, a file name, a reply's fields, a need, a status
 // text, reasons, a question, an email, a refusal's detail, a job's error, a step's summary and a queue text holding
 // markup, a script and Markdown show as that text in the table, the tooltip, the panel, the progress row, the queue,
-// the confirm, the email card and the boxes; no element is created from them.
+// the confirm, the email card, the boxes and the Admin screen's data and evaluation; no element is created from them,
+// and an address from an answer becomes a link only when it is a web address.
 import { QueryClientProvider } from "@tanstack/react-query"
 import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -9,6 +10,8 @@ import { describe, expect, it } from "vitest"
 
 import { createQueryClient, shell } from "@/api/queries"
 import type { LineDetail, LinesView, SessionView } from "@/api/types"
+import { Data } from "@/features/admin/Data"
+import { Quality } from "@/features/admin/Quality"
 import { EmailCard } from "@/features/check/EmailCard"
 import { InputCard } from "@/features/check/InputCard"
 import { LineTable } from "@/features/check/LineTable"
@@ -17,6 +20,8 @@ import { Progress } from "@/features/check/Progress"
 import { ReplaceConfirm } from "@/features/check/ReplaceConfirm"
 import { DetailPanel } from "@/features/detail/DetailPanel"
 import ics2 from "@/test/fixtures/detail.ics2_term.json"
+import taricTwo from "@/test/fixtures/detail.taric_two.json"
+import dataView from "@/test/fixtures/data.json"
 import emailEn from "@/test/fixtures/email.en.json"
 import linesSample from "@/test/fixtures/lines.sample.json"
 import origins from "@/test/fixtures/origins.json"
@@ -78,6 +83,25 @@ describe("hostile text in the panel (FR-036, SC-006)", () => {
   })
 })
 
+describe("hostile links in the panel (FR-036, SC-006)", () => {
+  it("shows the ruling's, the EU TARIC and the EZT-online link only for a web address", async () => {
+    const bad = "javascript:window.__pwned=1"
+    const t = taricTwo as LineDetail
+    const taric = t.block4.taric!
+    const hostile = { ...t,
+      block2: { ...t.block2, candidates: t.block2.candidates.map((c) => ({ ...c, precedent: c.precedent && { ...c.precedent, url: bad } })) },
+      block4: { ...t.block4, taric: { ...taric, eu_taric_url: Object.fromEntries(Object.keys(taric.eu_taric_url).map((k) => [k, bad])),
+        ezt_url: bad } } }
+    const { container } = renderWithApi(<DetailPanel lineNo={t.line_no} lineCount={12} session={checked} snapshotCaption="" />,
+      { [`GET /api/session/lines/${t.line_no}`]: json(hostile) })
+    expect((await screen.findAllByTestId("precedent")).length).toBeGreaterThan(0)
+    expect(screen.getByTestId("measures")).toBeInTheDocument()
+    noElementFromText(container)
+    expect([...container.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")).filter((h) => !h!.startsWith("#")))
+      .toEqual([])
+  })
+})
+
 describe("hostile text in the progress row, the queue, the boxes, the confirm and the email (FR-036, SC-006)", () => {
   it("shows a job's label, a step's summary, a queue text and a job's error as text", async () => {
     const running = sessionRunning as SessionView
@@ -121,5 +145,25 @@ describe("hostile text in the progress row, the queue, the boxes, the confirm an
     })
     await waitFor(() => expect(screen.getByTestId("email-text")).toHaveTextContent(HOSTILE))
     noElementFromText(container)
+  })
+})
+
+describe("hostile text on the Admin screen (FR-036, SC-006)", () => {
+  it("shows the data statements, a release's failure, the evaluation rows, the captions and the history as text", async () => {
+    const data = { ...dataView, rulings: HOSTILE, taric: HOSTILE, releases: HOSTILE, model: HOSTILE, knowledge_base: HOSTILE,
+      freshness_warning: HOSTILE, fetch_failures: { taric: HOSTILE } }
+    const first = renderWithApi(<Data />, { "GET /api/admin/data": json(data) })
+    await waitFor(() => expect(screen.getAllByTestId("data-card")).toHaveLength(5))
+    for (const card of screen.getAllByTestId("data-card")) expect(card.textContent).toContain(HOSTILE)
+    expect(screen.getByTestId("data-warning")).toHaveTextContent(HOSTILE)
+    expect(screen.getByTestId("data-failure")).toHaveTextContent(HOSTILE)
+    noElementFromText(first.container)
+    first.unmount()
+    const quality = { rows: [{ [HOSTILE]: HOSTILE }], captions: [HOSTILE], empty: null, history: HOSTILE }
+    const second = renderWithApi(<Quality />, { "GET /api/admin/quality": json(quality), "GET /api/session": json(checked) })
+    const table = await screen.findByTestId("quality-table")
+    expect(table.textContent?.split(HOSTILE).length).toBe(3)                  // the column's name and its value
+    expect(second.container.textContent?.split(HOSTILE).length).toBe(5)       // and the caption and the history
+    noElementFromText(second.container)
   })
 })

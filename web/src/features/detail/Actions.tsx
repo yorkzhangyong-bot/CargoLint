@@ -1,7 +1,9 @@
 // "Accept" and "Ask shipper" at the panel's foot (spec FR-023, FR-025, FR-037; contracts/ui.md §4). Their labels, their
 // availability and their reasons are the API's answer for the clerk's pick. "Accept" sends what `accept_action` names;
-// "Ask shipper" sends the level the pick stands at, read from the answer. A refusal shows as "Not confirmed: {reason}",
-// a request that failed shows the front end's sentence by itself; the reads that follow a write run either way.
+// "Ask shipper" sends the level the pick stands at, read from the answer. While a typed code has not reached the pick or
+// the answer shown is still the one for the previous pick (`waiting`), neither button can be pressed, so a click never
+// sends another code than the field holds. A refusal shows as "Not confirmed: {reason}", a request that failed shows
+// the front end's sentence by itself; the reads that follow a write run either way.
 import { type ReactNode, useState } from "react"
 
 import { useAccept, useAskShipper, useDecide } from "@/api/mutations"
@@ -14,12 +16,13 @@ import type { PickApi } from "./usePick"
 
 const KNOWN = new Set(["decide_hs6", "confirm_cn8", "confirm_taric10", "accept_ready"])
 
-export function Actions({ detail, selected, chosen, pickApi, disabled, children }: {
+export function Actions({ detail, selected, chosen, pickApi, disabled, waiting = false, children }: {
   detail: LineDetail
   selected: string | null
   chosen: string | null
   pickApi: PickApi
   disabled: boolean
+  waiting?: boolean
   children?: ReactNode
 }) {
   const a = detail.actions
@@ -28,7 +31,7 @@ export function Actions({ detail, selected, chosen, pickApi, disabled, children 
   const accept = useAccept()
   const ask = useAskShipper()
   const [outcome, setOutcome] = useState<string | null>(null)
-  const busy = decide.isPending || accept.isPending || ask.isPending
+  const busy = decide.isPending || accept.isPending || ask.isPending || waiting
   const unknown = a.accept_action !== null && !KNOWN.has(a.accept_action)
   const d = detail.decided
   const code = a.accept_action === "decide_hs6" ? selected

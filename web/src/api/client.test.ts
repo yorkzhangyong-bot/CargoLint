@@ -1,12 +1,12 @@
 // The one request function (tasks T029; data-model.md §1, §5; research R-01, R-03): the address, the two headers, the
 // session reference in the tab's storage, the three errors, the lost session, the two cases of "no answer" that
 // /api/health decides between, and the download with its file name.
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import health from "@/test/fixtures/health.json"
 import { json, mockApi, type ReplySpec, sequence } from "@/test/mockApi"
 
-import { ApiError, ApiUnreachable, RequestFailed, api, download, onSessionLost, resetClient, setPassword } from "./client"
+import { ApiError, ApiUnreachable, RequestFailed, api, download, onSessionLost, resetClient, saveFile, setPassword } from "./client"
 
 export const FEATURE = "039"
 
@@ -175,5 +175,26 @@ describe("downloads (FR-028)", () => {
     expect(csv.name).toBe("cargolint_测试.csv")
     expect(Array.from(new Uint8Array(await csv.blob.arrayBuffer()))).toEqual(Array.from(bytes))
     expect((await download("/session/audit.csv")).name).toBe("audit.csv")
+  })
+
+  it("saves under the name and frees the file's temporary address only after the download had time to start", () => {
+    vi.useFakeTimers()
+    URL.createObjectURL = vi.fn(() => "blob:csv")
+    const revoke = vi.fn()
+    URL.revokeObjectURL = revoke
+    const names: string[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download)
+    })
+    try {
+      saveFile("cargolint_测试.csv", new Blob(["x"]))
+      expect(names).toEqual(["cargolint_测试.csv"])
+      vi.advanceTimersByTime(1000)
+      expect(revoke).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(60_000)
+      expect(revoke).toHaveBeenCalledWith("blob:csv")
+    } finally {
+      click.mockRestore()
+    }
   })
 })

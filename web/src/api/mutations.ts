@@ -31,7 +31,7 @@ async function invalidate(client: QueryClient, keys: Keys): Promise<void> {
   await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })))
 }
 
-function useAction<V, R>(call: (vars: V) => Promise<R>, reads: (vars: V) => Keys,
+function useAction<V, R>(call: (vars: V) => Promise<R>, reads: (vars: V, failed: boolean) => Keys,
   options?: Pick<UseMutationOptions<R, Error, V>, "mutationKey" | "scope">) {
   const client = useQueryClient()
   return useMutation<R, Error, V>({
@@ -42,7 +42,7 @@ function useAction<V, R>(call: (vars: V) => Promise<R>, reads: (vars: V) => Keys
       trackJob(jobId)
       return result
     },
-    onSettled: (_result, _error, vars) => invalidate(client, reads(vars)),
+    onSettled: (_result, error, vars) => invalidate(client, reads(vars, error !== null)),
   })
 }
 
@@ -137,7 +137,8 @@ export function useReply() {
 export function useDeleteLine() {
   return useAction(
     (vars: { lineNo: number }) => api<Deleted>(`/session/lines/${vars.lineNo}`, { method: "DELETE" }),
-    (vars) => [...lineReads(vars.lineNo), ["email"]],
+    // a deleted line is not read again: it is gone, and the panel moves on
+    (vars, failed) => (failed ? [...lineReads(vars.lineNo), ["email"]] : [...SESSION_READS, ["email"]]),
   )
 }
 

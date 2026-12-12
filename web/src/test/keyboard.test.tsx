@@ -110,4 +110,15 @@ describe("the keyboard alone (FR-038)", () => {
     }
     for (const chip of screen.getAllByTestId("status-chip")) expect(chip.textContent?.trim()).not.toBe("")
   })
+
+  it("shows the focus of the visually hidden file input on its label, which follows it (FR-038)", async () => {
+    keyboardApi()
+    render(<App />)
+    const file = await screen.findByTestId("upload-input")
+    const label = document.querySelector(`label[for="${file.id}"]`)!
+    expect(file).toHaveAccessibleName("browse files")
+    expect(file.classList.contains("peer")).toBe(true)
+    expect(file.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()  // a peer style needs it
+    expect(label.className).toMatch(/peer-focus-visible:shadow-focus/)
+  })
 })

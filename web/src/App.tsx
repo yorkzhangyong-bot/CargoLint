@@ -43,6 +43,7 @@ function Header({ screen }: { screen: Screen }) {
 function Ready({ screen }: { screen: Screen }) {
   useJobWatcher()
   const health = useHealth().data
+  const { sessionNo } = useConnection()
   return (
     <>
       <Header screen={screen} />
@@ -50,7 +51,8 @@ function Ready({ screen }: { screen: Screen }) {
         <SessionLost />
         <FailedRequest />
         {screen === "check" && health?.kind === "open" && <KbNotices health={health.health} />}
-        {screen === "admin" ? <AdminScreen /> : <CheckScreen />}
+        {/* a new session in place of a lost one starts the screen over: no line open, nothing kept of the lost one */}
+        {screen === "admin" ? <AdminScreen /> : <CheckScreen key={sessionNo} />}
       </main>
     </>
   )

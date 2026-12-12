@@ -12,9 +12,9 @@ import {
 } from "@tanstack/react-query"
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 
-import { requestFailed } from "@/lib/copy"
+import { sentenceOf } from "@/lib/errors"
 
-import { ApiError, ApiUnreachable, RequestFailed, api, onSessionLost } from "./client"
+import { ApiError, ApiUnreachable, api, onSessionLost } from "./client"
 import type {
   CostView,
   DataView,
@@ -37,12 +37,15 @@ export const TYPED_DELAY_MS = 300
 export interface Connection {
   unreachable: boolean
   sessionLost: boolean
+  sessionNo: number // 0 at the start, one more each time a new session replaces a lost one
   failedRead: { key: string; sentence: string } | null
   jobErrors: string[]
   openLine: number | null
 }
 
-const initial: Connection = { unreachable: false, sessionLost: false, failedRead: null, jobErrors: [], openLine: null }
+const initial: Connection = {
+  unreachable: false, sessionLost: false, sessionNo: 0, failedRead: null, jobErrors: [], openLine: null,
+}
 let connection: Connection = initial
 const subscribers = new Set<() => void>()
 
@@ -87,10 +90,12 @@ export function createQueryClient(): QueryClient {
       onError: (error, query) => {
         if (error instanceof ApiUnreachable) {
           update({ unreachable: true })
-        } else if (error instanceof RequestFailed) {
-          update({ failedRead: { key: query.queryHash, sentence: requestFailed(error.status) } })
-        } else if (error instanceof ApiError && error.status === 401 && !isHealth(query)) {
-          void client.invalidateQueries({ queryKey: ["health"] })       // the gate was set: the password is asked
+        } else if (error instanceof ApiError && error.status === 401) {
+          if (!isHealth(query)) void client.invalidateQueries({ queryKey: ["health"] })   // the gate was set: the password is asked
+        } else {
+          // a read the API refused, with its reason, or one that failed while the API answers: the box under the header
+          const sentence = sentenceOf(error)
+          if (sentence !== null) update({ failedRead: { key: query.queryHash, sentence } })
         }
       },
       onSuccess: (data, query) => {
@@ -121,7 +126,14 @@ export function createQueryClient(): QueryClient {
       mutations: { retry: false },
     },
   })
-  onSessionLost(() => update({ sessionLost: true }))
+  onSessionLost(() => {
+    // A new session replaced the lost one (spec FR-004): nothing read for the lost session stays, no job of it is
+    // tracked, and the screens read again for the new session, so the Check shipment screen starts empty.
+    tracked.clear()
+    awaitingEnd = false
+    client.removeQueries({ predicate: (q) => !isHealth(q) })
+    update({ sessionLost: true, sessionNo: connection.sessionNo + 1 })
+  })
   return client
 }
 
@@ -204,7 +216,8 @@ export function useDetail(lineNo: number | null, pick: Pick) {
 }
 
 /** The pick and its rules (data-model.md §3): another HS-6 clears the level and the pick; opening or closing a level
- * clears the pick; a typed code reaches the pick 300 ms after the last keystroke; a new line or version drops it. */
+ * clears the pick; a typed code reaches the pick 300 ms after the last keystroke; a new line or version drops it.
+ * `typing` holds while the field holds a code that has not reached the pick yet. */
 export function usePick(lineNo: number | null, versionNo: number | null) {
   const [pick, setPick] = useState<Pick>({})
   const [typed, setTyped] = useState<string | null>(null)
@@ -237,7 +250,8 @@ export function usePick(lineNo: number | null, versionNo: number | null) {
     setTyped(null)
     setPick({})
   }, [])
-  return { pick, typed, selectHs6, typeHs6, openLevel, choose, reset }
+  const typing = typed !== null && typed !== pick.hs6
+  return { pick, typed, typing, selectHs6, typeHs6, openLevel, choose, reset }
 }
 
 // --------------------------------------------------------------------------- the jobs the client started
@@ -293,7 +307,8 @@ export function useOrigins() {
   return useQuery<Origins>({ queryKey: ["origins"], queryFn: () => api<Origins>("/origins"), enabled: ready, staleTime: Infinity })
 }
 
-/** The email draft, read again when the list changes while a line asks the shipper. */
+/** The email draft, read again when the list changes while a line asks the shipper. While the next draft loads, the
+ * previous one of the same language stays; a draft of the other language never stands in for it. */
 export function useEmail(lang: string, lines: LinesView | undefined) {
   const ready = useReady()
   const asking = (lines?.summary.ask ?? 0) > 0
@@ -305,7 +320,7 @@ export function useEmail(lang: string, lines: LinesView | undefined) {
     queryKey: ["email", lang, signature],
     queryFn: () => api<EmailView>("/session/email", { query: { lang } }),
     enabled: ready && asking,
-    placeholderData: (previous) => previous,
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === lang ? previous : undefined),
   })
 }
 

@@ -80,7 +80,21 @@ describe("the goods description tab (FR-007)", () => {
     expect(screen.getByTestId("notice-line")).toHaveTextContent(
       "Describe the goods only: no names, prices or customer details. The text is sent to an AI model. The results are suggestions, not customs advice.")
     await userEvent.click(screen.getByTestId("tab-upload"))
-    expect(screen.queryByTestId("notice-line")).toBeNull()
+    expect(screen.getByTestId("notice-line")).not.toBeVisible()
+  })
+
+  it("empties the box after a 202 only while it holds the text it sent: what was typed meanwhile stays", async () => {
+    let release: () => void = () => {}
+    renderCard(empty, {
+      "POST /api/session/checks/text": () => new Promise((done) => { release = () => done(started) }),
+    })
+    const box = screen.getByTestId("goods-box")
+    await userEvent.type(box, "Wooden chopsticks")
+    await userEvent.click(screen.getByTestId("check-lines"))
+    await userEvent.type(box, "{Enter}Ceramic mugs")
+    release()
+    await waitFor(() => expect(screen.getByTestId("check-lines")).toBeEnabled())
+    expect(box).toHaveValue("Wooden chopsticks\nCeramic mugs")
   })
 
   it("shows the front end's sentences for a 413 and for a request that failed, and keeps the text", async () => {
@@ -93,6 +107,28 @@ describe("the goods description tab (FR-007)", () => {
     await waitFor(() => expect(screen.getByTestId("goods-error")).toHaveTextContent(
       "The request failed: the API answered 500. Its terminal shows the error."))
     expect(screen.getByTestId("goods-box")).toHaveValue("Wooden chopsticks")
+  })
+})
+
+describe("the two tabs (FR-007, FR-008)", () => {
+  it("keeps the typed descriptions and the waiting file while the other tab shows", async () => {
+    renderCard(empty)
+    await userEvent.type(screen.getByTestId("goods-box"), "Wooden chopsticks{Enter}Ceramic mugs")
+    await userEvent.click(screen.getByTestId("tab-upload"))
+    await userEvent.click(screen.getByTestId("load-sample"))
+    expect(screen.getByTestId("ready-to-check")).toHaveTextContent("Ready to check: sample_packing_list.xlsx")
+    await userEvent.click(screen.getByTestId("tab-goods"))
+    expect(screen.getByTestId("goods-box")).toBeVisible()
+    expect(screen.getByTestId("goods-box")).toHaveValue("Wooden chopsticks\nCeramic mugs")
+    await userEvent.click(screen.getByTestId("tab-upload"))
+    expect(screen.getByTestId("ready-to-check")).toBeVisible()
+    expect(screen.getByTestId("ready-to-check")).toHaveTextContent("Ready to check: sample_packing_list.xlsx")
+  })
+
+  it("gives each element of the two panels an id of its own, so each label names its own control (FR-038)", () => {
+    const { container } = renderCard(empty)
+    const ids = [...container.querySelectorAll("[id]")].map((e) => e.id)
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([])
   })
 })
 
@@ -178,5 +214,40 @@ describe("the upload tab (FR-008, FR-010, FR-011)", () => {
     await userEvent.click(within(await screen.findByTestId("replace-confirm")).getByTestId("replace-yes"))
     await waitFor(() => expect(mock.calls("POST /api/session/checks/sample")).toHaveLength(3))
     expect(mock.calls("POST /api/session/checks/sample").map((r) => (r.body as { confirm: boolean }).confirm)).toEqual([false, false, true])
+  })
+
+  it("sends one replacement for a double click on Replace", async () => {
+    let release: () => void = () => {}
+    const { mock } = renderCard(checked, {
+      "POST /api/session/checks/sample": (r) => ((r.body as { confirm: boolean }).confirm
+        ? new Promise((done) => { release = () => done(fileStarted) }) : json(refusalReplace, 409)),
+    })
+    await userEvent.click(screen.getByTestId("tab-upload"))
+    await userEvent.click(screen.getByTestId("load-sample"))
+    await userEvent.click(screen.getByTestId("check-all"))
+    const replace = within(await screen.findByTestId("replace-confirm")).getByTestId("replace-yes")
+    await userEvent.dblClick(replace)
+    await waitFor(() => expect(mock.calls("POST /api/session/checks/sample")).toHaveLength(2))
+    expect(replace).toBeDisabled()
+    release()
+    await waitFor(() => expect(screen.queryByTestId("replace-confirm")).toBeNull())
+    expect(mock.calls("POST /api/session/checks/sample").map((r) => (r.body as { confirm: boolean }).confirm)).toEqual([false, true])
+  })
+
+  it("shows in the confirm why 'Download CSV first' did not go through (FR-037)", async () => {
+    const { mock } = renderCard(checked, {
+      "POST /api/session/checks/sample": json(refusalReplace, 409),
+      "GET /api/session/export.csv": plain500,
+    })
+    await userEvent.click(screen.getByTestId("tab-upload"))
+    await userEvent.click(screen.getByTestId("load-sample"))
+    await userEvent.click(screen.getByTestId("check-all"))
+    const confirm = await screen.findByTestId("replace-confirm")
+    await userEvent.click(within(confirm).getByTestId("replace-csv"))
+    expect(await within(confirm).findByRole("alert")).toHaveTextContent(
+      "The request failed: the API answered 500. Its terminal shows the error.")
+    mock.set("GET /api/session/export.csv", json({ detail: "Wait for the running check" }, 409))
+    await userEvent.click(within(confirm).getByTestId("replace-csv"))
+    await waitFor(() => expect(within(confirm).getByRole("alert")).toHaveTextContent("Wait for the running check"))
   })
 })

@@ -30,10 +30,9 @@ test("two typed lines end as two rows (FR-007)", async ({ page }) => {
 test("the sample ends with 12 rows and the cards 12, 1, 7 and 4 (FR-008, FR-013)", async ({ page }) => {
   await page.goto("/")
   await checkSample(page)
-  await expect(page.getByTestId("card-all")).toContainText("12")
-  await expect(page.getByTestId("card-ready")).toContainText("1")
-  await expect(page.getByTestId("card-review")).toContainText("7")
-  await expect(page.getByTestId("card-ask")).toContainText("4")
+  for (const [card, count] of [["card-all", "12"], ["card-ready", "1"], ["card-review", "7"], ["card-ask", "4"]]) {
+    await expect(page.getByTestId(card).getByTestId("card-count")).toHaveText(count)    // the whole number
+  }
   await expect(page.getByTestId("page-lead")).toContainText("12 lines")
 })
 
@@ -73,6 +72,16 @@ test("a second file on a checked shipment asks first, and nothing changes before
   await page.getByTestId("replace-cancel").click()
   await expect(confirm).toHaveCount(0)
   await expect(page.getByTestId("line-row")).toHaveCount(12)
+})
+
+test("the file chooser shows where the focus is when the keyboard reaches it (FR-038)", async ({ page }) => {
+  await page.goto("/")
+  await page.getByTestId("tab-upload").click()
+  const input = page.getByTestId("upload-input")
+  for (let i = 0; i < 10 && !(await input.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab")
+  await expect(input).toBeFocused()
+  const label = page.locator('label[for="upload-input"]')
+  expect(await label.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none")
 })
 
 test("the API's file refusals show beside the upload (FR-008)", async ({ page }) => {

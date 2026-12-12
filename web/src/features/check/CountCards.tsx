@@ -20,7 +20,7 @@ export function CountCards({ lines }: { lines: LinesView }) {
             <span aria-hidden="true" className={`size-2 rounded-full ${card.dot}`} />
             {card.label}
           </div>
-          <div className="mt-1.5 text-[32px] font-bold tracking-tight">{card.count}</div>
+          <div data-testid="card-count" className="mt-1.5 text-[32px] font-bold tracking-tight">{card.count}</div>
         </div>
       ))}
     </div>

@@ -89,6 +89,35 @@ describe("the rules (FR-030)", () => {
     expect(screen.getByTestId("rules-threshold")).toHaveTextContent("88")
   })
 
+  it("keeps the hybrid switch usable with the keyboard while its change is written, and writes each choice in turn (FR-038)", async () => {
+    let stored = true
+    const gates: Array<() => void> = []
+    const { mock } = renderWithApi(<Rules />, {
+      "GET /api/session/rules": () => json({ ...rulesShipment, threshold: 85, hybrid: stored }),
+      "PUT /api/session/rules": async (r) => {
+        await new Promise<void>((release) => gates.push(release))
+        stored = (r.body as { hybrid: boolean }).hybrid
+        return json({ threshold: 85, hybrid: stored, source: "shipment" })
+      },
+    })
+    const toggle = within(await screen.findByTestId("rules-hybrid")).getByRole("switch")
+    toggle.focus()
+    await userEvent.keyboard(" ")
+    await waitFor(() => expect(gates).toHaveLength(1))                // the first write is in flight
+    expect(toggle).toBeEnabled()
+    expect(toggle).toHaveFocus()
+    expect(toggle).not.toBeChecked()                                  // the operator's choice while it is written
+    await userEvent.keyboard(" ")
+    expect(toggle).toBeChecked()
+    for (let i = 0; i < 2; i++) {
+      await waitFor(() => expect(gates.length).toBeGreaterThan(0))
+      gates.shift()!()
+    }
+    await waitFor(() => expect(mock.calls("PUT /api/session/rules").map((r) => r.body)).toEqual([{ hybrid: false }, { hybrid: true }]))
+    await waitFor(() => expect(stored).toBe(true))
+    await waitFor(() => expect(toggle).toBeChecked())
+  })
+
   it("shows a 422's reason under the control", async () => {
     renderWithApi(<Rules />, {
       "GET /api/session/rules": json({ ...rulesShipment, threshold: 99 }),

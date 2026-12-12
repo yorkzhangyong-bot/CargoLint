@@ -1,7 +1,8 @@
 // The goods-description tab (spec FR-007; contracts/ui.md §3.1): one description per line, "Check lines" sending each
 // non-empty line as one description (the origin only while no shipment is open), the "Try:" chips that fill the box and
 // send nothing, the notice line. A refusal or a failed request shows under the box, which keeps its text; after a 202
-// the box is emptied. A taken slot does not disable it: the lines wait in the queue.
+// the box is emptied, unless the clerk typed in it while the request ran. A taken slot does not disable it: the lines
+// wait in the queue.
 import { useState } from "react"
 
 import { useCheckText } from "@/api/mutations"
@@ -28,9 +29,10 @@ export function GoodsBox({ session, snapshotCaption }: { session: SessionView; s
   const error = sentenceOf(check.error, { tooLarge: TEXT_TOO_LONG })
 
   function submit() {
+    const sent = text
     check.mutate(
       session.shipment ? { descriptions } : { descriptions, origin: session.origin },
-      { onSuccess: () => setText("") },
+      { onSuccess: () => setText((current) => (current === sent ? "" : current)) },
     )
   }
 

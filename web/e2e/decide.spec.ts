@@ -33,6 +33,18 @@ test("a line to review opens with dashed boxes; a typed HS-6 changes block 4 and
   await expect.poll(() => decidedLevels(page), { timeout: 15_000 }).toEqual(["true", "true", "true", expect.any(String), expect.any(String)])
 })
 
+test("Accept pressed right after typing a code sends the typed code, never the previous pick (FR-023)", async ({ page }) => {
+  await openLine(page, 2)
+  const other = page.getByTestId("other-code")
+  await other.getByRole("radio").check()
+  await other.getByRole("textbox").fill("8543.70")
+  await expect(page.getByTestId("accept")).toHaveText("Accept 8543 70")       // the answer for the code typed first
+  await other.getByRole("textbox").fill("8452.90")
+  const decision = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/session/lines/2/decision"))
+  await page.getByTestId("accept").click()
+  expect((await decision).postDataJSON()).toEqual({ level: "hs6", code: "8452.90" })
+})
+
 test("line 10's TARIC-10 pick lists nine subdivisions, three under anti-dumping, and a pick makes all five boxes solid (FR-022)", async ({ page }) => {
   await openLine(page, 10)
   const rows = page.getByTestId("taric-row")

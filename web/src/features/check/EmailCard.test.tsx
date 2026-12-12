@@ -36,6 +36,17 @@ describe("the email card (FR-027)", () => {
     expect(writeText).toHaveBeenCalledWith(emailZh.text)
   })
 
+  it("shows no draft of the other language while the switched one loads, and cannot copy it meanwhile", async () => {
+    renderWithApi(<EmailCard lines={lines} />, {
+      "GET /api/session/email": (r) => (r.query.lang === "zh" ? new Promise<never>(() => {}) : json(emailEn)),
+    })
+    await waitFor(() => expect(screen.getByTestId("email-text").textContent).toBe(emailEn.text))
+    expect(screen.getByTestId("email-copy")).toBeEnabled()
+    await userEvent.click(screen.getByRole("button", { name: "中文" }))
+    await waitFor(() => expect(screen.getByTestId("email-text").textContent).toBe(""))
+    expect(screen.getByTestId("email-copy")).toBeDisabled()
+  })
+
   it("is not shown while no line asks the shipper", () => {
     const quiet = { ...lines, summary: { ...lines.summary, ask: 0 } }
     const { mock } = renderWithApi(<EmailCard lines={quiet} />)

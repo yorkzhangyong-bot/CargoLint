@@ -71,6 +71,21 @@ describe("what Accept shows and sends (FR-023)", () => {
     expect(screen.getByTestId("action-reason")).toHaveTextContent("frobnicate")
   })
 
+  it("sends what the HS-6 field holds when Accept is pressed right after typing, never the previous pick", async () => {
+    const { mock } = renderPanel(review as LineDetail, { [`POST /api/session/lines/${review.line_no}/decision`]: decision })
+    await userEvent.click(within((await screen.findAllByTestId("candidate"))[1]).getByRole("radio"))
+    await waitFor(() => expect(screen.getByTestId("accept")).toHaveTextContent("Accept 8543 70"))
+    await userEvent.type(within(screen.getByTestId("other-code")).getByRole("textbox"), "8452.90")
+    expect(screen.getByTestId("ask-shipper")).toBeDisabled()
+    await userEvent.click(screen.getByTestId("accept"))                       // at once: the answer is for 8543.70
+    await waitFor(() => expect(screen.getByTestId("accept")).toHaveTextContent("Accept 8452 90"))
+    await waitFor(() => expect(screen.getByTestId("accept")).toBeEnabled())
+    expect(mock.calls(`POST /api/session/lines/${review.line_no}/decision`)).toEqual([])
+    await userEvent.click(screen.getByTestId("accept"))
+    await waitFor(() => expect(mock.calls(`POST /api/session/lines/${review.line_no}/decision`)).toHaveLength(1))
+    expect(mock.calls(`POST /api/session/lines/${review.line_no}/decision`)[0].body).toEqual({ level: "hs6", code: "8452.90" })
+  })
+
   it("shows a refusal as 'Not confirmed: …' and a failed request's sentence by itself", async () => {
     const { mock } = renderPanel(review as LineDetail, {
       [`POST /api/session/lines/${review.line_no}/decision`]: json({ detail: "'8452' is not an HS-6 code; type it as 8452.90" }, 409),

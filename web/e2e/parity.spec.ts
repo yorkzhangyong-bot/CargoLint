@@ -1,11 +1,13 @@
 // The parity check (tasks T070; spec FR-043, SC-002): the sample invoice checked through the React UI against the
 // Streamlit page's run of the same sample, which the global setup wrote to web/test-results/ (T026): each of the 12
-// rows (route, chip word, status text, code, confidence), the three counts, the five settings both sides ran with, and
-// every column of the downloaded CSV except the time-dependent ones named below.
+// rows (route, chip word, status text, code, confidence), the three counts, the five settings both sides ran with (four
+// of them read from the shipment the React run made; the API does not return the fifth, the override's minimum, which
+// is compared with the settings the offline API opens every shipment with), and every column of the downloaded CSV
+// except the time-dependent ones named below.
 import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
 
-import { checkSample, expect, test } from "./fixtures.ts"
+import { checkSample, expect, sessionRef, test } from "./fixtures.ts"
 
 export const FEATURE = "039"
 
@@ -52,7 +54,7 @@ function withoutTime(records: string[][]): string[][] {
 test("the sample in React reads as in Streamlit: rows, counts, settings and the CSV (FR-043, SC-002)", async ({ page }) => {
   const streamlit = await readJson<Baseline>("streamlit-sample.json")
   const opening = await readJson<Record<string, unknown>>("offline-api-8010.json")
-  expect(streamlit.settings).toEqual(opening)                              // both sides ran with the same five settings
+  expect(streamlit.settings).toEqual(opening)                              // the five, the override's minimum among them
   expect(Object.keys(opening)).toHaveLength(5)
 
   await page.goto("/")
@@ -73,9 +75,18 @@ test("the sample in React reads as in Streamlit: rows, counts, settings and the 
   // The table shows the API's order (contracts/ui.md §6) and the baseline lists the lines by number: compared per line.
   expect(rows.sort((a, b) => a.line_no - b.line_no)).toEqual(streamlit.lines)
 
-  await expect(page.getByTestId("card-ready")).toContainText(String(streamlit.counts.ready_to_accept))
-  await expect(page.getByTestId("card-review")).toContainText(String(streamlit.counts.needs_review))
-  await expect(page.getByTestId("card-ask")).toContainText(String(streamlit.counts.ask_shipper))
+  for (const [card, count] of [["card-ready", streamlit.counts.ready_to_accept], ["card-review", streamlit.counts.needs_review],
+    ["card-ask", streamlit.counts.ask_shipper]] as const) {
+    await expect(page.getByTestId(card).getByTestId("card-count")).toHaveText(String(count))   // the whole number
+  }
+
+  const headers = { "X-CargoLint-Session": (await sessionRef(page))! }
+  const shipment = (await (await page.request.get("/api/session", { headers })).json()).shipment
+  const rules = await (await page.request.get("/api/session/rules", { headers })).json()
+  expect({ threshold: shipment.threshold, hybrid_search: shipment.hybrid, auto_accept_floor: rules.floor,
+    taric_origin: shipment.origin }).toEqual({ threshold: streamlit.settings.threshold,
+    hybrid_search: streamlit.settings.hybrid_search, auto_accept_floor: streamlit.settings.auto_accept_floor,
+    taric_origin: streamlit.settings.taric_origin })
 
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("download-csv").click()])
   const react = await readFile((await download.path())!, "utf8")

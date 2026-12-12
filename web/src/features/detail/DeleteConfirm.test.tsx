@@ -41,7 +41,7 @@ function deletionApi(deleted: number[]) {
     "GET /api/session/email": json(emailEn),
   }
   for (const n of order) {
-    table[`GET /api/session/lines/${n}`] = json(detailOf(n))
+    table[`GET /api/session/lines/${n}`] = () => (deleted.includes(n) ? json({ detail: `line ${n} not found` }, 404) : json(detailOf(n)))
     table[`DELETE /api/session/lines/${n}`] = () => {
       deleted.push(n)
       return json({ line_no: n, deleted_at: "2026-12-01T09:00:00+00:00" })
@@ -69,10 +69,14 @@ describe("deleting a line (FR-024)", () => {
     await userEvent.click(within(confirm).getByTestId("delete-cancel"))
     expect(mock.requests.filter((r) => r.method === "DELETE")).toEqual([])
     await userEvent.click(screen.getByTestId("delete-line"))
+    const readsBefore = mock.calls(`GET /api/session/lines/${target}`).length
     await userEvent.click(within(screen.getByTestId("delete-confirm")).getByTestId("delete-yes"))
     await waitFor(() => expect(deleted).toEqual([target]))
     await waitFor(() => expect(screen.getByTestId("detail-head")).toHaveTextContent(`Line ${order[5]} ·`))
     await waitFor(() => expect(screen.getAllByTestId("line-row")).toHaveLength(order.length - 1))
+    // the deleted line is not read again, so no box says that it was not found (FR-037)
+    expect(mock.calls(`GET /api/session/lines/${target}`)).toHaveLength(readsBefore)
+    expect(screen.queryByTestId("request-failed")).toBeNull()
   })
 
   it("shows a refusal's reason, and moves to the row before when the last row of the list is deleted", async () => {
