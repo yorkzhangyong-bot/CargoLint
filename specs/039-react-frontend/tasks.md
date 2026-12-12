@@ -606,18 +606,18 @@ unreachable API; the offline suite unchanged but for the assertions the author a
 
 **Independent Test**: component tests of the messages and the card; the browser tests on the checked sample.
 
-- [ ] T064 [P] [US4] Write `web/src/features/check/EmailCard.test.tsx` and add to `OriginPicker.test.tsx` (first): the
+- [X] T064 [P] [US4] Write `web/src/features/check/EmailCard.test.tsx` and add to `OriginPicker.test.tsx` (first): the
   card shows while `summary.ask` is above zero, with the count from `line_nos`, the draft's text with its line breaks,
   the switch to 中文 reading the Chinese draft, and "Copy email" putting the text on the clipboard; a change of origin
   shows the API's `message` as a short message, a 400 shows its `detail` at the picker and puts the picker back, and a
   running job does not disable the picker (FR-009, FR-027, FR-037, FR-039)
-- [ ] T065 [US4] Write `web/e2e/shipment.spec.ts` against the offline API (the scenarios of spec User Story 4): the
+- [X] T065 [US4] Write `web/e2e/shipment.spec.ts` against the offline API (the scenarios of spec User Story 4): the
   origin changed to US on the checked sample shows "Origin US — TARIC rules re-applied to n lines, no model call", and
   the origin column and block 4 read US; with no shipment the message reads "Origin US kept for the next shipment" and
   the next check opens with US; the email card counts the questions, switches to 中文 and copies; "Download CSV" saves a
   file whose name and bytes equal `GET /api/session/export.csv` read by the test, also in the replace confirm; a
   shipment with no asking line has no email card (FR-042, FR-028)
-- [ ] T066 [US4] `web/src/features/check/EmailCard.tsx`; the origin change's message and refusal in
+- [X] T066 [US4] `web/src/features/check/EmailCard.tsx`; the origin change's message and refusal in
   `OriginPicker.tsx`; the short messages (`sonner`) in `App.tsx`. T064 and T065 pass (FR-009, FR-027, FR-028)
 
 ---

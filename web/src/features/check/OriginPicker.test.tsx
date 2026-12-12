@@ -9,8 +9,10 @@ import type { SessionView } from "@/api/types"
 import origins from "@/test/fixtures/origins.json"
 import sessionChecked from "@/test/fixtures/session.checked.json"
 import sessionEmpty from "@/test/fixtures/session.empty.json"
+import sessionRunning from "@/test/fixtures/session.running.json"
 import { json } from "@/test/mockApi"
 import { renderWithApi } from "@/test/render"
+import { Toaster } from "@/components/ui/sonner"
 
 import { OriginPicker } from "./OriginPicker"
 
@@ -54,5 +56,40 @@ describe("the origin picker (FR-009, FR-005)", () => {
     await clearInput(input)
     await userEvent.keyboard("germ")
     await waitFor(() => expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["DE · Germany"]))
+  })
+})
+
+describe("a change of origin (FR-009, FR-037; tasks T064)", () => {
+  async function pickUs() {
+    const input = await screen.findByRole("combobox", { name: "Origin" })
+    await waitFor(() => expect(input).toHaveValue("CN · China"))
+    await clearInput(input)
+    await userEvent.keyboard("United States")
+    await userEvent.click(await screen.findByRole("option", { name: "US · United States" }))
+    return input
+  }
+
+  it("sends the change and shows the API's message as a short message, also while a job runs", async () => {
+    const message = "Origin US — TARIC rules re-applied to 12 lines, no model call"
+    const { mock } = renderWithApi(<><OriginPicker session={sessionRunning as SessionView} snapshotCaption="" /><Toaster /></>, {
+      "GET /api/origins": json(origins),
+      "PUT /api/session/origin": json({ origin: "US", message }),
+    })
+    expect(await screen.findByRole("combobox", { name: "Origin" })).toBeEnabled()
+    await pickUs()
+    await waitFor(() => expect(mock.calls("PUT /api/session/origin")).toHaveLength(1))
+    expect(mock.calls("PUT /api/session/origin")[0].body).toEqual({ origin: "US" })
+    expect(await screen.findByText(message)).toBeInTheDocument()
+  })
+
+  it("shows a refusal at the picker and puts the picker back on the kept origin", async () => {
+    renderWithApi(<OriginPicker session={empty} snapshotCaption="" />, {
+      "GET /api/origins": json(origins),
+      "PUT /api/session/origin": json({ detail: "Origin not changed: the origin must be two letters, such as CN or US, not 'USA'" }, 400),
+    })
+    const input = await pickUs()
+    expect(await screen.findByTestId("origin-error")).toHaveTextContent(
+      "Origin not changed: the origin must be two letters, such as CN or US, not 'USA'")
+    await waitFor(() => expect(input).toHaveValue("CN · China"))
   })
 })
