@@ -486,7 +486,7 @@ web/                                 # new: the React app, a Node package of its
 │   ├── features/gate/               # PasswordGate, ApiUnreachable, FailedRequest, SessionLost, KbNotices
 │   ├── features/check/              # PageHead, InputCard (GoodsBox, UploadTab, OriginPicker, ReplaceConfirm),
 │   │                                # Progress (the queue inside it), CountCards, LineTable, EmailCard, EmptyState,
-│   │                                # unsentInput (the typed text and the waiting file, kept when a session is lost)
+│   │                                # unsentInput (the typed text, the waiting file and their refusal, above the shell)
 │   ├── features/detail/             # DetailPanel, Summary, Block1 … Block4, PickTables, Measures, Actions, DeleteConfirm
 │   ├── features/admin/              # AdminScreen, Rules, Data, Cost, Quality
 │   └── test/                        # setup.ts, mockApi.ts, fixtures/*.json (generated)

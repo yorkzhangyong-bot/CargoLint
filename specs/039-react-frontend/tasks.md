@@ -319,7 +319,8 @@ machine where the key is set; the fixtures are written and current; Playwright's
   reference is read from and written to `sessionStorage["cargolint.session"]`, the password to no storage; an answer
   of the API that is not 2xx throws `ApiError` with `status`, `detail` and `confirm`, a 500 whose body is the API's
   `{"detail": …}` included, and a 4xx without a JSON `detail` with the status text as its `detail`; a 404 "session not
-  found" drops the reference, opens a new session once, repeats the request and reports the loss; for no answer of the
+  found" drops the reference, opens a new session once, repeats the request and reports the loss once it is answered;
+  for no answer of the
   API's, in both cases of data-model.md §5 (a `fetch` that rejects; an answer of status 500 or above whose body is not
   the API's JSON `detail`: a 500 with an empty `text/plain` body, the plain-text 500 "Internal Server Error" of an
   unexpected error inside the API, a 502 with an HTML body, a 504 with no body), `/api/health` decides: a request to
@@ -443,8 +444,9 @@ and the cards 1, 7 and 4; component tests render every list fixture.
 - [X] T042 [P] [US1] `web/src/features/check/OriginPicker.tsx`: the combobox of contracts/ui.md §3.1 over `GET
   /api/origins`; a change calls `PUT /api/session/origin` (FR-009)
 - [X] T043 [US1] `web/src/features/check/InputCard.tsx`, `GoodsBox.tsx`, `UploadTab.tsx` and `ReplaceConfirm.tsx`, and
-  `unsentInput.tsx` (added in code review round 2: the typed text and the waiting file live above the screen, so that
-  a lost session keeps them) (FR-004, FR-007, FR-008, FR-010, FR-011)
+  `unsentInput.tsx` (added in code review round 2 and moved above the shell in round 3: the typed text, the waiting file
+  and the refusal of their last check, kept when the session is lost, through "The API cannot be reached", the password
+  field and a visit to Admin) (FR-004, FR-007, FR-008, FR-010, FR-011)
 - [X] T044 [P] [US1] `web/src/features/check/Progress.tsx` (the progress row with the finished steps, the queue, the
   job error), `CountCards.tsx`, `StatusChip.tsx`, `LineTable.tsx` and `EmptyState.tsx` (FR-012, FR-013, FR-014,
   FR-015)

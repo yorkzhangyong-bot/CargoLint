@@ -444,12 +444,14 @@ hostile text shows as text; the Streamlit tests pass unchanged; the feature's wh
   else, send the entered password with every request, and show the API's text for a wrong one. The password MUST be
   kept in the page's memory only: never in the address, in the browser's storage or in a log line. When the API asks
   for none, no field shows.
-- **FR-004**: The front end MUST open a session with the API when it starts without one and send the session's
-  reference with every session request in the request header, never in an address. A reload of the tab keeps the
-  session. When the API answers that the session is not found, the front end MUST open a new session and tell the
-  clerk that the earlier shipment is gone. The Check shipment screen then starts over for the new session: the lines,
-  the open line, the open tab, any open confirm and the lost session's job alerts are reset, while the clerk's unsent
-  input, the typed descriptions and the file waiting to be checked, stays.
+- **FR-004**: The front end MUST open a session with the API when it starts without one and send the session's reference
+  with every session request in the request header, never in an address. A reload of the tab keeps the session. When the
+  API answers that the session is not found, the front end MUST open a new session and tell the clerk that the earlier
+  shipment is gone. The Check shipment screen then starts over for the new session: the lines, the open line, the open
+  tab, any open confirm, the lost session's job alerts and the box of a read of it are reset, while the clerk's unsent
+  input, the typed descriptions and the file waiting to be checked (the sample included), stays, and the goods box keeps
+  the focus if it had it. That input also stays through the notice that the API cannot be reached, the password field
+  and a visit to Admin.
 - **FR-005**: When the API does not answer, because it is stopped or still starting, the front end MUST say that the
   API cannot be reached, name the command that starts it, keep trying and recover by itself. The API counts as not
   answering only when a request gets no answer, or only an error that is not the API's own, and a read of the API's
@@ -477,13 +479,17 @@ hostile text shows as text; the Streamlit tests pass unchanged; the feature's wh
   upload limit, which the API stops reading and refuses with no sentence of its own, reads "The file is too large to
   check." there; when that refusal does not reach the page, it reads "The file could not be sent. It may be over the
   upload limit."
-- **FR-009**: An origin picker MUST sit beside the check button in both tabs, pre-selected with the origin the
-  session keeps (CN at first). A check that opens a shipment takes the picked origin. Picking another origin while a
+- **FR-009**: An origin picker MUST sit beside the check button in both tabs, pre-selected with the origin the session
+  keeps (CN at first). A check that opens a shipment takes the picked origin; a check carries the origin only while no
+  shipment is open, since with one open the API keeps the open shipment's. A check that the front end sends again in a
+  new session, after the API answered that the session is not found, carries the origin the picker shows: none when the
+  lost session had a shipment, so that the new session's kept origin applies and never the lost shipment's; the clerk's
+  picked origin when it had none, and the picker keeps showing that origin throughout. Picking another origin while a
   shipment is open re-applies the tariff rules with no model call and shows the API's message; with no shipment the
   origin is kept for the next one, with the API's message. A refused origin shows the API's reason and the picker
-  returns to the kept origin. A running job does not block the change. The picker lists the origin codes the API
-  serves, the codes of the Streamlit Origin box, each with the browser's English name of the country and the code
-  alone where the browser has none, and narrows as the clerk types.
+  returns to the kept origin. A running job does not block the change. The picker lists the origin codes the API serves,
+  the codes of the Streamlit Origin box, each with the browser's English name of the country and the code alone where
+  the browser has none, and narrows as the clerk types.
 - **FR-010**: When the API refuses a file or sample check because a checked shipment is open, the front end MUST show
   a confirm with the API's question, the open shipment's counts as the API returns them (lines, accepted, ready to
   accept, needing action), and three buttons: "Download CSV first", "Cancel" and "Replace". Only "Replace" repeats

@@ -67,8 +67,9 @@ else none. The API then asks what `actions.ask_action` named (contracts/api-addi
 |---|---|---|
 | Screen | `check`, `admin` | from the address (`/`, `/admin`), switched with the browser's history |
 | Input tab | `goods`, `upload` | |
-| Goods text | text | kept after a refusal or a failed request, cleared after a 202; kept when the session is lost |
-| Waiting file | none, an uploaded file (name, bytes), the sample | cleared when its check starts or the file is removed; kept when the session is lost |
+| Goods text | text | kept after a refusal or a failed request, cleared after a 202; kept when the session is lost, through "The API cannot be reached", the password field and a visit to Admin |
+| Waiting file | none, an uploaded file (name, bytes), the sample | cleared when its check starts or the file is removed; kept as the goods text is |
+| Refusal of the last check | none, or the sentence under the box or under the zone | from the check's answer, also when the check was sent again in a new session; cleared by the next edit, the next file or the next check; kept as the goods text is |
 | Replace confirm | closed, or open with the API's question and counts | from a 409 that carries `confirm` |
 | Open line | a line number or none | closed when the line is deleted or gone from `lines` |
 | Table page | 1 … | follows the open line when it opens by itself |
@@ -77,9 +78,15 @@ else none. The API then asks what `actions.ask_action` named (contracts/api-addi
 | Notices | session lost; job errors; a read that failed; refusals and failed actions at their controls | each dismissible or replaced by the next answer |
 
 When a new session replaces a lost one (spec FR-004), the Check shipment screen starts over: the input tab, the replace
-confirm, the open line, the table page and the email language reset, and the lost session's job errors go. The goods
-text and the waiting file, the clerk's unsent input, live above the screen and stay; the input of a check whose own
-request found the session lost, which then runs in the new session, is cleared as after any 202.
+confirm, the open line, the table page and the email language reset, and the lost session's job errors and the box of
+a read of it go. The goods text and the waiting file, the clerk's unsent input, with the refusal of their last check,
+live above the shell: they stay, and the goods box gets the focus back when it had it; the same holds through "The API
+cannot be reached", the password field and a visit to Admin. The input of a check whose own request found the session
+lost, which the client then sends in the new session, is cleared as after any 202, and a refusal of it shows at its
+control. That check carries the origin the picker shows: none when the lost session had a shipment (the new session's
+kept origin applies, never the lost shipment's), the clerk's picked origin when it had none. The client reports the
+loss once the resent request is answered, so the new session is first read with what that request did and the picker
+never shows another origin in between.
 
 ## 5. The wire types (`web/src/api/types.ts`)
 

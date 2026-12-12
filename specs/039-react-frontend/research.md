@@ -106,7 +106,8 @@ kept in the page's memory only.
   are still there; the password is asked again. Closing the tab drops the reference; the API's session stays until
   its process ends, as feature 035 has it (no idle expiry at stage 1).
 - When the API answers 404 "session not found" (it was restarted), the client drops the reference, opens a new
-  session and shows the notice of spec FR-004.
+  session, sends the request again in it and, once that is answered, shows the notice of spec FR-004, so the new
+  session is first read with what the request did (a resent check's shipment and its origin).
 - Neither value enters an address, the history or a log line (spec SC-010). The API key never reaches the browser:
   no endpoint returns it.
 
@@ -324,7 +325,12 @@ front of it, and a second `vite preview` whose proxy points at a port where noth
   own; as the teardown project of `chromium` it runs after every other test whatever their results (a dependent
   project would be skipped after any failure), so a crash of its worker hides no other result. `playwright test`, and
   so `npm run e2e` and the CI job, run both projects. Run alone ten times in a row on 2026-12-12, the project passed
-  each time, with no crash; so did three full runs that day, 47 passed each, the outage test last.
+  each time, with no crash; so did three full runs that day, 47 passed each, the outage test last. Two full runs at
+  a59cadf failed on this machine all the same: in one the preview server on 4173 stopped answering during the
+  twentieth test, and the 28 tests after it failed with a refused connection; in the other the outage page never
+  recovered once its API was back (the preview on 4174 went silent) and the email card's test read the empty box
+  before the Chinese draft, a race of the test that was then fixed. No cause was found in the repository or in the
+  Windows logs, and the next runs passed.
 - **The parity check** (`web/e2e/parity.spec.ts`): Playwright's global setup (`web/e2e/global-setup.ts`, written with
   the baseline module, before the first browser test, so that every story's browser tests can load the configuration)
   runs `python -m tests.web.streamlit_baseline`, which drives the Streamlit path exactly as feature 035's end-to-end
