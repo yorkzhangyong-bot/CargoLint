@@ -653,25 +653,25 @@ unreachable API; the offline suite unchanged but for the assertions the author a
 
 **Purpose**: the sample invoice in React against Streamlit, the CI job, the documents, the last checks
 
-- [ ] T070 `web/e2e/parity.spec.ts`: check the sample through the React UI; compare each of the 12 rows with
+- [X] T070 `web/e2e/parity.spec.ts`: check the sample through the React UI; compare each of the 12 rows with
   `web/test-results/streamlit-sample.json`, which the global setup of T026 wrote (the route from `data-route`, the
   chip's word, the status text from the tooltip, the code, the confidence); the three counts; the five settings
   against `web/test-results/offline-api-8010.json`, the file of the offline API that Playwright's configuration
   started; then "Download CSV" and every column of the file against `streamlit-sample.csv`, the time-dependent columns
   left out and named in the test (FR-043, SC-002)
-- [ ] T071 Change `tests/unit/test_qa_workflows.py`, first (the author's decision of 2026-12-11; plan "Existing tests
+- [X] T071 Change `tests/unit/test_qa_workflows.py`, first (the author's decision of 2026-12-11; plan "Existing tests
   that change"): the assertion at line 89 becomes `list(load("tests.yml")["jobs"]) == ["offline-suite", "web-tests"]`,
   and a new test asserts that no job of `tests.yml` reads a secret or sets `OPENROUTER_API_KEY`: the file's text holds
   no `secrets.` expression, and `OPENROUTER_API_KEY` is a key of no `env` mapping of the workflow, of a job or of a
   step. Nothing else in the file changes, and no `FEATURE` marker and no id of this feature goes into it
   (`test_the_samples_of_the_traceability_tests_trace_no_existing_feature` scans it). See the job-list assertion fail
   (FR-044, SC-005)
-- [ ] T072 `.github/workflows/tests.yml`: a second job `web-tests` on the workflow's triggers, with no key and no
+- [X] T072 `.github/workflows/tests.yml`: a second job `web-tests` on the workflow's triggers, with no key and no
   secret: checkout, Python 3.13 with `pip install -e ".[dev]"`, Node 24 (`actions/setup-node@v7`, the npm cache keyed
   on `web/package-lock.json`), `npm ci` in `web/`, `npm run typecheck`, `npm test`, `npx playwright install
   --with-deps chromium`, `npm run e2e`, and the upload of `web/test-results/` when a step fails; the job
   `offline-suite` and the other workflow files are not touched. T071 passes (FR-044, FR-047, SC-005)
-- [ ] T073 [P] `README.md`: a section "The React UI (stage 2)" with what it is, the three commands and addresses of
+- [X] T073 [P] `README.md`: a section "The React UI (stage 2)" with what it is, the three commands and addresses of
   quickstart.md §2, the two exceptions (the agent chat, the switchable notice), how its tests run and that they need
   no key; the "Continuous integration" section names the job `web-tests` and `web/` among the app paths; the
   "Repository layout" names `web/` and `tests/web/`. `CLAUDE.md`: the four commands (`npm --prefix web ci`, `run dev`,
@@ -679,7 +679,7 @@ unreachable API; the offline suite unchanged but for the assertions the author a
   paths of "Traceability" and the job `web-tests` among the checks to require. `docs/backlog.md`: item 33 records
   stage 2 as built (feature 039), with the two exceptions and what stage 3 needs first (items 38 and 40) (FR-046,
   FR-045)
-- [ ] T074 `specs/039-react-frontend/traceability.md`: one line `039/FR-###: <reason>` or `039/SC-###: <reason>` for
+- [X] T074 `specs/039-react-frontend/traceability.md`: one line `039/FR-###: <reason>` or `039/SC-###: <reason>` for
   each requirement and criterion no test marked for this feature can check (FR-002's agreement with the design
   reference by eye, beyond the tokens T041 and T068 read; FR-044's job, which `tests/unit/test_qa_workflows.py` pins
   without this feature's label; FR-046's documents; the half of SC-003 that is a comparison with `main`; SC-001, which

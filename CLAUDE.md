@@ -29,7 +29,14 @@ python -m rag.loader --taric   # one-time TARIC snapshot (digits 9-10 and measur
 pytest -q                      # offline suite, no key needed; live tests are deselected by default
 pytest -m live                 # OpenRouter smoke and budget tests: spends credits, run only when asked
 streamlit run app.py           # http://localhost:8501
+npm --prefix web ci            # the React UI's packages (feature 039), from web/package-lock.json
+npm --prefix web run dev       # the React UI: http://127.0.0.1:5173, beside `python -m api` (http://127.0.0.1:8000)
+npm --prefix web test          # the React UI's component tests (Vitest), offline
+npm --prefix web run e2e       # build + Playwright against the offline API; on Windows set PYTHON=.venv/Scripts/python
 ```
+
+The browser tests start the offline API, `python -m tests.web.offline_api`: the real API on recorded answers, behind a
+guard that removes the key and refuses every model call, so they need no key and spend nothing.
 
 ## Project rules
 

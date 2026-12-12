@@ -1,7 +1,7 @@
 // The browser tests' shared parts (feature 039; tasks T017; research R-08). Every test's page records its requests and
-// fails when one goes to another origin than the one the test opened the page on (spec FR-006, SC-008). The helpers
-// call the offline API's test controls, read the session reference, check the sample through the screen, and start and
-// stop an offline API of their own for the outage test.
+// fails when one goes to another origin than the one the test opened the page on (spec 039/FR-006, 039/SC-008). The
+// helpers call the offline API's test controls, read the session reference, check the sample through the screen, and
+// start and stop an offline API of their own for the outage test.
 import { type ChildProcess, spawn } from "node:child_process"
 import { connect } from "node:net"
 import { resolve } from "node:path"
