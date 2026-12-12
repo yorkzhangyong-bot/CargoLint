@@ -227,9 +227,9 @@ mutation that invalidates the reads it changes, when it is answered and also whe
 - **Polling** (spec FR-012): while `GET /session` shows a job in the slot or an entry in the queue, `session` and
   `lines` are read again every second, and the open line's detail too while a job covers it; with neither, nothing
   is polled. This is also what moves the API's queue on: the API finishes a done job on the session's next request
-  (feature 035, "Finishing"). When a read of `session` shows that a job has ended, `lines`, the open line's detail,
-  `email` and `cost` are read once more at once, so that the final list is not stale: the list's last poll may have
-  been answered while the job still ran.
+  (feature 035, "Finishing"). When a read of `session` shows that a job has ended, the line list, the open line's
+  detail, the email draft and the cost are read once more at once, so that the final list is not stale: the list's
+  last poll may have been answered while the job still ran.
 - **A job's end**: the client keeps the references of the jobs it started (the `job_id` of every 202) and of the
   slot's job. When one has left the slot and the queue, it reads `GET /session/jobs/{jid}` once and shows the job's
   `error` as an alert until dismissed, or opens the line when the job was the check of a single typed line.
@@ -318,6 +318,13 @@ front of it, and a second `vite preview` whose proxy points at a port where noth
   reach (a CN-8 to pick after a disagreeing vote) is covered by the fixtures of R-05 and by feature 035's API tests.
 - **Tests run one at a time** (`workers: 1`): the API runs one check at a time for all sessions, and each test's
   browser context is a new session.
+- **The outage test runs last, in a project of its own** (code review round 2): on Windows the Node worker that ran
+  it exited with 0xC0000409, a fail-fast with no message, in two of the three full runs of that review, while the
+  other 46 tests passed. Tagged `@outage`, it is the only test of the project `outage`, which gets a worker of its
+  own; as the teardown project of `chromium` it runs after every other test whatever their results (a dependent
+  project would be skipped after any failure), so a crash of its worker hides no other result. `playwright test`, and
+  so `npm run e2e` and the CI job, run both projects. Run alone ten times in a row on 2026-12-12, the project passed
+  each time, with no crash; so did three full runs that day, 47 passed each, the outage test last.
 - **The parity check** (`web/e2e/parity.spec.ts`): Playwright's global setup (`web/e2e/global-setup.ts`, written with
   the baseline module, before the first browser test, so that every story's browser tests can load the configuration)
   runs `python -m tests.web.streamlit_baseline`, which drives the Streamlit path exactly as feature 035's end-to-end

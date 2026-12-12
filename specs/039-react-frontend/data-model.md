@@ -34,8 +34,8 @@ The API key is never in the browser: no endpoint returns it.
 **Polling state** (spec FR-012): `idle` (no job in `session.job`, `session.queue` empty: nothing polled) ⇄ `active`
 (a job or a queue entry: `session`, `lines` and a covered open line every 1000 ms). The switch is read from the
 answer, never guessed: an action that starts a job (a 202) invalidates `session` at once. When a read of `session`
-shows that a job has ended, `lines`, the open `line`, `email` and `cost` are read once more at once, so that the
-final list is not stale.
+shows that a job has ended, the line list, the open line's detail, the email draft and the cost are read once more
+at once, so that the final list is not stale.
 
 **Tracked jobs**: the references from every 202 the client received and the reference in `session.job`. A tracked
 job that is in neither `session.job` nor `session.queue` is read once: `state` `failed` → its `error` becomes a

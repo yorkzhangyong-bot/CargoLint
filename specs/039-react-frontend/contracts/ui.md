@@ -157,7 +157,7 @@ Not on the screen at stage 2: "Ask the agent" (backlog item 40).
 | The notice line without the advice sentence | "… The results are suggestions, not customs advice." | answer 5 |
 | "Understood as", "Basis:" tags, "Key fact", "Mockup · sample lines and figures", the language switch, "Ask the agent" | not shown | the requirement; answer 1 |
 | The fonts from Google Fonts | the fonts served with the app | spec FR-006 |
-| Nothing between the header and the page head | on Check shipment, under the header and above the page head: the freshness warning (API) in a warning box while a part of the knowledge base is old, and each release that could not be fetched in a destructive box (§2) | spec FR-005; plan parity row C4 |
+| Nothing between the header and the page head | on Check shipment, under the header and above the page head: the freshness warning (API) in a warning box while a part of the knowledge base is old, and each release that could not be fetched in a destructive box (§2) | spec FR-005; plan parity rows C4 and C6 |
 | "Origin" with its select and nothing under it | under the origin picker, in both tabs: the description "Duty and measures follow this country. Changing it re-applies them without a new model call." and the snapshot caption (API) | plan parity row C6 |
 | "Check all lines" with nothing under it | under the button while it is disabled, its reason: "Drop a file or load the sample invoice first" while nothing waits, "Wait for the running check" while the job slot is taken | §3.1 |
 | Data: "Refresh data (later)" in the "Knowledge base releases" card, under its sentence | "Refresh data (later)" in a card of its own after the API's statements, under "A later feature refreshes the data from here" | answer 9.9 |

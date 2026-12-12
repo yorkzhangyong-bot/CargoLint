@@ -500,8 +500,8 @@ hostile text shows as text; the Streamlit tests pass unchanged; the feature's wh
   non-empty parts) and with what it waits for; a check that waits for another session's check is listed with the
   API's label; the steps that wait after a decision show on their line of the table, not in this list. When a job
   ends with an error, its error sentence shows until the clerk dismisses it. The front end never polls faster than
-  once a second; when a poll shows that a job has ended, it reads the line list once more at once, so that the final
-  list is not stale; polling stops when no job runs or waits.
+  once a second; when a poll shows that a job has ended, it reads the line list, the open line's detail, the email
+  draft and the cost once more at once, so that the final list is not stale; polling stops when no job runs or waits.
 - **FR-013**: After the first line exists, the screen MUST show four count cards with the API's counts, "All lines",
   "Ready to accept", "Needs review" and "Ask shipper"; "Accept all K ready" with the API's label when K is at least 1
   and no check runs; and "Download CSV", disabled with the reason while a check runs. The page head names the

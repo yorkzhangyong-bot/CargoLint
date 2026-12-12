@@ -61,8 +61,8 @@ Testing Library; Playwright 1.66.0 in `web/` against the offline API. No live te
 **Project Type**: the existing project with one more top-level folder, `web/`, a self-contained Node package.
 
 **Performance Goals**: a finished step on screen within 2 s, the result of an action that needs no model within 1 s
-(spec SC-007); polling at most once a second, the line list read once more at once when a poll shows that a job has
-ended, and no polling while no job runs or waits (spec FR-012).
+(spec SC-007); polling at most once a second, the line list, the open line's detail, the email draft and the cost read
+once more at once when a poll shows that a job has ended, and no polling while no job runs or waits (spec FR-012).
 
 **Constraints**: no rule of the product in `web/` (spec FR-034); requests to the app's own address only (FR-006);
 untrusted text as text (FR-036); `app.py`, `ui/`, the root browser-test setup and `tests/e2e-browser/` unchanged
@@ -88,7 +88,7 @@ amendment made in this feature's spec pull request and approved by the author on
 | IV. Hybrid retrieval | Untouched. | Pass |
 | V. Typed tools | No tool added or changed; the additions to the API are typed by its Pydantic models. | Pass |
 | VI. A UI that shows its work | The React UI lives in `web/` only and reaches the app only through `api/`; `app.py` and `ui/` do not change, and the native-UI test keeps its scope. It shows progress, counts, evidence and the CSV on the Check shipment screen and cost and the knowledge-base statement on the Admin screen; guardrails are visible (a locked "Accept" is disabled with the API's reason); Chinese and English show together with a bundled Chinese font. As the principle asks, the spec records what the React UI does not offer yet (the agent chat with its Sources, Retrieval steps and the "What I can and cannot do" statement: backlog item 40; the switchable notice: stage 4) and each element its layout puts in another place than the principle names (the spec's Assumptions, "Where the React UI differs from the constitution's inventory": the lead line, the origin picker, the tabs, the page head's two buttons, the panel beside the table, the Admin side list). | Pass |
-| VII. Test-first | Tests first for the six additions to the API (`tests/api/test_039_additions.py`, seen failing, with the comparison against the Streamlit page), for the traceability script's change, for the CI job (the unit test that pins the jobs of `tests.yml`) and for the test helpers; the six assertions of existing tests that the author allowed to change are changed before the code that needs them. Each test was committed together with its code, so the history shows the pair, not the order (accepted by the author on 2026-12-12). The front end's component tests came before their code except for three parts, whose tests came after it (tasks.md records this at T034, T035, T060, T061 and T064): the reads and writes (`queries.ts` and `mutations.ts`, T035), tested by T034; the email card and the delete confirm (`EmailCard.tsx`, `DeleteConfirm.tsx`), built in T060 because User Story 6's tests needed them, and tested by T064 and T061; and the origin picker's message and refusal, built with User Story 1 and tested by T064. The principle is non-negotiable for guardrail code, and the front end holds none; those tests were checked by mutation instead: each was seen to fail with its code broken on purpose, and again in code review round 1 (nine mutations of the five files, each caught). All offline; no live step, and the helpers that run outside pytest install their own guard against a real client. | Pass |
+| VII. Test-first | Tests first for the six additions to the API (`tests/api/test_039_additions.py`, seen failing, with the comparison against the Streamlit page), for the traceability script's change, for the CI job (the unit test that pins the jobs of `tests.yml`) and for the test helpers; the six assertions of existing tests that the author allowed to change are changed before the code that needs them. Each test was committed together with its code, so the history shows the pair, not the order (accepted by the author on 2026-12-12). The front end's component tests came before their code except for three parts, whose tests came after it (tasks.md records this at T034, T035, T060, T061 and T064): the reads and writes (`queries.ts` and `mutations.ts`, T035), tested by T034; the email card and the delete confirm (`EmailCard.tsx`, `DeleteConfirm.tsx`), built in T060 because User Story 6's tests needed them, and tested by T064 and T061; and the origin picker's message and refusal, built with User Story 1 and tested by T064. The principle is non-negotiable for guardrail code, and the front end holds none; those tests were checked by mutation instead: each was seen to fail with its code broken on purpose, and again by the implementer when it answered code review round 1 (nine mutations of the five files, each caught). All offline; no live step, and the helpers that run outside pytest install their own guard against a real client. | Pass |
 | Architecture | Dependencies keep their direction: `web` → HTTP → `api` → `ui` (the Streamlit-free modules) → `agent` → `tools` → `rag`. The browser calls no model and no retrieval. The Architecture section's text still names the Streamlit UI only; item 33 amends it at stage 3. | Pass |
 | UI Design Contract | The React styling rule (1.13.0) applies: its own HTML and CSS after `specs/039-react-frontend/design/`, a CJK-capable font, "model estimate" kept. The rule asks the spec to name the place of each listed element, each one shown under another label or colour, and each one not offered yet. The spec's Assumptions list them ("Where the React UI differs from the constitution's inventory": nine entries, among them "Download CSV" and "Accept all K ready" in the page head, the confidence as a number, the subtitle as the lead line, ask shipper blue) and make the parity table below part of that record; the table gives the place of every function of the two pages. | Pass |
 | Technology stack | Node, TypeScript, React, Vite, Tailwind CSS, shadcn/ui with Base UI, TanStack Query, Vitest with jsdom and Testing Library, and Playwright in `web/` are outside the fixed stack. | **Recorded in Complexity Tracking** |
@@ -472,7 +472,8 @@ web/                                 # new: the React app, a Node package of its
 ├── package.json, package-lock.json
 ├── index.html, components.json, tsconfig.json, tsconfig.app.json, tsconfig.node.json
 ├── vite.config.ts                   # React, Tailwind, the @ alias, host and ports, the /api proxy, the Vitest settings
-├── playwright.config.ts             # the three programs it starts, the global setup, one worker, the JUnit report
+├── playwright.config.ts             # the three programs it starts, the global setup, one worker, the JUnit report,
+│                                    # and the outage test in a project of its own, run after the others
 ├── src/
 │   ├── main.tsx, App.tsx            # the query client, the screen from the address, the gate and the notices
 │   ├── index.css                    # Tailwind, the tokens of contracts/ui.md §1, the two fonts
@@ -535,10 +536,10 @@ The order of tasks.md, phase by phase:
    Playwright's global setup; the static checks.
 5. The front end's foundation: the request function, the wire types against the fixtures, the queries, the shell
    with the gate.
-6. The user stories in priority order, each with its component tests before its components and its browser tests
-   before the story is called done: US1 the check, US2 the panel and the decisions, US6 the guardrails (the
-   contradiction and hostile fixtures, the gate, the lost session, the real outage, the request recorder), US3 the
-   updates, US4 the shipment, US5 Admin.
+6. The user stories in priority order, each with its component tests before its components (three departures: see
+   Constitution Check, row VII) and its browser tests before the story is called done: US1 the check, US2 the panel
+   and the decisions, US6 the guardrails (the contradiction and hostile fixtures, the gate, the lost session, the real
+   outage, the request recorder), US3 the updates, US4 the shipment, US5 Admin.
 7. The parity check; the unit test that pins the workflow's jobs, then the CI job; the documents;
    `scripts/check_spec.py` and the traceability check clean.
 

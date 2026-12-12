@@ -175,11 +175,13 @@ green; nothing under `app.py` or `ui/` changed.
   function, records every request (method, path, query, headers, body) and fails the test on a request the table does
   not know or that does not start with `/api/` (FR-041, FR-006)
 - [X] T017 [P] `web/playwright.config.ts` and `web/e2e/fixtures.ts`: `testDir` `e2e`, one worker, the list and JUnit
-  reporters (`test-results/junit.xml`), `baseURL` `http://127.0.0.1:4173`, Chromium; `webServer` with three entries:
-  `${process.env.PYTHON ?? "python"} -m tests.web.offline_api --port 8010` run in the repository root and waited for
-  at `http://127.0.0.1:8010/health`; `npm run preview` with `CARGOLINT_API_URL=http://127.0.0.1:8010`, waited for at
-  the base address; and `npm run preview -- --port 4174 --bypass-lock` (Vite 8 refuses a second preview process of
-  one project unless its lock is bypassed) with `CARGOLINT_API_URL=http://127.0.0.1:8019`, a port where
+  reporters (`test-results/junit.xml`), `baseURL` `http://127.0.0.1:4173`, Chromium in two projects (added in code
+  review round 2; research R-08): `outage`, the teardown project of `chromium`, runs the outage test of T058 (tagged
+  `@outage`) alone, after the other tests and in a worker of its own, and `chromium` runs the rest; `webServer` with
+  three entries: `${process.env.PYTHON ?? "python"} -m tests.web.offline_api --port 8010` run in the repository root and
+  waited for at `http://127.0.0.1:8010/health`; `npm run preview` with `CARGOLINT_API_URL=http://127.0.0.1:8010`, waited
+  for at the base address; and `npm run preview -- --port 4174 --bypass-lock` (Vite 8 refuses a second preview process
+  of one project unless its lock is bypassed) with `CARGOLINT_API_URL=http://127.0.0.1:8019`, a port where
   nothing listens until the outage test of T058 starts an API there, waited for at `http://127.0.0.1:4174`; no
   `globalSetup` entry yet (T026 adds it together with the file it names); in `fixtures.ts` a `test` whose page records
   every request and fails the test when one goes to another origin than the one the test opened the page on (the base
@@ -349,11 +351,11 @@ machine where the key is set; the fixtures are written and current; Playwright's
   HS-6 clears `level` and `picked`; a write whose request failed is followed by the reads of an answered write (the
   author's decision of 2026-12-11): "Accept" answered with a plain-text 500 while `/api/health` answers 200 throws
   `RequestFailed`, and `session`, `lines` and that line's detail are then read again, so the detail holds what the
-  API stored (the second answer, in which the line is accepted); when a read of `session` shows that a started job
-  has ended, `lines` is read once more at once, also when it was read while the job ran. See it fail (FR-005, FR-012,
-  FR-015, FR-023, FR-037, SC-007). Departure, accepted by the author on 2026-12-12: these tests were written after
-  T035's code and committed with it; they were checked by mutation instead, each seen to fail with its code broken
-  on purpose
+  API stored (the second answer, in which the line is accepted); when a read of `session` shows that a job has ended,
+  the line list, the open line's detail, the email draft and the cost are read once more at once, and only once (the
+  line list also when it was read while the job ran). See it fail (FR-005, FR-012, FR-015, FR-023, FR-037, SC-007).
+  Departure, accepted by the author on 2026-12-12: these tests were written after T035's code and committed with it;
+  they were checked by mutation instead, each seen to fail with its code broken on purpose
 - [X] T035 `web/src/api/queries.ts` and `web/src/api/mutations.ts`: the query keys and hooks of data-model.md §2, the
   polling state, the tracked jobs, the pick's parameters; one mutation per action of plan "Action-to-endpoint map",
   each invalidating the reads it changes, when it is answered and also when its request failed, so that the screen
@@ -737,9 +739,10 @@ unreachable API; the offline suite unchanged but for the assertions the author a
 
 ### Within a story
 
-The test tasks come first and are seen to fail; component tests before components; the browser test of a story is
-written with its component tests and passes when the story's last implementation task is done. Playwright's
-configuration loads from T026 on, so each story's browser test runs in its own phase.
+The test tasks come first and are seen to fail; component tests before components (three departures: see plan
+"Constitution Check", row VII); the browser test of a story is written with its component tests and passes when the
+story's last implementation task is done. Playwright's configuration loads from T026 on, so each story's browser test
+runs in its own phase.
 
 ### Parallel opportunities
 
