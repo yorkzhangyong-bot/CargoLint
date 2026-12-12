@@ -178,7 +178,8 @@ green; nothing under `app.py` or `ui/` changed.
   reporters (`test-results/junit.xml`), `baseURL` `http://127.0.0.1:4173`, Chromium; `webServer` with three entries:
   `${process.env.PYTHON ?? "python"} -m tests.web.offline_api --port 8010` run in the repository root and waited for
   at `http://127.0.0.1:8010/health`; `npm run preview` with `CARGOLINT_API_URL=http://127.0.0.1:8010`, waited for at
-  the base address; and `npm run preview -- --port 4174` with `CARGOLINT_API_URL=http://127.0.0.1:8019`, a port where
+  the base address; and `npm run preview -- --port 4174 --bypass-lock` (Vite 8 refuses a second preview process of
+  one project unless its lock is bypassed) with `CARGOLINT_API_URL=http://127.0.0.1:8019`, a port where
   nothing listens until the outage test of T058 starts an API there, waited for at `http://127.0.0.1:4174`; no
   `globalSetup` entry yet (T026 adds it together with the file it names); in `fixtures.ts` a `test` whose page records
   every request and fails the test when one goes to another origin than the one the test opened the page on (the base

@@ -315,9 +315,11 @@ session).
   its `caption` carries "Choose a candidate, or type the HS-6 code." or "No CN-8 line under {code}." where the page
   shows them), and what it switches on: `origin` = `store.shipment.taric_origin`; `cn8_lines` = `view.cn8_lines(store,
   line, code)` and `follow` = `view.FOLLOW` when the plan shows them; for `form` `"cn8"`: `explain_a` =
-  `view.explain_a(store, line, "a_cn8")` (two strings) and `cn8_rows` = `view.cn8_rows(store, line)` with
-  `preselected_cn8` = `view.preselect(store, line, kind, "cn8")[0]`; for `form` `"taric10"`: `taric` (below) with
-  `preselected_taric10` = `view.preselect(store, line, kind, "taric10")[0]`; when the plan shows the decided line:
+  `view.explain_a(store, line, "a_cn8")` (two strings) only when the status kind is `a_cn8`, else null (a decided
+  line's form shows the change note instead, as the page does; feature 039), and `cn8_rows` = `view.cn8_rows(store,
+  line)` with `preselected_cn8` = `view.preselect(store, line, kind, "cn8")[0]`; for `form` `"taric10"`: `taric`
+  (below) with `preselected_taric10` = `view.preselect(store, line, kind, "taric10")[0]`; when the plan shows the
+  decided line:
   `decided_line` = `view.explain_a(store, line, "a_change")[0]`, `change_forms` = `view.change_forms(store, line)`
   (`["CN-8", "TARIC-10"]` or fewer), `change_note` = `view.CHANGE_NOTE`, and, so that the client can offer the
   change forms without another call, `cn8_rows` when "CN-8" is offered and `taric` when the CN-8 is written, with

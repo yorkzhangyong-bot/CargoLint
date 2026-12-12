@@ -48,11 +48,13 @@ already returns them (`preselected_cn8`, `preselected_taric10`).
 - `block3`: `votes` = `view.vote_lines(vote, code)`, `captions` = `view.rulings_captions(line, code or None)`;
   `explanation` as today.
 - `block4`: built from `plan` as today's answer is built from the default plan: `cn8_lines` =
-  `view.cn8_lines(store, line, code)` with `follow` when the plan shows them; the form `cn8` with `explain_a`,
-  `cn8_rows` and `preselected_cn8` = `opened`; the form `taric10` with `taric`, `preselected_taric10` = `opened` and
-  `cn8_precedent` (§3); the decided line, `change_forms` and `change_note` when the plan shows them; `plan.caption`
-  for an empty code or a code with no CN-8 line. `taric.ezt_code` names `chosen` when the request names a `picked`
-  TARIC-10, else what it names today. `offered_levels` is computed on the default plan, as today.
+  `view.cn8_lines(store, line, code)` with `follow` when the plan shows them; the form `cn8` with `cn8_rows` and
+  `preselected_cn8` = `opened`, and `explain_a` only when the line's kind is `a_cn8` (else null: a decided line's
+  "Change the code at" CN-8 form shows the change note instead, as the page does); the form `taric10` with `taric`,
+  `preselected_taric10` = `opened` and `cn8_precedent` (§3); the decided line, `change_forms` and `change_note` when
+  the plan shows them; `plan.caption` for an empty code or a code with no CN-8 line. `taric.ezt_code` names `chosen`
+  when the request names a `picked` TARIC-10, else what it names today. `offered_levels` is computed on the default
+  plan, as today.
 - `actions`: `agent.decisions.availability(status.colour, status.kind, status.accepted, status.lock_reason,
   code=code, decided_hs6=store.decided_code(line)[0], form=form, picked=chosen, decided_cn8=…, decided_taric10=…,
   has_taric_view=…, level=level, offered_levels=offered_levels)`: the rule the page's buttons read, on the request's

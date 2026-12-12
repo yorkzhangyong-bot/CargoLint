@@ -483,7 +483,7 @@ web/                                 # new: the React app, a Node package of its
 │   ├── components/ui/               # the shadcn components
 │   ├── features/gate/               # PasswordGate, ApiUnreachable, FailedRequest, SessionLost, KbNotices
 │   ├── features/check/              # PageHead, InputCard (GoodsBox, UploadTab, OriginPicker, ReplaceConfirm),
-│   │                                # Progress, Queue, CountCards, LineTable, EmailCard, EmptyState
+│   │                                # Progress (the queue inside it), CountCards, LineTable, EmailCard, EmptyState
 │   ├── features/detail/             # DetailPanel, Summary, Block1 … Block4, PickTables, Measures, Actions, DeleteConfirm
 │   ├── features/admin/              # AdminScreen, Rules, Data, Cost, Quality
 │   └── test/                        # setup.ts, mockApi.ts, fixtures/*.json (generated)

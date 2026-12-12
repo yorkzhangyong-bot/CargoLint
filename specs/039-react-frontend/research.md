@@ -296,7 +296,9 @@ front of it, and a second `vite preview` whose proxy points at a port where noth
   re-check, a reply or the steps after a decision, which make no agent turn, can be observed too. A third route,
   read-only, reports whether a key is in the environment and how many real clients were reached.
 - **A real outage** (spec FR-005, R-01). The second preview server (127.0.0.1:4174, `CARGOLINT_API_URL` pointing at
-  127.0.0.1:8019) lets one test see what the screen does with no API behind the proxy: the page shows "The API cannot
+  127.0.0.1:8019; started as `npm run preview -- --port 4174 --bypass-lock`, since Vite 8 refuses a second preview
+  process of one project unless its lock is bypassed) lets one test see what the screen does with no API behind the
+  proxy: the page shows "The API cannot
   be reached"; the test starts a second offline API on port 8019 and the page recovers by itself; the test stops that
   API and the next request brings the notice back; started once more, the API no longer knows the session, and the
   page says that the session was lost. Aborting requests in the browser would not test this: an aborted request fails,
