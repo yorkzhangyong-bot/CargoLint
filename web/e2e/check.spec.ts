@@ -209,3 +209,16 @@ test("the table's header cells and the count cards have the reference's padding,
   expect(await padding(page.getByTestId("card-all"))).toBe("18px 20px 18px 20px")
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("16px")
 })
+
+test("the lines table's Origin header is whole with the panel open at 1280 and 1160 px (FR-002)", async ({ page }) => {
+  await page.goto("/")
+  await checkSample(page)
+  await openLine(page, 1)
+  const origin = page.getByTestId("lines-table").locator("th").last()
+  await expect(origin).toHaveText("Origin")
+  for (const width of [1280, 1160]) {                     // 1280 px: the spec's narrowest window; 1160 px: cut at 8 %
+    await page.setViewportSize({ width, height: 900 })
+    await expect.poll(() => origin.evaluate((th) => th.scrollWidth - th.clientWidth), { message: `Origin at ${width} px` })
+      .toBeLessThanOrEqual(0)
+  }
+})
