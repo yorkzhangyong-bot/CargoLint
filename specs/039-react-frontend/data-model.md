@@ -67,14 +67,19 @@ else none. The API then asks what `actions.ask_action` named (contracts/api-addi
 |---|---|---|
 | Screen | `check`, `admin` | from the address (`/`, `/admin`), switched with the browser's history |
 | Input tab | `goods`, `upload` | |
-| Goods text | text | kept after a refusal or a failed request, cleared after a 202 |
-| Waiting file | none, an uploaded file (name, bytes), the sample | cleared when its check starts or the file is removed |
+| Goods text | text | kept after a refusal or a failed request, cleared after a 202; kept when the session is lost |
+| Waiting file | none, an uploaded file (name, bytes), the sample | cleared when its check starts or the file is removed; kept when the session is lost |
 | Replace confirm | closed, or open with the API's question and counts | from a 409 that carries `confirm` |
 | Open line | a line number or none | closed when the line is deleted or gone from `lines` |
 | Table page | 1 … | follows the open line when it opens by itself |
 | Email language | `en`, `zh` | |
 | Admin section | `rules`, `data`, `cost`, `quality` | |
 | Notices | session lost; job errors; a read that failed; refusals and failed actions at their controls | each dismissible or replaced by the next answer |
+
+When a new session replaces a lost one (spec FR-004), the Check shipment screen starts over: the input tab, the replace
+confirm, the open line, the table page and the email language reset, and the lost session's job errors go. The goods
+text and the waiting file, the clerk's unsent input, live above the screen and stay; the input of a check whose own
+request found the session lost, which then runs in the new session, is cleared as after any 202.
 
 ## 5. The wire types (`web/src/api/types.ts`)
 

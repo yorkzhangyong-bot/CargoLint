@@ -442,8 +442,9 @@ and the cards 1, 7 and 4; component tests render every list fixture.
 
 - [X] T042 [P] [US1] `web/src/features/check/OriginPicker.tsx`: the combobox of contracts/ui.md §3.1 over `GET
   /api/origins`; a change calls `PUT /api/session/origin` (FR-009)
-- [X] T043 [US1] `web/src/features/check/InputCard.tsx`, `GoodsBox.tsx`, `UploadTab.tsx` and `ReplaceConfirm.tsx`
-  (FR-007, FR-008, FR-010, FR-011)
+- [X] T043 [US1] `web/src/features/check/InputCard.tsx`, `GoodsBox.tsx`, `UploadTab.tsx` and `ReplaceConfirm.tsx`, and
+  `unsentInput.tsx` (added in code review round 2: the typed text and the waiting file live above the screen, so that
+  a lost session keeps them) (FR-004, FR-007, FR-008, FR-010, FR-011)
 - [X] T044 [P] [US1] `web/src/features/check/Progress.tsx` (the progress row with the finished steps, the queue, the
   job error), `CountCards.tsx`, `StatusChip.tsx`, `LineTable.tsx` and `EmptyState.tsx` (FR-012, FR-013, FR-014,
   FR-015)

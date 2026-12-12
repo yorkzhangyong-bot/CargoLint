@@ -447,7 +447,9 @@ hostile text shows as text; the Streamlit tests pass unchanged; the feature's wh
 - **FR-004**: The front end MUST open a session with the API when it starts without one and send the session's
   reference with every session request in the request header, never in an address. A reload of the tab keeps the
   session. When the API answers that the session is not found, the front end MUST open a new session and tell the
-  clerk that the earlier shipment is gone.
+  clerk that the earlier shipment is gone. The Check shipment screen then starts over for the new session: the lines,
+  the open line, the open tab, any open confirm and the lost session's job alerts are reset, while the clerk's unsent
+  input, the typed descriptions and the file waiting to be checked, stays.
 - **FR-005**: When the API does not answer, because it is stopped or still starting, the front end MUST say that the
   API cannot be reached, name the command that starts it, keep trying and recover by itself. The API counts as not
   answering only when a request gets no answer, or only an error that is not the API's own, and a read of the API's
@@ -624,10 +626,12 @@ hostile text shows as text; the Streamlit tests pass unchanged; the feature's wh
 - **FR-037**: Every refusal and every failure MUST be shown to the clerk: a refusal with the API's reason, at the
   control it belongs to; a request that failed while the API still answers (an unexpected error inside the API, an
   upload that broke off), for which the API gives no reason, with a sentence of the front end that says so, at its
-  control or, for a request that no control sent, in a notice of its own. After any write whose request failed
-  (accept, ask shipper, a deletion, a pick, a reply, a re-check, the origin among them), the front end MUST read the
-  affected line or session again, so that the screen shows what the API actually stored. Nothing fails silently, and a
-  failed request never leaves a control looking as if it had succeeded.
+  control or, for a request that no control sent, in a notice of its own. That notice, the box under the header, also
+  shows the API's reason for a read the API refuses; when it was the open line's first read, the panel closes, and since
+  a closed panel is not read again, the box stays until "Dismiss" or until the line is opened again. After any write
+  whose request failed (accept, ask shipper, a deletion, a pick, a reply, a re-check, the origin among them), the front
+  end MUST read the affected line or session again, so that the screen shows what the API actually stored. Nothing fails
+  silently, and a failed request never leaves a control looking as if it had succeeded.
 - **FR-038**: The front end MUST be usable with the keyboard alone: every control reachable and operable, the focus
   visible, each control labelled, a status never told by colour alone, and a confirm that takes the focus and gives
   it back.
