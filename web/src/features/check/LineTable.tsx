@@ -69,7 +69,9 @@ export function LineTable({ rows, origin, openLine, onOpen, override }: {
               <th scope="col" className={cn(TH, "w-[22%]")}>{COL_STATUS}</th>
               <th scope="col" className={cn(TH, "w-[42%]")}>{COL_DESCRIPTION}</th>
               <th scope="col" className={cn(TH, "w-[22%]")}>{COL_CODE}</th>
-              <th scope="col" className={cn(TH, "w-[8%]")}>{COL_ORIGIN}</th>
+              {/* below about 1045 px with the panel open, the 8 % column is narrower than its label: an ellipsis, not a
+                  table that scrolls sideways */}
+              <th scope="col" className={cn(TH, "w-[8%] truncate")}>{COL_ORIGIN}</th>
             </tr>
           </thead>
           <tbody>

@@ -164,8 +164,8 @@ green; nothing under `app.py` or `ui/` changed.
 - [X] T014 [P] `web/src/index.css` and `web/index.html`: Tailwind with the tokens of contracts/ui.md §1 as theme
   variables (page background, the card with its two borders and its two shadows, control, accent, the four text
   colours, destructive, warning, the five chip looks), the two font packages imported and the font stack `"Inter
-  Variable", "Noto Sans SC Variable", system-ui, sans-serif` at 14 px, no dark variant, no link to another host;
-  `<html lang="en">` and the title "CargoLint" (FR-002, FR-006, FR-039)
+  Variable", "Noto Sans SC Variable", system-ui, sans-serif`, the root 16 px and the body text 14 px, no dark
+  variant, no link to another host; `<html lang="en">` and the title "CargoLint" (FR-002, FR-006, FR-039)
 - [X] T015 [P] Add the shadcn components with `npx shadcn@4.24.1 add alert badge button card collapsible combobox
   input label popover radio-group skeleton slider sonner switch table tabs textarea toggle-group tooltip --yes` in
   `web/` (they land in `web/src/components/ui/`); in `sonner.tsx` remove the `next-themes` import and fix the theme to

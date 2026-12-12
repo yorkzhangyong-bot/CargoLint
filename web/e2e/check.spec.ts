@@ -180,3 +180,15 @@ test("the chips, the table's headers and the panel's description have the refere
   expect(await size(page.getByTestId("detail-description"))).toBe("16px")
   expect(await size(page.locator("body"))).toBe("14px")                                   // the base size stays
 })
+
+test("the table's header cells and the count cards have the reference's padding, on a 16 px root (FR-002)", async ({ page }) => {
+  await page.goto("/")
+  await checkSample(page)
+  const padding = (locator: import("@playwright/test").Locator) => locator.evaluate((el) => {
+    const s = getComputedStyle(el)
+    return [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].join(" ")
+  })
+  expect(await padding(page.getByTestId("lines-table").locator("th").first())).toBe("10px 12px 10px 12px")
+  expect(await padding(page.getByTestId("card-all"))).toBe("18px 20px 18px 20px")
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("16px")
+})

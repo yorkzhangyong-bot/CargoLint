@@ -18,7 +18,7 @@ copy. Untrusted and API texts are always rendered as text (spec FR-036).
 | Text | `#09090B` (main), `#52525B` (secondary), `#71717A` (muted), `#A1A1AA` (faint) |
 | Destructive | `#B91C1C`, soft `#FEF2F2` with border `#FECACA` |
 | Warning box | `#FFFBEB` with border `#FDE68A`, strong `#B45309` |
-| Fonts | `"Inter Variable", "Noto Sans SC Variable", system-ui, sans-serif`; 14 px base; numbers tabular; every text size in pixels as the reference draws it, also the sizes named by class (12, 14, 16, 20 and 24 px), which the 14 px base would otherwise scale to 87.5 % |
+| Fonts | `"Inter Variable", "Noto Sans SC Variable", system-ui, sans-serif`; the root 16 px and the body text 14 px (the base size), so that the text sizes and the spacing named by class (12, 14, 16, 20 and 24 px; 4 px a step) come out as the reference draws them; numbers tabular |
 | Width | content at most 1440 px, centred, 32 px side padding; table and panel side by side, the panel under the table when they no longer fit (`flex-wrap`, panel basis 380 px, table basis 460 px) |
 
 **Status chips** (a pill with a dot, 12 px, medium weight). The word is the API's `badge`; the look follows the API's
