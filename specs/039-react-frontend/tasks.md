@@ -458,7 +458,7 @@ offline API.
 
 ### Tests for User Story 2 (first; they must fail)
 
-- [ ] T046 [P] [US2] Write `web/src/features/detail/DetailPanel.test.tsx` and `Summary.test.tsx`, over every
+- [X] T046 [P] [US2] Write `web/src/features/detail/DetailPanel.test.tsx` and `Summary.test.tsx`, over every
   `detail.<state>` fixture: the head ("Line {n} · {N} lines" from the line's number and `summary.lines`, "1 line" for
   one line, and a number above the count shown as it is, "Line 12 · 11 lines"; the chip, the description, the status
   text, the contradiction note, the reply's fields); the summary's five boxes solid exactly where `decided` holds the
@@ -467,13 +467,13 @@ offline API.
   {code}" puts the digits of the most specific decided code, else of the selected candidate, on the clipboard, and
   says so when copying fails; the four jump links scroll to their blocks; the foot stays; a checking line shows the
   shimmer and the status text (FR-016, FR-017, FR-018, FR-025)
-- [ ] T047 [P] [US2] Write `web/src/features/detail/Block2.test.tsx` and `Block3.test.tsx`: the candidates as one
+- [X] T047 [P] [US2] Write `web/src/features/detail/Block2.test.tsx` and `Block3.test.tsx`: the candidates as one
   choice with code, label, confidence and "history only", opened on `preselected` or on "Other HS-6 code" with
   `held_code`; "Why (AI)" with the selected candidate's reasoning text; the estimate caption; selecting a candidate or
   typing a code asks for the detail with `hs6` and renders that answer; the vote rows with the API's `chosen` marks,
   the captions, the explanation; each candidate's precedent with reference, member state, code, validity, description
   and link (FR-020, FR-021, FR-023)
-- [ ] T048 [P] [US2] Write `web/src/features/detail/Block4.test.tsx`, over the plan of every fixture: the caption; the
+- [X] T048 [P] [US2] Write `web/src/features/detail/Block4.test.tsx`, over the plan of every fixture: the caption; the
   CN-8 lines with the follow sentence; the CN-8 pick table with "model estimate", the precedent and the pre-selection;
   the TARIC-10 pick table with duty, anti-dumping in the destructive colour unless "none", "suggested · n %", the
   pre-selection, the suggestion error, the suggested caption and the CN-8's precedent; the decided box with the API's
@@ -481,7 +481,7 @@ offline API.
   offered levels only, the change note, and a click asking for the detail with `level`; a pick asking for it with
   `picked`; the requirements, all measures in their three groups with "none" for an empty one, the two links and the
   EZT code (FR-022, FR-023)
-- [ ] T049 [P] [US2] Write `web/src/features/detail/Actions.test.tsx`: the label, the code beside it and the disabled
+- [X] T049 [P] [US2] Write `web/src/features/detail/Actions.test.tsx`: the label, the code beside it and the disabled
   state with the reason follow `actions` of each fixture; a click sends what `accept_action` names (`decide_hs6`,
   `confirm_cn8`, `confirm_taric10` → the decision with `level` and `code`; `accept_ready` → the acceptance); an
   unknown action name disables the button and shows the name; "Ask shipper" sends `level` `hs6` when the fixture's
@@ -492,7 +492,7 @@ offline API.
   answered 500. Its terminal shows the error." at the buttons by itself, with no "Not confirmed:" in front (the reads
   that follow a failed write are T034's test); after a 200 the panel stays on the line and reads the detail again; on
   a covered line every control of the panel is disabled with the API's reason (FR-023, FR-025, FR-037)
-- [ ] T050 [US2] Write `web/e2e/decide.spec.ts` against the offline API on the checked sample (the scenarios of spec
+- [X] T050 [US2] Write `web/e2e/decide.spec.ts` against the offline API on the checked sample (the scenarios of spec
   User Story 2): a review line opens with dashed boxes; a typed "Other HS-6 code" changes block 4's CN-8 lines and the
   button's code before anything is written, and "Accept" decides it; line 10's TARIC-10 pick lists nine subdivisions,
   three with anti-dumping, the pre-selected one picked, and picking another and "Accept" makes all five boxes solid
@@ -505,11 +505,11 @@ offline API.
 
 ### Implementation for User Story 2
 
-- [ ] T051 [P] [US2] `web/src/features/detail/usePick.ts`, `DetailPanel.tsx` and `Summary.tsx` (FR-016, FR-017,
+- [X] T051 [P] [US2] `web/src/features/detail/usePick.ts`, `DetailPanel.tsx` and `Summary.tsx` (FR-016, FR-017,
   FR-018)
-- [ ] T052 [P] [US2] `web/src/features/detail/Block2.tsx`, `Block3.tsx` and `Precedent.tsx` (FR-020, FR-021)
-- [ ] T053 [P] [US2] `web/src/features/detail/Block4.tsx`, `PickTables.tsx` and `Measures.tsx` (FR-022)
-- [ ] T054 [US2] `web/src/features/detail/Actions.tsx` and the read-only part of `Block1.tsx` (original, description
+- [X] T052 [P] [US2] `web/src/features/detail/Block2.tsx`, `Block3.tsx` and `Precedent.tsx` (FR-020, FR-021)
+- [X] T053 [P] [US2] `web/src/features/detail/Block4.tsx`, `PickTables.tsx` and `Measures.tsx` (FR-022)
+- [X] T054 [US2] `web/src/features/detail/Actions.tsx` and the read-only part of `Block1.tsx` (original, description
   check, wording caption, reason line, question with "Copy question"); the panel wired into `CheckScreen.tsx`; the
   open row shows the detail's `status` code and confidence for the pick. T046 to T050 pass (FR-019, FR-023, FR-025,
   FR-014)

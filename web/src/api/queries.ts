@@ -73,6 +73,7 @@ export const shell = {
 export function resetQueries(): void {
   connection = initial
   tracked.clear()
+  awaitingEnd = false
 }
 
 // --------------------------------------------------------------------------- the query client
@@ -92,8 +93,17 @@ export function createQueryClient(): QueryClient {
           void client.invalidateQueries({ queryKey: ["health"] })       // the gate was set: the password is asked
         }
       },
-      onSuccess: (_data, query) => {
+      onSuccess: (data, query) => {
         if (connection.failedRead?.key === query.queryHash) update({ failedRead: null })
+        if (query.queryKey[0] === "session") {
+          // A read of the list may have been answered while a job still ran and the session's just after it ended:
+          // when a job is seen to end, the reads it changes run once more (FR-012).
+          if (slotTaken(data as SessionView)) awaitingEnd = true
+          else if (awaitingEnd) {
+            awaitingEnd = false
+            void client.invalidateQueries({ predicate: (q) => AFTER_A_JOB.has(String(q.queryKey[0])) })
+          }
+        }
         if (isHealth(query) && connection.unreachable) {
           update({ unreachable: false })                                 // the API answers again: every read again
           void client.invalidateQueries({ predicate: (q) => !isHealth(q) })
@@ -232,10 +242,15 @@ export function usePick(lineNo: number | null, versionNo: number | null) {
 
 // --------------------------------------------------------------------------- the jobs the client started
 const tracked = new Set<string>()
+const AFTER_A_JOB = new Set(["lines", "line", "email", "cost"])
+let awaitingEnd = false
 
 /** Remembers a job the client started (every 202 and the slot's job), to read it once when it has ended. */
 export function trackJob(jobId: string | null | undefined): void {
-  if (jobId) tracked.add(jobId)
+  if (jobId) {
+    tracked.add(jobId)
+    awaitingEnd = true
+  }
 }
 
 /** Reads each tracked job that left the slot and the queue once: a failed one's error becomes a dismissible alert; the

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react"
 
 import { shell, slotTaken, useConnection, useHealth, useLines, useSession } from "@/api/queries"
 
+import { DetailPanel } from "../detail/DetailPanel"
 import { CountCards } from "./CountCards"
 import { EmptyState } from "./EmptyState"
 import { InputCard } from "./InputCard"
@@ -19,7 +20,7 @@ export function CheckScreen() {
   const health = useHealth().data
   const { openLine: openedByJob } = useConnection()
   const [openLine, setOpenLine] = useState<number | null>(null)
-  const [override] = useState<RowOverride | null>(null)
+  const [override, setOverride] = useState<RowOverride | null>(null)
 
   useEffect(() => {
     if (openedByJob !== null) {
@@ -51,6 +52,10 @@ export function CheckScreen() {
             <section className="flex min-w-0 flex-[999_1_460px] flex-col gap-3">
               <LineTable rows={rows} origin={origin} openLine={openLine} onOpen={setOpenLine} override={override} />
             </section>
+            {openLine !== null && lines && (
+              <DetailPanel lineNo={openLine} lineCount={lines.summary.lines} session={session} snapshotCaption={caption}
+                onRow={setOverride} />
+            )}
           </div>
         </div>
       )}

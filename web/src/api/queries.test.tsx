@@ -129,6 +129,33 @@ describe("polling (FR-012, SC-007)", () => {
   })
 })
 
+describe("the end of a job (FR-012)", () => {
+  it("reads the list again when a started job is seen to end, even if the list was read while it ran", async () => {
+    const runningRows = { ...linesStates, lines: linesStates.lines.map((r) => ({ ...r, activity: "running" })) }
+    const mock = mockApi({
+      "GET /api/health": json(health),
+      "GET /api/session": json(idle),
+      "GET /api/session/lines": sequence(json(linesStates), json(runningRows), json(linesStates)),
+      "POST /api/session/checks/text": json({ job_id: "j2", state: "running", line_nos: [13] }, 202),
+      "GET /api/session/jobs/j2": json({ ...jobDone, job_id: "j2" }),
+    })
+    const { result } = renderHook(() => {
+      useSession()
+      const lines = useLines()
+      useJobWatcher()
+      return { check: useCheckText(), lines }
+    }, { wrapper: wrapperFor() })
+    await tick(10)
+    await act(async () => {
+      result.current.check.mutate({ descriptions: ["Wooden chopsticks"] })
+    })
+    await tick(10)
+    await tick(10)
+    expect(mock.calls("GET /api/session/lines")).toHaveLength(3)
+    expect(result.current.lines.data?.lines.every((r) => r.activity === null)).toBe(true)
+  })
+})
+
 describe("the jobs the client started (FR-015, FR-012)", () => {
   it("reads a tracked job that left the slot once: a failure becomes an alert, a single typed line opens", async () => {
     const ended = { ...idle, job: null, queue: [] }
