@@ -108,12 +108,15 @@ async function expectEmptyWithNewSession(page: import("@playwright/test").Page, 
   expect(await sessionRef(page)).not.toBe(before)
 }
 
-test("a session dropped by the API, then a row clicked with no reload: the lost session and an empty screen (FR-004)", async ({ page }) => {
+test("a session dropped by the API, then a row clicked with no reload: the lost session, an empty screen and the typed text kept (FR-004)", async ({ page }) => {
   await page.goto("/")
   await checkSample(page)
+  await page.getByTestId("tab-goods").click()
+  await page.getByTestId("goods-box").fill("Wooden chopsticks")
   const before = await dropSession(page)
   await row(page, 2).getByRole("button").first().click()
   await expectEmptyWithNewSession(page, before)
+  await expect(page.getByTestId("goods-box")).toHaveValue("Wooden chopsticks")
 })
 
 test("a session dropped by the API, then Accept pressed with no reload: the lost session and an empty screen (FR-004)", async ({ page }) => {

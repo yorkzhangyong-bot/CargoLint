@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { AdminScreen } from "@/features/admin/AdminScreen"
 import { CheckScreen } from "@/features/check/CheckScreen"
+import { UnsentInputProvider } from "@/features/check/unsentInput"
 import { ApiUnreachable } from "@/features/gate/ApiUnreachable"
 import { FailedRequest } from "@/features/gate/FailedRequest"
 import { KbNotices } from "@/features/gate/KbNotices"
@@ -51,8 +52,9 @@ function Ready({ screen }: { screen: Screen }) {
         <SessionLost />
         <FailedRequest />
         {screen === "check" && health?.kind === "open" && <KbNotices health={health.health} />}
-        {/* a new session in place of a lost one starts the screen over: no line open, nothing kept of the lost one */}
-        {screen === "admin" ? <AdminScreen /> : <CheckScreen key={sessionNo} />}
+        {/* a new session in place of a lost one starts the screen over: no line open, nothing kept of the lost one but
+            the clerk's unsent input, which lives above the screen (spec FR-004) */}
+        {screen === "admin" ? <AdminScreen /> : <UnsentInputProvider><CheckScreen key={sessionNo} /></UnsentInputProvider>}
       </main>
     </>
   )

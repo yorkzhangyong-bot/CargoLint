@@ -74,7 +74,9 @@ export function DetailPanel({ lineNo, lineCount, session, snapshotCaption, onRow
           <span className="text-xs text-ink-3">{lineOf(detail.line_no, lineCount)}</span>
           <StatusChip badge={s.badge} colour={s.colour} accepted={s.accepted} title={s.status_text} />
         </div>
-        <div className="mt-1.5 text-base leading-snug font-semibold break-words">{detail.block1.description}</div>
+        <div data-testid="detail-description" className="mt-1.5 text-base leading-snug font-semibold break-words">
+          {detail.block1.description}
+        </div>
         <div data-testid="detail-status" className="mt-1 text-[13px] leading-normal text-ink-2 break-words">{s.status_text}</div>
         {top.contradiction_note && (
           <Notice look="warn" testId="contradiction" className="mt-2">{top.contradiction_note}</Notice>

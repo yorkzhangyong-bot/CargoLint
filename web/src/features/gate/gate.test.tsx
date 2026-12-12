@@ -7,12 +7,15 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { resetClient } from "@/api/client"
 import { createQueryClient, resetQueries } from "@/api/queries"
 import App from "@/App"
+import review from "@/test/fixtures/detail.review.json"
 import emailEn from "@/test/fixtures/email.en.json"
 import health from "@/test/fixtures/health.json"
+import jobDone from "@/test/fixtures/job.done.json"
 import jobFailed from "@/test/fixtures/job.failed.json"
 import linesEmpty from "@/test/fixtures/lines.empty.json"
 import linesSample from "@/test/fixtures/lines.sample.json"
 import origins from "@/test/fixtures/origins.json"
+import refusalReplace from "@/test/fixtures/refusal.replace.json"
 import sessionChecked from "@/test/fixtures/session.checked.json"
 import sessionEmpty from "@/test/fixtures/session.empty.json"
 import sessionRunning from "@/test/fixtures/session.running.json"
@@ -225,6 +228,99 @@ describe("the lost session and the knowledge base's notices (FR-004, FR-005)", (
     await waitFor(() => expect(screen.getByTestId("empty-state")).toBeInTheDocument())
     expect(screen.queryByTestId("job-error")).toBeNull()
     expect(mock.calls("GET /api/session/jobs/j2")).toHaveLength(0)
+  })
+
+  it("keeps the typed descriptions and the waiting file when the session is lost; the open line, the tab and a confirm start over", async () => {
+    sessionStorage.setItem("cargolint.session", OLD)
+    let gone = false
+    const old = (r: RecordedRequest) => r.headers["x-cargolint-session"] === OLD
+    const lost = json({ detail: "session not found" }, 404)
+    const client = createQueryClient()
+    mockApi(table({
+      "GET /api/session": (r) => (!old(r) ? json(sessionEmpty) : gone ? lost : json(sessionChecked)),
+      "GET /api/session/lines": (r) => (!old(r) ? json(linesEmpty) : gone ? lost : json(linesSample)),
+      "GET /api/session/email": json(emailEn),
+      [`GET /api/session/lines/${reviewNo}`]: json({ ...review, line_no: reviewNo }),
+      "POST /api/session/checks/file": json(refusalReplace, 409),
+    }))
+    render(<App client={client} />)
+    await userEvent.type(await screen.findByTestId("goods-box"), "Wooden chopsticks")
+    await userEvent.click(screen.getByTestId("tab-upload"))
+    await userEvent.upload(screen.getByTestId("upload-input"), new File(["a,b\n1,2\n"], "packing.csv", { type: "text/csv" }))
+    await userEvent.click(screen.getByTestId("check-all"))
+    expect(await screen.findByTestId("replace-confirm")).toBeInTheDocument()
+    await openRow(reviewNo)
+    expect(await screen.findByTestId("detail-panel")).toBeInTheDocument()
+    gone = true
+    await act(() => client.invalidateQueries({ queryKey: ["session"] }))
+    expect(await screen.findByTestId("session-lost")).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId("empty-state")).toBeInTheDocument())
+    expect(screen.queryByTestId("detail-panel")).toBeNull()
+    expect(screen.getByTestId("tab-goods")).toHaveAttribute("aria-selected", "true")
+    expect(screen.getByTestId("goods-box")).toHaveValue("Wooden chopsticks")
+    await userEvent.click(screen.getByTestId("tab-upload"))
+    expect(screen.getByTestId("ready-to-check")).toHaveTextContent("Ready to check: packing.csv")
+    expect(screen.queryByTestId("replace-confirm")).toBeNull()
+  })
+
+  it("opens no line of the new session in place of the line that was open in the lost one", async () => {
+    sessionStorage.setItem("cargolint.session", OLD)
+    const old = (r: RecordedRequest) => r.headers["x-cargolint-session"] === OLD
+    const twoLines = { ...linesSample, lines: linesSample.lines.filter((r) => r.line_no <= 2),
+      summary: { ...linesSample.summary, lines: 2 } }                       // the new session's lines 1 and 2
+    const mock = mockApi(table({
+      "GET /api/session": json(sessionChecked),
+      "GET /api/session/lines": (r) => json(old(r) ? linesSample : twoLines),
+      "GET /api/session/email": json(emailEn),
+      [`GET /api/session/lines/${reviewNo}`]: json({ ...review, line_no: reviewNo }),
+      "POST /api/session/checks/text": (r) => (old(r) ? json({ detail: "session not found" }, 404)
+        : json({ job_id: "j2", state: "running", line_nos: [1, 2] }, 202)),
+      "GET /api/session/jobs/j2": json({ ...jobDone, job_id: "j2", line_nos: [1, 2] }),
+    }))
+    render(<App />)
+    await openRow(reviewNo)
+    expect(await screen.findByTestId("detail-panel")).toBeInTheDocument()
+    await userEvent.type(screen.getByTestId("goods-box"), "Wooden chopsticks{Enter}Ceramic mugs")
+    await userEvent.click(screen.getByTestId("check-lines"))
+    expect(await screen.findByTestId("session-lost")).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByTestId("line-row")).toHaveLength(2))
+    await new Promise((done) => setTimeout(done, 300))
+    expect(screen.queryByTestId("detail-panel")).toBeNull()
+    expect(mock.calls(`GET /api/session/lines/${reviewNo}`).filter((r) => !old(r))).toEqual([])
+  })
+
+  it("keeps no descriptions whose check started: a check whose request found the session lost ran in the new one", async () => {
+    sessionStorage.setItem("cargolint.session", OLD)
+    const old = (r: RecordedRequest) => r.headers["x-cargolint-session"] === OLD
+    const mock = mockApi(table({
+      "POST /api/session/checks/text": (r) => (old(r) ? json({ detail: "session not found" }, 404)
+        : json({ job_id: "j2", state: "running", line_nos: [1, 2] }, 202)),
+      "GET /api/session/jobs/j2": json({ ...jobDone, job_id: "j2", line_nos: [1, 2] }),
+    }))
+    render(<App />)
+    await userEvent.type(await screen.findByTestId("goods-box"), "Wooden chopsticks{Enter}Ceramic mugs")
+    await userEvent.click(screen.getByTestId("check-lines"))
+    expect(await screen.findByTestId("session-lost")).toBeInTheDocument()
+    await waitFor(() => expect(mock.calls("POST /api/session/checks/text")).toHaveLength(2))
+    await waitFor(() => expect(screen.getByTestId("goods-box")).toHaveValue(""))
+  })
+
+  it("keeps no file whose check started: a check whose request found the session lost ran in the new one", async () => {
+    sessionStorage.setItem("cargolint.session", OLD)
+    const old = (r: RecordedRequest) => r.headers["x-cargolint-session"] === OLD
+    const mock = mockApi(table({
+      "POST /api/session/checks/file": (r) => (old(r) ? json({ detail: "session not found" }, 404)
+        : json({ job_id: "j3", state: "running", file_name: "packing.csv" }, 202)),
+      "GET /api/session/jobs/j3": json({ ...jobDone, job_id: "j3", line_nos: [1, 2], file_name: "packing.csv" }),
+    }))
+    render(<App />)
+    await userEvent.click(await screen.findByTestId("tab-upload"))
+    await userEvent.upload(screen.getByTestId("upload-input"), new File(["a,b\n1,2\n"], "packing.csv", { type: "text/csv" }))
+    await userEvent.click(screen.getByTestId("check-all"))
+    expect(await screen.findByTestId("session-lost")).toBeInTheDocument()
+    await waitFor(() => expect(mock.calls("POST /api/session/checks/file")).toHaveLength(2))
+    await userEvent.click(screen.getByTestId("tab-upload"))
+    await waitFor(() => expect(screen.queryByTestId("ready-to-check")).toBeNull())
   })
 
   it("shows the freshness warning and each release that could not be fetched", async () => {

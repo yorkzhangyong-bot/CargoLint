@@ -1,6 +1,6 @@
 // The input card (spec FR-007 to FR-011; contracts/ui.md §3.1): two tabs, "Goods description" first, then "Upload file".
-// Both panels stay mounted, so the typed descriptions and the waiting file are kept while the other tab shows
-// (data-model.md §4).
+// Both panels stay mounted, so the typed descriptions and the waiting file are kept while the other tab shows; they
+// live above the screen (unsentInput.tsx), so a lost session keeps them too (data-model.md §4).
 import { useState } from "react"
 
 import type { SessionView } from "@/api/types"

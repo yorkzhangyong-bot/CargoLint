@@ -49,7 +49,7 @@ export function OriginPicker({ session, snapshotCaption }: { session: SessionVie
         <Combobox items={items} value={value} onValueChange={(code: string | null) => pick(code)}
           itemToStringLabel={(code: string) => originLabel(code)}>
           <ComboboxInput id={`${id}-input`} aria-label={ORIGIN_LABEL} aria-describedby={`${id}-help`} triggerLabel={ORIGIN_OPTIONS}
-            className="min-h-[38px] w-56 rounded-control border-[#A1A1AA] bg-white text-[13px]" />
+            className="min-h-[38px] w-56 rounded-control border-[#A1A1AA] bg-white text-[13px] [&_input]:text-[13px]" />
           <ComboboxContent>
             <ComboboxEmpty>—</ComboboxEmpty>
             <ComboboxList>

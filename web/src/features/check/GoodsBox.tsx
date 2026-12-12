@@ -3,8 +3,6 @@
 // send nothing, the notice line. A refusal or a failed request shows under the box, which keeps its text; after a 202
 // the box is emptied, unless the clerk typed in it while the request ran. A taken slot does not disable it: the lines
 // wait in the queue.
-import { useState } from "react"
-
 import { useCheckText } from "@/api/mutations"
 import type { SessionView } from "@/api/types"
 import {
@@ -21,19 +19,21 @@ import { sentenceOf } from "@/lib/errors"
 
 import { OriginPicker } from "./OriginPicker"
 import { FIELD, PRIMARY } from "./styles"
+import { useUnsentInput } from "./unsentInput"
 
 export function GoodsBox({ session, snapshotCaption }: { session: SessionView; snapshotCaption: string }) {
-  const [text, setText] = useState("")
+  const { goods: text, setGoods: setText } = useUnsentInput()
   const check = useCheckText()
   const descriptions = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "")
   const error = sentenceOf(check.error, { tooLarge: TEXT_TOO_LONG })
 
   function submit() {
     const sent = text
-    check.mutate(
-      session.shipment ? { descriptions } : { descriptions, origin: session.origin },
-      { onSuccess: () => setText((current) => (current === sent ? "" : current)) },
-    )
+    // Through the promise, not a callback of this box: a check whose request found the session lost runs in the new
+    // session while the screen starts over, and the text it sent must not stay as unsent input. A refusal shows from
+    // check.error.
+    check.mutateAsync(session.shipment ? { descriptions } : { descriptions, origin: session.origin })
+      .then(() => setText((current) => (current === sent ? "" : current)), () => undefined)
   }
 
   return (

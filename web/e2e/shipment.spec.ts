@@ -59,9 +59,10 @@ test("the email card counts the questions, switches to 中文 and copies (FR-027
   await expect(card).toContainText("4 questions ready for the shipper")
   const english = (await page.getByTestId("email-text").textContent()) ?? ""
   await page.getByRole("button", { name: "中文" }).click()
-  await expect(page.getByTestId("email-text")).not.toHaveText(english)
+  // the box is empty while the Chinese draft loads (no draft of the other language stands in), so wait for Chinese
+  await expect(page.getByTestId("email-text")).toHaveText(/[一-鿿]/)
   const chinese = (await page.getByTestId("email-text").textContent()) ?? ""
-  expect(chinese).toMatch(/[一-鿿]/)
+  expect(chinese).not.toBe(english)
   await page.getByTestId("email-copy").click()
   const copied = await page.evaluate(() => navigator.clipboard.readText())
   expect(copied.replace(/\r\n/g, "\n")).toBe(chinese)                // the system clipboard may turn line breaks into CRLF

@@ -27,13 +27,12 @@ import { cn } from "@/lib/utils"
 import { OriginPicker } from "./OriginPicker"
 import { ReplaceConfirm } from "./ReplaceConfirm"
 import { PRIMARY, SECONDARY } from "./styles"
+import { useUnsentInput, type Waiting } from "./unsentInput"
 
 const SAMPLE_NAME = "sample_packing_list.xlsx"
 
-type Waiting = { kind: "file"; file: File } | { kind: "sample" } | null
-
 export function UploadTab({ session, snapshotCaption }: { session: SessionView; snapshotCaption: string }) {
-  const [waiting, setWaiting] = useState<Waiting>(null)
+  const { waiting, setWaiting } = useUnsentInput()
   const [confirm, setConfirm] = useState<{ question: string; counts: ConfirmData } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const checkFile = useCheckFile()
@@ -53,23 +52,24 @@ export function UploadTab({ session, snapshotCaption }: { session: SessionView; 
   function start(confirmed: boolean) {
     if (waiting === null) return
     setError(null)
-    const handlers = {
-      onSuccess: () => {
-        setWaiting(null)
-        setConfirm(null)
-      },
-      onError: (e: Error) => {
-        setConfirm(null)
-        if (e instanceof ApiError && e.status === 409 && e.confirm) {
-          setConfirm({ question: e.detail, counts: e.confirm })
-          return
-        }
-        const isFile = waiting.kind === "file"
-        setError(sentenceOf(e, { tooLarge: FILE_TOO_LARGE, failed: isFile ? UPLOAD_FAILED : undefined }))
-      },
+    const onError = (e: Error) => {
+      setConfirm(null)
+      if (e instanceof ApiError && e.status === 409 && e.confirm) {
+        setConfirm({ question: e.detail, counts: e.confirm })
+        return
+      }
+      const isFile = waiting.kind === "file"
+      setError(sentenceOf(e, { tooLarge: FILE_TOO_LARGE, failed: isFile ? UPLOAD_FAILED : undefined }))
     }
-    if (waiting.kind === "file") checkFile.mutate({ file: waiting.file, origin, confirm: confirmed }, handlers)
-    else checkSample.mutate({ origin, confirm: confirmed }, handlers)
+    const started = waiting.kind === "file"
+      ? checkFile.mutateAsync({ file: waiting.file, origin, confirm: confirmed }, { onError })
+      : checkSample.mutateAsync({ origin, confirm: confirmed }, { onError })
+    // Through the promise, not a callback of this tab: a check whose request found the session lost runs in the new
+    // session while the screen starts over, and its file must not stay waiting.
+    started.then(() => {
+      setWaiting(null)
+      setConfirm(null)
+    }, () => undefined)
   }
 
   function drop(event: DragEvent<HTMLDivElement>) {

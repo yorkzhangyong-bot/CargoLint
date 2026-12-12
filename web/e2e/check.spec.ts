@@ -2,7 +2,7 @@
 // typed lines and the sample, show the progress, ask before replacing a checked shipment, show the API's file refusals,
 // queue a typed line behind a running check, open a single typed line, fill the box from a "Try:" chip, and carry the
 // design reference's tokens and fonts. No model is called and no key is needed.
-import { checkLines, checkSample, expect, row, setDelay, test } from "./fixtures.ts"
+import { checkLines, checkSample, expect, openLine, row, setDelay, test } from "./fixtures.ts"
 
 export const FEATURE = "039"
 
@@ -168,4 +168,15 @@ test("the page carries the design reference's tokens and a Chinese font (FR-002,
     return document.fonts.check('14px "Noto Sans SC Variable"', "保温杯")
   })
   expect(chinese).toBe(true)
+})
+
+test("the chips, the table's headers and the panel's description have the reference's text sizes (FR-002)", async ({ page }) => {
+  await page.goto("/")
+  await checkSample(page)
+  await openLine(page, 3)
+  const size = (locator: import("@playwright/test").Locator) => locator.evaluate((el) => getComputedStyle(el).fontSize)
+  expect(await size(page.getByTestId("lines-table").getByTestId("status-chip").first())).toBe("12px")
+  expect(await size(page.getByTestId("lines-table").locator("th").first())).toBe("12px")
+  expect(await size(page.getByTestId("detail-description"))).toBe("16px")
+  expect(await size(page.locator("body"))).toBe("14px")                                   // the base size stays
 })
