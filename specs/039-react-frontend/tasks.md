@@ -628,7 +628,7 @@ unreachable API; the offline suite unchanged but for the assertions the author a
 
 **Independent Test**: component tests against the admin fixtures; the browser tests against the offline API.
 
-- [ ] T067 [P] [US5] Write `web/src/features/admin/AdminScreen.test.tsx`, `Rules.test.tsx`, `Data.test.tsx`,
+- [X] T067 [P] [US5] Write `web/src/features/admin/AdminScreen.test.tsx`, `Rules.test.tsx`, `Data.test.tsx`,
   `Cost.test.tsx` and `Quality.test.tsx` (first): the heading and its sentence; the side list "Rules", "Data", "Cost",
   "Quality" and no "Ask the agent"; Rules shows the API's threshold on a slider from 60 to 99, the floor as a value
   with no control, the hybrid switch, their three texts (the threshold's begins "At the HS-6, the higher of this and
@@ -638,13 +638,13 @@ unreachable API; the offline suite unchanged but for the assertions the author a
   and "—" with no shipment; Quality shows the rows under their keys, the captions, the `empty` sentence with no row,
   the history sentence, and "Export audit trail" disabled with no shipment (FR-029, FR-030, FR-031, FR-032, FR-033,
   FR-037)
-- [ ] T068 [US5] Write `web/e2e/admin.spec.ts` against the offline API (the scenarios of spec User Story 5): `/admin`
+- [X] T068 [US5] Write `web/e2e/admin.spec.ts` against the offline API (the scenarios of spec User Story 5): `/admin`
   opens directly with Rules at 85, the floor at 95 and the hybrid search on, and the Rules cards' computed border
   colour is `#E4E4E7`; the threshold set to 90 is kept and the Check shipment screen then shows the lines as the API
   routes them; Data reads as `GET /api/admin/data`; Cost shows the checked sample's figures; "Export audit trail"
   saves the bytes of `GET /api/session/audit.csv` and is disabled before a shipment; the Check shipment header has no
   "Admin" entry, and "Check shipment" in the Admin header returns to the shipment as it was (FR-042, FR-001, FR-002)
-- [ ] T069 [US5] `web/src/features/admin/AdminScreen.tsx`, `Rules.tsx`, `Data.tsx`, `Cost.tsx` and `Quality.tsx`. T067
+- [X] T069 [US5] `web/src/features/admin/AdminScreen.tsx`, `Rules.tsx`, `Data.tsx`, `Cost.tsx` and `Quality.tsx`. T067
   and T068 pass (FR-029, FR-030, FR-031, FR-032, FR-033)
 
 ---

@@ -97,8 +97,12 @@ async function jsonOf(response: Response): Promise<unknown> {
 }
 
 function detailOf(body: unknown): string | null {
-  if (body && typeof body === "object" && typeof (body as { detail?: unknown }).detail === "string") {
-    return (body as { detail: string }).detail
+  const detail = body && typeof body === "object" ? (body as { detail?: unknown }).detail : undefined
+  if (typeof detail === "string") return detail
+  if (Array.isArray(detail)) {                       // FastAPI's own 422: the validation messages, as the API sent them
+    const messages = detail.map((d) => (d && typeof d === "object" ? (d as { msg?: unknown }).msg : null))
+      .filter((m): m is string => typeof m === "string")
+    if (messages.length) return messages.join("; ")
   }
   return null
 }

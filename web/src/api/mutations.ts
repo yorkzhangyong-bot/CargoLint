@@ -2,7 +2,7 @@
 // 035 and, when it settles, answered or failed, invalidates the reads it may have changed: the API may have stored a
 // write before its request failed, so the screen then shows what the API actually stored (the author's decision of
 // 2026-12-11; spec FR-037). A job's reference from a 202 is tracked, so that its end is read once.
-import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query"
+import { type QueryClient, useMutation, type UseMutationOptions, useQueryClient } from "@tanstack/react-query"
 
 import { api, download, saveFile } from "./client"
 import { trackJob } from "./queries"
@@ -31,9 +31,11 @@ async function invalidate(client: QueryClient, keys: Keys): Promise<void> {
   await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })))
 }
 
-function useAction<V, R>(call: (vars: V) => Promise<R>, reads: (vars: V) => Keys) {
+function useAction<V, R>(call: (vars: V) => Promise<R>, reads: (vars: V) => Keys,
+  options?: Pick<UseMutationOptions<R, Error, V>, "mutationKey" | "scope">) {
   const client = useQueryClient()
   return useMutation<R, Error, V>({
+    ...options,
     mutationFn: async (vars) => {
       const result = await call(vars)
       const jobId = (result as { job_id?: string | null } | undefined)?.job_id
@@ -140,10 +142,14 @@ export function useDeleteLine() {
 }
 
 // --------------------------------------------------------------------------- the rules and the downloads
+/** Writes of the rules run one after another, so the last change the operator made is the one the API keeps. */
+export const RULES_WRITE = ["rules-write"] as const
+
 export function useSetRules() {
   return useAction(
     (vars: { threshold?: number; hybrid?: boolean }) => api<Rules>("/session/rules", { method: "PUT", json: vars }),
     () => [["rules"], ...SESSION_READS, ["line"]],
+    { mutationKey: [...RULES_WRITE], scope: { id: RULES_WRITE[0] } },
   )
 }
 
