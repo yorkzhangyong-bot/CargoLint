@@ -200,12 +200,16 @@ async function send<T>(path: string, options: RequestOptions, session: string | 
 
 async function withSession<T>(path: string, options: RequestOptions, raw: boolean): Promise<T> {
   if (!needsSession(path)) return send<T>(path, options, null, raw)
+  const used = await sessionRef()
   try {
-    return await send<T>(path, options, await sessionRef(), raw)
+    return await send<T>(path, options, used, raw)
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 404 || error.detail !== SESSION_NOT_FOUND) throw error
-    sessionStorage.removeItem(SESSION_KEY)
-    const fresh = await openSession()
+    // One new session per lost reference: when another request that found the same loss already stored a new one, the
+    // request goes again in it; otherwise the lost reference goes and a new session opens (a pending open is shared).
+    const stored = sessionStorage.getItem(SESSION_KEY)
+    if (stored === used) sessionStorage.removeItem(SESSION_KEY)
+    const fresh = stored !== null && stored !== used ? stored : await openSession()
     // The request goes again in the new session, and the listeners run once it is answered: the screen then starts over
     // on a session that already holds what that request did, such as a resent check's shipment with its origin.
     try {

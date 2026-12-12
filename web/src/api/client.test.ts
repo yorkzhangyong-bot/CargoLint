@@ -112,6 +112,40 @@ describe("the API's refusals (FR-037)", () => {
     expect(sessionStorage.getItem(SESSION_KEY)).toBe("s".repeat(32))
   })
 
+  const seconds: Array<[string, boolean]> = [["while the new session opens", false], ["after the new session was stored", true]]
+  for (const [when, later] of seconds) {
+    it(`opens one new session for one lost reference: a request that finds the same loss ${when} goes again in it`, async () => {
+      const old = "o".repeat(32)
+      sessionStorage.setItem(SESSION_KEY, old)
+      let opened = 0
+      let resent: () => void = () => undefined
+      const firstResent = new Promise<void>((done) => {
+        resent = done
+      })
+      const mock = mockApi({
+        "POST /api/sessions": async () => {
+          opened += 1
+          await new Promise((done) => setTimeout(done, 20))
+          return json({ session_id: String(opened).repeat(32) }, 201)
+        },
+        "GET /api/session": (r) => {
+          if (r.headers["x-cargolint-session"] === old) return lost
+          resent()
+          return json({ ok: true })
+        },
+        "GET /api/session/lines": async (r) => {
+          if (r.headers["x-cargolint-session"] !== old) return json({ lines: [] })
+          if (later) await firstResent                  // its 404 comes once the first request went again in the new one
+          return lost
+        },
+      })
+      await Promise.all([api("/session"), api("/session/lines")])
+      expect(mock.calls("POST /api/sessions")).toHaveLength(1)
+      expect(mock.calls("GET /api/session/lines").map((r) => r.headers["x-cargolint-session"])).toEqual([old, "1".repeat(32)])
+      expect(sessionStorage.getItem(SESSION_KEY)).toBe("1".repeat(32))
+    })
+  }
+
   const resends: Array<[string, ReplySpec]> = [
     ["answered", json({ job_id: "j2", state: "running", line_nos: [1] }, 202)],
     ["refused", json({ detail: "Line 1 has no description." }, 422)],

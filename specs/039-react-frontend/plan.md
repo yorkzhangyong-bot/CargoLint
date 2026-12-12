@@ -109,7 +109,7 @@ same address under `/api`; the server forwards it to `http://127.0.0.1:8000` wit
 | Concern | How it fits |
 |---|---|
 | The Host check (127.0.0.1 and localhost only) | the proxy keeps the browser's `Host` (`changeOrigin` stays false), `127.0.0.1:5173` or `:4173`, which the API accepts; a foreign `Host` is refused by Vite's own allowed-hosts check and again by the API |
-| `X-CargoLint-Session` | added by the client's one request function to every request to `/api/session` and below it; kept in the tab's `sessionStorage`; never in an address; a 404 "session not found" opens a new session with a notice |
+| `X-CargoLint-Session` | added by the client's one request function to every request to `/api/session` and below it; kept in the tab's `sessionStorage`; never in an address; a 404 "session not found" opens a new session, one per lost reference, with a notice |
 | The password gate | the first call, `GET /api/health`, answers 401 when a password is set; the app shows the password field, then sends `X-CargoLint-Password` on every request from memory and shows the API's text for a wrong one; the shell itself holds no data and is served ungated |
 | CORS | none needed and none added: one origin for the browser; the API still answers no other origin |
 | Paths | `/api/*` is the API; every other path is the app, so `/admin` (the screen) and `/api/admin/data` (the endpoint) do not collide |
@@ -178,7 +178,7 @@ addition of contracts/api-additions.md. Static copy (headings, button names, hel
 | Password: "Continue" | `GET /health` with `X-CargoLint-Password` (§1) | 401 `detail` shown; 200 → the app |
 | Snapshot caption; freshness warning; releases not fetched | `GET /health` (§2) | `snapshot_caption`, `freshness_warning`, `fetch_failures` |
 | Open the session | `POST /sessions` (§2) | `session_id` |
-| Session lost | any session request (§1) | 404 `detail` "session not found" → `POST /sessions`, the notice |
+| Session lost | any session request (§1) | 404 `detail` "session not found" → `POST /sessions`, once per lost reference; the notice |
 | The session's state, polled | `GET /session` (§2, +4) | `shipment` (`reference`, `file_name`, `origin`, `line_count`), `origin`, `job`, `queue[]` (`job_id`, `kind`, `line_no`, `texts`) |
 
 ### Input card

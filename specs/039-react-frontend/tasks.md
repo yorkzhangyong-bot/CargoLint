@@ -320,16 +320,17 @@ machine where the key is set; the fixtures are written and current; Playwright's
   of the API that is not 2xx throws `ApiError` with `status`, `detail` and `confirm`, a 500 whose body is the API's
   `{"detail": …}` included, and a 4xx without a JSON `detail` with the status text as its `detail`; a 404 "session not
   found" drops the reference, opens a new session once, repeats the request and reports the loss once it is answered;
-  for no answer of the API's, in both cases of data-model.md §5 (a `fetch` that rejects; an answer of status 500 or
-  above whose body is not the API's JSON `detail`: a 500 with an empty `text/plain` body, the plain-text 500 "Internal
-  Server Error" of an unexpected error inside the API, a 502 with an HTML body, a 504 with no body), `/api/health`
-  decides: a request to `/api/health` itself throws `ApiUnreachable`; any other request reads `/api/health` once, at
-  once, and throws `ApiUnreachable` when that read gets no answer of the API's either, and `RequestFailed` when it is
-  answered with 200 or 401, with the `status` of the answer that came and none after a `fetch` that rejected; so a
-  plain-text 500 from an action while `/api/health` answers 200 is a `RequestFailed` with `status` 500, never an
-  `ApiUnreachable`; two requests that fail together lead to one read of `/api/health`; a download returns the bytes and
-  the name from `Content-Disposition` (`filename*` first, a Chinese name included). See it fail (FR-003, FR-004, FR-005,
-  FR-028, FR-037, SC-010)
+  one lost reference gets one new session: requests that find the loss while it opens share it, and a request whose 404
+  comes after it was stored drops nothing and goes again in it; for no answer of the API's, in both cases of
+  data-model.md §5 (a `fetch` that rejects; an answer of status 500 or above whose body is not the API's JSON `detail`:
+  a 500 with an empty `text/plain` body, the plain-text 500 "Internal Server Error" of an unexpected error inside the
+  API, a 502 with an HTML body, a 504 with no body), `/api/health` decides: a request to `/api/health` itself throws
+  `ApiUnreachable`; any other request reads `/api/health` once, at once, and throws `ApiUnreachable` when that read gets
+  no answer of the API's either, and `RequestFailed` when it is answered with 200 or 401, with the `status` of the
+  answer that came and none after a `fetch` that rejected; so a plain-text 500 from an action while `/api/health`
+  answers 200 is a `RequestFailed` with `status` 500, never an `ApiUnreachable`; two requests that fail together lead to
+  one read of `/api/health`; a download returns the bytes and the name from `Content-Disposition` (`filename*` first, a
+  Chinese name included). See it fail (FR-003, FR-004, FR-005, FR-028, FR-037, SC-010)
 - [X] T030 `web/src/api/client.ts`: the one request function with those rules, `openSession`, `setPassword`,
   `download` (FR-003, FR-004, FR-005, FR-028)
 - [X] T031 [P] `web/src/api/types.ts` and `web/src/api/types.test.ts`: the wire types of data-model.md §5, the

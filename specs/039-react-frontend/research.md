@@ -107,7 +107,11 @@ kept in the page's memory only.
   its process ends, as feature 035 has it (no idle expiry at stage 1).
 - When the API answers 404 "session not found" (it was restarted), the client drops the reference, opens a new
   session, sends the request again in it and, once that is answered, shows the notice of spec FR-004, so the new
-  session is first read with what the request did (a resent check's shipment and its origin).
+  session is first read with what the request did (a resent check's shipment and its origin). One lost reference gets
+  one new session: requests that find the loss while the new session opens share that open, and a request whose 404
+  comes after the new session was stored drops nothing and goes again in it. Dropping whatever reference was stored
+  would drop the new session and open a second one: a check resent in the first would run there unseen while the
+  screen showed the second, empty one (code review round 3b; the author's answer of 2026-12-12).
 - Neither value enters an address, the history or a log line (spec SC-010). The API key never reaches the browser:
   no endpoint returns it.
 

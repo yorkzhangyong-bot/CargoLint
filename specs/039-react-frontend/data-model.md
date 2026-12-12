@@ -8,7 +8,7 @@ browser keeps, what it reads, the picks it holds until "Accept", and the test da
 
 | Value | Where | Lifetime | Rule |
 |---|---|---|---|
-| Session reference | `sessionStorage["cargolint.session"]` | the tab; a reload keeps it | written from `POST /sessions`; sent as `X-CargoLint-Session`; dropped on a 404 "session not found"; never in an address (research R-03) |
+| Session reference | `sessionStorage["cargolint.session"]` | the tab; a reload keeps it | written from `POST /sessions`; sent as `X-CargoLint-Session`; dropped on a 404 "session not found" only while it is still the lost one, so that the requests that find the same loss share one new session; never in an address (research R-03) |
 | Password | a variable of the request module | the page; a reload asks again | set from the password field; sent as `X-CargoLint-Password`; never stored, logged or put in an address |
 | Server state | TanStack Query's cache | the page | the reads of §2; nothing of it is written to storage |
 | View state | React state | the page | §3 and §4 |
