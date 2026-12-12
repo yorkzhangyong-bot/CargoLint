@@ -11,8 +11,8 @@ reference what they cover as `039/FR-###` or `039/SC-###`, or name the requireme
 - 039/FR-002: the agreement of both screens with the design reference in layout, spacing and states, beyond the tokens
   the tests read (the page background, the card borders and corners, the accent, the text colours, the fonts and the
   base size in web/e2e/check.spec.ts; the Admin cards' border in web/e2e/admin.spec.ts), is compared by eye at
-  1440 px with `design/check-shipment.dc.html` and `design/admin.dc.html` (tasks T075); each difference that
-  contracts/ui.md §6 does not list is noted in the feature's report.
+  1440 px with `design/check-shipment.dc.html` and `design/admin.dc.html` (tasks T075); every difference from the
+  reference is listed with its reason in contracts/ui.md §6.
 - 039/FR-044: the job `web-tests` of `.github/workflows/tests.yml`, on the workflow's triggers with no key and no
   secret, is pinned by `tests/unit/test_qa_workflows.py` (the job list `["offline-suite", "web-tests"]`, and no
   `secrets.` expression and no `OPENROUTER_API_KEY` in any `env` of the workflow, a job or a step). That file cannot

@@ -340,7 +340,7 @@ machine where the key is set; the fixtures are written and current; Playwright's
 - [X] T033 `web/src/lib/format.ts` and `web/src/lib/path.ts` (the screen from the address, changed with the browser's
   history, `/admin` and `/`) (FR-001, FR-017, FR-032)
 - [X] T034 Write `web/src/api/queries.test.tsx` (first, with fake timers and `mockApi`): with a job or a queue entry
-  in `GET /session`, `session` and `lines` are read every 1000 ms and never faster, and the open line's detail too
+  in `GET /session`, `session` and `lines` are polled every 1000 ms and never faster, and the open line's detail too
   while a job covers it; with neither, no request is repeated; a 202 makes `session` be read at once; a tracked job
   that left the slot and the queue is read once: `failed` gives its `error`, a typed check of one line gives the line
   to open; a queue entry that waits while the slot holds no job has its job read with `session`, for its label; while
@@ -349,12 +349,16 @@ machine where the key is set; the fixtures are written and current; Playwright's
   HS-6 clears `level` and `picked`; a write whose request failed is followed by the reads of an answered write (the
   author's decision of 2026-12-11): "Accept" answered with a plain-text 500 while `/api/health` answers 200 throws
   `RequestFailed`, and `session`, `lines` and that line's detail are then read again, so the detail holds what the
-  API stored (the second answer, in which the line is accepted). See it fail (FR-005, FR-012, FR-015, FR-023, FR-037,
-  SC-007)
+  API stored (the second answer, in which the line is accepted); when a read of `session` shows that a started job
+  has ended, `lines` is read once more at once, also when it was read while the job ran. See it fail (FR-005, FR-012,
+  FR-015, FR-023, FR-037, SC-007). Departure, accepted by the author on 2026-12-12: these tests were written after
+  T035's code and committed with it; they were checked by mutation instead, each seen to fail with its code broken
+  on purpose
 - [X] T035 `web/src/api/queries.ts` and `web/src/api/mutations.ts`: the query keys and hooks of data-model.md §2, the
   polling state, the tracked jobs, the pick's parameters; one mutation per action of plan "Action-to-endpoint map",
   each invalidating the reads it changes, when it is answered and also when its request failed, so that the screen
-  shows what the API stored (FR-012, FR-035, FR-037)
+  shows what the API stored (FR-012, FR-035, FR-037). Departure: built before T034's tests, in the same commit (see
+  T034)
 - [X] T036 Write `web/src/App.test.tsx` and `web/src/features/gate/gate.test.tsx` (first): `/` shows Check shipment
   and `/admin` Admin; the Check shipment header holds no "Admin" entry, the Admin header holds "Check shipment", and
   going there keeps the session (one `POST /sessions` in the whole test); a 401 from `/api/health` shows the password
@@ -566,7 +570,9 @@ unreachable API; the offline suite unchanged but for the assertions the author a
   allowed: `git diff --stat main -- tests/ui tests/integration tests/adversarial` is empty, and `git diff --stat main
   -- tests/unit` names only `tests/unit/test_check_traceability.py` (and `tests/unit/test_qa_workflows.py` once T071
   is done); and `git diff --stat main -- app.py ui/ package.json package-lock.json playwright.config.ts
-  playwright.global-setup.ts tests/e2e-browser/` is empty (FR-034, FR-036, FR-038, FR-040, SC-003)
+  playwright.global-setup.ts tests/e2e-browser/` is empty (FR-034, FR-036, FR-038, FR-040, SC-003). Departure:
+  `EmailCard.tsx` and `DeleteConfirm.tsx` were built here, since T056's and T057's tests needed them, before their own
+  tests (T064, T061), which were checked by mutation instead (see T034)
 
 **Checkpoint**: the three P1 stories are done: the React UI checks, shows and decides, and adds no rule.
 
@@ -586,7 +592,8 @@ unreachable API; the offline suite unchanged but for the assertions the author a
   "Delete line" opens the confirm with the sentence of contracts/ui.md §4, "Cancel" sends nothing, "Delete" calls the
   endpoint, and afterwards the panel moves to the next row of the list or closes; a 409 shows its reason; all three
   are disabled on a covered line (`detail.covered`) with the API's reason, the reply button too (FR-019, FR-024,
-  FR-025, FR-026, FR-037)
+  FR-025, FR-026, FR-037). Departure: `DeleteConfirm.test.tsx` came after its code, built in T060, and was checked by
+  mutation instead (see T034)
 - [X] T062 [US3] Write `web/e2e/update.spec.ts` against the offline API (the scenarios of spec User Story 3): a
   flagged line re-checked with a clear description the recorded outputs know ends in review; an emptied field shows
   "Write the goods description first."; a reply on a line that asks the shipper re-checks that line only and shows the
@@ -611,7 +618,9 @@ unreachable API; the offline suite unchanged but for the assertions the author a
   card shows while `summary.ask` is above zero, with the count from `line_nos`, the draft's text with its line breaks,
   the switch to 中文 reading the Chinese draft, and "Copy email" putting the text on the clipboard; a change of origin
   shows the API's `message` as a short message, a 400 shows its `detail` at the picker and puts the picker back, and a
-  running job does not disable the picker (FR-009, FR-027, FR-037, FR-039)
+  running job does not disable the picker (FR-009, FR-027, FR-037, FR-039). Departure: these tests came after their
+  code (the email card, built in T060; the picker's message and refusal, built with User Story 1; the short messages,
+  with the shell) and were checked by mutation instead (see T034)
 - [X] T065 [US4] Write `web/e2e/shipment.spec.ts` against the offline API (the scenarios of spec User Story 4): the
   origin changed to US on the checked sample shows "Origin US — TARIC rules re-applied to n lines, no model call", and
   the origin column and block 4 read US; with no shipment the message reads "Origin US kept for the next shipment" and

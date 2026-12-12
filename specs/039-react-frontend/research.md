@@ -227,7 +227,9 @@ mutation that invalidates the reads it changes, when it is answered and also whe
 - **Polling** (spec FR-012): while `GET /session` shows a job in the slot or an entry in the queue, `session` and
   `lines` are read again every second, and the open line's detail too while a job covers it; with neither, nothing
   is polled. This is also what moves the API's queue on: the API finishes a done job on the session's next request
-  (feature 035, "Finishing").
+  (feature 035, "Finishing"). When a read of `session` shows that a job has ended, `lines`, the open line's detail,
+  `email` and `cost` are read once more at once, so that the final list is not stale: the list's last poll may have
+  been answered while the job still ran.
 - **A job's end**: the client keeps the references of the jobs it started (the `job_id` of every 202) and of the
   slot's job. When one has left the slot and the queue, it reads `GET /session/jobs/{jid}` once and shows the job's
   `error` as an alert until dismissed, or opens the line when the job was the check of a single typed line.

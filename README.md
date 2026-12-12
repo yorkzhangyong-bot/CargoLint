@@ -23,7 +23,7 @@ set OPENROUTER_API_KEY=sk-or-...                           # or put it in .env (
 python -m rag.loader --demo                               # builds the knowledge base (≈ 10 min, ≈ $0.02)
 python -m rag.loader                                      # full EBTI rulings index for precedent-driven retrieval, every chapter (124k rulings, ≈ 2.5 h estimated, ≈ $0.5, 3.5 GB on disk)
 python -m rag.loader --taric                              # one-time TARIC snapshot for digits 9–10 and measures (needs gpg, see below)
-pytest -q                                                 # 950 offline tests, no key needed
+pytest -q                                                 # 2305 offline tests, no key needed
 streamlit run app.py
 python -m api                                             # the HTTP interface of feature 035 on 127.0.0.1:8000 (see "The API")
 ```
