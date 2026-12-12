@@ -41,6 +41,7 @@ describe("the progress row (FR-012)", () => {
   it("shows the status line in the label's place while no job runs, and no step", () => {
     renderWithApi(<Progress session={sessionChecked as SessionView} lines={lines} />)
     expect(screen.getByTestId("status-line")).toHaveTextContent(lines.status_line)
+    expect(screen.getByTestId("status-row")).toHaveTextContent(`${lines.status_line}·Duty and measures for origin CN · China`)
     expect(screen.queryByTestId("progress")).toBeNull()
     expect(screen.queryAllByTestId("progress-step")).toEqual([])
   })

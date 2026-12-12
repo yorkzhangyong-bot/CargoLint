@@ -40,6 +40,8 @@ export function EmailCard({ lines }: { lines: LinesView }) {
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" data-testid="email-copy" disabled={!email} className={`${SECONDARY} inline-flex items-center gap-2`}
           onClick={async () => setFailed(!(await copyText(email?.text ?? "")))}>
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"
+            strokeLinecap="round" strokeLinejoin="round"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3" /></svg>
           {COPY_EMAIL}
         </button>
         {failed && <span role="alert" className="text-[13px] text-danger">{COPY_FAILED}</span>}

@@ -47,6 +47,8 @@ export function Summary({ detail, selected, chosen, snapshotCaption }: {
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <span className="text-xs text-ink-3">{d.hs6 ? SUMMARY_DECIDED : SUMMARY_SUGGESTED}</span>
         <span className="inline-flex items-center gap-1 rounded-full border border-ready-line bg-ready-bg px-2.5 py-0.5 text-xs font-medium text-ready-fg">
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"
+            strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /></svg>
           {snapshotCaption}
         </span>
       </div>
@@ -68,6 +70,8 @@ export function Summary({ detail, selected, chosen, snapshotCaption }: {
         {toCopy && (
           <button type="button" data-testid="copy-code" onClick={() => copy(toCopy)}
             className="inline-flex min-h-[34px] items-center gap-1.5 rounded-control bg-[#18181B] px-3 py-1.5 text-[13px] font-medium text-white focus-visible:shadow-focus focus-visible:outline-none">
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" strokeLinejoin="round"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3" /></svg>
             {copyCode(spacedCode(toCopy))}
           </button>
         )}

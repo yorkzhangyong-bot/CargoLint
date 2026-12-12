@@ -687,7 +687,7 @@ unreachable API; the offline suite unchanged but for the assertions the author a
   names either: it is the traceability check itself, which `traceability.yml` runs on every pull request to main); and
   the parity table of plan.md with, for each row marked "Same" or "New", the test file that reaches it (SC-001,
   SC-011)
-- [ ] T075 The last run, in this order: `.venv/Scripts/python -m pytest -q` (once with no key in the environment, and
+- [X] T075 The last run, in this order: `.venv/Scripts/python -m pytest -q` (once with no key in the environment, and
   the three `python -m` helpers once with a dummy key set, as their tests run them); `npm --prefix web run typecheck`;
   `npm --prefix web test`; `npm --prefix web run e2e`; `.venv/Scripts/python scripts/check_spec.py
   specs/039-react-frontend`; the traceability check as CI runs it (quickstart.md §6) with every FR and SC traced; `git

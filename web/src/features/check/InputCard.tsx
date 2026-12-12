@@ -9,14 +9,16 @@ import { GoodsBox } from "./GoodsBox"
 import { CARD } from "./styles"
 import { UploadTab } from "./UploadTab"
 
-const TAB = "min-h-11 rounded-none border-0 bg-transparent px-0.5 py-3 font-medium text-ink-3 shadow-none data-[selected]:text-ink data-[selected]:shadow-[inset_0_-2px_0_var(--color-brand)] focus-visible:shadow-focus focus-visible:outline-none"
+// Base UI marks the open tab with data-active; the line variant drops the default variant's raised look.
+const TAB = "h-auto min-h-11 flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-0.5 py-3 font-medium text-ink-3 shadow-none after:hidden hover:text-ink data-active:border-ink data-active:bg-transparent data-active:text-ink focus-visible:shadow-focus focus-visible:outline-none"
 
 export function InputCard({ session, snapshotCaption }: { session: SessionView; snapshotCaption: string }) {
   const [tab, setTab] = useState("goods")
   return (
     <div data-testid="input-card" className={CARD}>
       <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
-        <TabsList aria-label="Input" className="h-auto w-full justify-start gap-5 rounded-none border-b border-line-soft bg-transparent px-[18px] py-0">
+        <TabsList aria-label="Input" variant="line"
+          className="h-auto w-full justify-start gap-5 rounded-none border-b border-line-soft bg-transparent px-[18px] py-0 group-data-horizontal/tabs:h-auto">
           <TabsTrigger value="goods" data-testid="tab-goods" className={TAB}>{TAB_GOODS}</TabsTrigger>
           <TabsTrigger value="upload" data-testid="tab-upload" className={TAB}>{TAB_UPLOAD}</TabsTrigger>
         </TabsList>

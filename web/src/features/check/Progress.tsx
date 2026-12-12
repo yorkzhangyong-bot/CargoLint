@@ -1,6 +1,7 @@
 // The progress row, the queue and the jobs' errors (spec FR-012; contracts/ui.md §3.2). While the session's slot holds a
 // job: its label (the running step and the seconds) and one row per finished step from the job's plain fields; else the
-// status line. The waiting entries with their texts, or a waiting check's job label. Every text is the API's.
+// status line in the label's place; the origin's sentence after either. The waiting entries with their texts, or a
+// waiting check's job label. Every text is the API's.
 import { shell, useConnection, useWaitingLabel } from "@/api/queries"
 import type { LinesView, QueueEntry, SessionView } from "@/api/types"
 import { Notice } from "@/components/Notice"
@@ -57,7 +58,13 @@ export function Progress({ session, lines }: { session: SessionView; lines: Line
           )}
         </div>
       ) : (
-        statusLine && <div data-testid="status-line" className="text-[13px] text-ink-2">{statusLine}</div>
+        statusLine && (
+          <div data-testid="status-row" className="flex flex-wrap items-center gap-2.5 text-[13px] text-ink-2">
+            <span data-testid="status-line">{statusLine}</span>
+            <span className="text-ink-4">·</span>
+            <span>{originLine(origin, countryName(origin) ?? origin)}</span>
+          </div>
+        )
       )}
       {listed.map((entry) => <WaitingEntry key={entry.job_id} entry={entry} slotHoldsJob={job !== null} />)}
       {jobErrors.map((error, i) => (
