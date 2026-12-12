@@ -181,6 +181,23 @@ test("the chips, the table's headers and the panel's description have the refere
   expect(await size(page.locator("body"))).toBe("14px")                                   // the base size stays
 })
 
+test("'Check lines' and 'Check all lines' sit beside the origin picker at 1440 and 1280 px (FR-009)", async ({ page }) => {
+  await page.goto("/")
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const [tab, button] of [["tab-goods", "check-lines"], ["tab-upload", "check-all"]]) {
+      await page.getByTestId(tab).click()
+      const place = await page.evaluate((id) => {
+        const visible = (el: Element) => el.getClientRects().length > 0
+        const picker = [...document.querySelectorAll('[data-testid="origin-picker"]')].find(visible)!.getBoundingClientRect()
+        const check = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect()
+        return { right: check.left >= picker.right, sameRow: check.top < picker.bottom && check.bottom > picker.top }
+      }, button)
+      expect(place, `${button} at ${width} px`).toEqual({ right: true, sameRow: true })
+    }
+  }
+})
+
 test("the table's header cells and the count cards have the reference's padding, on a 16 px root (FR-002)", async ({ page }) => {
   await page.goto("/")
   await checkSample(page)

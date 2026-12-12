@@ -32,14 +32,15 @@ import { useUnsentInput, type Waiting } from "./unsentInput"
 const SAMPLE_NAME = "sample_packing_list.xlsx"
 
 export function UploadTab({ session, snapshotCaption }: { session: SessionView; snapshotCaption: string }) {
-  const { waiting, setWaiting } = useUnsentInput()
+  const { waiting, setWaiting, uploadError: error, setUploadError: setError } = useUnsentInput()
   const [confirm, setConfirm] = useState<{ question: string; counts: ConfirmData } | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const checkFile = useCheckFile()
   const checkSample = useCheckSample()
   const checkAll = useRef<HTMLButtonElement>(null)
   const taken = slotTaken(session)
-  const origin = session.shipment?.origin ?? session.origin
+  // the origin only while no shipment is open, as the goods box sends it: with one open, the API takes the session's
+  // kept origin, which is the open shipment's, and a check resent in a new session never carries a lost one's (FR-009)
+  const origin = session.shipment ? undefined : session.origin
   const pending = checkFile.isPending || checkSample.isPending
   const reason = taken ? WAIT : waiting === null ? NOTHING_WAITS : null
 
@@ -52,24 +53,23 @@ export function UploadTab({ session, snapshotCaption }: { session: SessionView; 
   function start(confirmed: boolean) {
     if (waiting === null) return
     setError(null)
-    const onError = (e: Error) => {
+    const isFile = waiting.kind === "file"
+    const started = waiting.kind === "file"
+      ? checkFile.mutateAsync({ file: waiting.file, origin, confirm: confirmed })
+      : checkSample.mutateAsync({ origin, confirm: confirmed })
+    // Through the promise, not callbacks of this tab: a check whose request found the session lost runs in the new
+    // session while the screen starts over, so its file must not stay waiting, and the refusal it got shows here.
+    started.then(() => {
+      setWaiting(null)
+      setConfirm(null)
+    }, (e: unknown) => {
       setConfirm(null)
       if (e instanceof ApiError && e.status === 409 && e.confirm) {
         setConfirm({ question: e.detail, counts: e.confirm })
         return
       }
-      const isFile = waiting.kind === "file"
       setError(sentenceOf(e, { tooLarge: FILE_TOO_LARGE, failed: isFile ? UPLOAD_FAILED : undefined }))
-    }
-    const started = waiting.kind === "file"
-      ? checkFile.mutateAsync({ file: waiting.file, origin, confirm: confirmed }, { onError })
-      : checkSample.mutateAsync({ origin, confirm: confirmed }, { onError })
-    // Through the promise, not a callback of this tab: a check whose request found the session lost runs in the new
-    // session while the screen starts over, and its file must not stay waiting.
-    started.then(() => {
-      setWaiting(null)
-      setConfirm(null)
-    }, () => undefined)
+    })
   }
 
   function drop(event: DragEvent<HTMLDivElement>) {

@@ -53,8 +53,8 @@ function Ready({ screen }: { screen: Screen }) {
         <FailedRequest />
         {screen === "check" && health?.kind === "open" && <KbNotices health={health.health} />}
         {/* a new session in place of a lost one starts the screen over: no line open, nothing kept of the lost one but
-            the clerk's unsent input, which lives above the screen (spec FR-004) */}
-        {screen === "admin" ? <AdminScreen /> : <UnsentInputProvider><CheckScreen key={sessionNo} /></UnsentInputProvider>}
+            the clerk's unsent input, which lives above the shell (spec FR-004) */}
+        {screen === "admin" ? <AdminScreen /> : <CheckScreen key={sessionNo} />}
       </main>
     </>
   )
@@ -76,7 +76,10 @@ export function App({ client }: { client?: QueryClient }) {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Shell />
+        {/* the clerk's unsent input outlives the screens, the notices and the password field (spec FR-004) */}
+        <UnsentInputProvider>
+          <Shell />
+        </UnsentInputProvider>
         <Toaster position="bottom-right" />
       </TooltipProvider>
     </QueryClientProvider>

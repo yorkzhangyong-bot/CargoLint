@@ -63,7 +63,8 @@ export function setPassword(value: string | null): void {
   password = value
 }
 
-/** Called when the API answered "session not found" and a new session was opened in its place. */
+/** Called when the API answered "session not found" and a new session was opened in its place, once the request has
+ * been sent again in the new session and answered. */
 export function onSessionLost(listener: () => void): () => void {
   lostListeners.add(listener)
   return () => lostListeners.delete(listener)
@@ -205,8 +206,13 @@ async function withSession<T>(path: string, options: RequestOptions, raw: boolea
     if (!(error instanceof ApiError) || error.status !== 404 || error.detail !== SESSION_NOT_FOUND) throw error
     sessionStorage.removeItem(SESSION_KEY)
     const fresh = await openSession()
-    for (const listener of lostListeners) listener()
-    return send<T>(path, options, fresh, raw)
+    // The request goes again in the new session, and the listeners run once it is answered: the screen then starts over
+    // on a session that already holds what that request did, such as a resent check's shipment with its origin.
+    try {
+      return await send<T>(path, options, fresh, raw)
+    } finally {
+      for (const listener of lostListeners) listener()
+    }
   }
 }
 

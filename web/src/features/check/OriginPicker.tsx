@@ -43,7 +43,9 @@ export function OriginPicker({ session, snapshotCaption }: { session: SessionVie
   }
 
   return (
-    <div data-testid="origin-picker" className="flex flex-col gap-1">
+    // capped at about the width of the label and the select, so that the description and the caption wrap under them
+    // and the check button stays beside the picker at 1280 px and more (FR-009)
+    <div data-testid="origin-picker" className="flex max-w-72 flex-col gap-1">
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={`${id}-input`} className="text-[13px] text-[#3F3F46]">{ORIGIN_LABEL}</label>
         <Combobox items={items} value={value} onValueChange={(code: string | null) => pick(code)}

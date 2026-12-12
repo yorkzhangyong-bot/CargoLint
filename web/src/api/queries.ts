@@ -128,11 +128,12 @@ export function createQueryClient(): QueryClient {
   })
   onSessionLost(() => {
     // A new session replaced the lost one (spec FR-004): nothing read for the lost session stays, no job of it is
-    // tracked or alerted, and the screens read again for the new session, so the Check shipment screen starts empty.
+    // tracked or alerted, no read of it is boxed, and the screens read again for the new session, so the Check shipment
+    // screen starts empty.
     tracked.clear()
     awaitingEnd = false
     client.removeQueries({ predicate: (q) => !isHealth(q) })
-    update({ sessionLost: true, sessionNo: connection.sessionNo + 1, jobErrors: [] })
+    update({ sessionLost: true, sessionNo: connection.sessionNo + 1, jobErrors: [], failedRead: null })
   })
   return client
 }

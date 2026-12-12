@@ -1,8 +1,10 @@
 // The goods-description tab (spec FR-007; contracts/ui.md §3.1): one description per line, "Check lines" sending each
 // non-empty line as one description (the origin only while no shipment is open), the "Try:" chips that fill the box and
-// send nothing, the notice line. A refusal or a failed request shows under the box, which keeps its text; after a 202
-// the box is emptied, unless the clerk typed in it while the request ran. A taken slot does not disable it: the lines
-// wait in the queue.
+// send nothing, the notice line. A refusal or a failed request shows under the box until the next edit or check, and the
+// box keeps its text; after a 202 the box is emptied, unless the clerk typed in it while the request ran. A taken slot
+// does not disable it: the lines wait in the queue.
+import { useLayoutEffect, useRef } from "react"
+
 import { useCheckText } from "@/api/mutations"
 import type { SessionView } from "@/api/types"
 import {
@@ -22,29 +24,49 @@ import { FIELD, PRIMARY } from "./styles"
 import { useUnsentInput } from "./unsentInput"
 
 export function GoodsBox({ session, snapshotCaption }: { session: SessionView; snapshotCaption: string }) {
-  const { goods: text, setGoods: setText } = useUnsentInput()
+  const { goods: text, setGoods: setText, goodsError: error, setGoodsError: setError, goodsHadFocus } = useUnsentInput()
   const check = useCheckText()
+  const box = useRef<HTMLTextAreaElement>(null)
   const descriptions = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "")
-  const error = sentenceOf(check.error, { tooLarge: TEXT_TOO_LONG })
+
+  // When the box had the focus as it went (the screen starting over for a new session, the notice that the API cannot
+  // be reached, the password field), it gets the focus back with the caret at the end, so typing goes on (FR-038).
+  useLayoutEffect(() => {
+    const element = box.current
+    if (element && goodsHadFocus.current) {
+      goodsHadFocus.current = false
+      element.focus()
+      element.setSelectionRange(element.value.length, element.value.length)
+    }
+    return () => {
+      goodsHadFocus.current = element !== null && document.activeElement === element
+    }
+  }, [goodsHadFocus])
+
+  function edit(next: string) {
+    setText(next)
+    setError(null)
+  }
 
   function submit() {
     const sent = text
-    // Through the promise, not a callback of this box: a check whose request found the session lost runs in the new
-    // session while the screen starts over, and the text it sent must not stay as unsent input. A refusal shows from
-    // check.error.
+    setError(null)
+    // Through the promise, not callbacks of this box: a check whose request found the session lost runs in the new
+    // session while the screen starts over, so the text it sent must not stay, and the refusal it got shows here.
     check.mutateAsync(session.shipment ? { descriptions } : { descriptions, origin: session.origin })
-      .then(() => setText((current) => (current === sent ? "" : current)), () => undefined)
+      .then(() => setText((current) => (current === sent ? "" : current)),
+        (e: unknown) => setError(sentenceOf(e, { tooLarge: TEXT_TOO_LONG })))
   }
 
   return (
     <div className="flex flex-col gap-3 px-[18px] py-4">
-      <textarea data-testid="goods-box" aria-label={GOODS_LABEL} placeholder={GOODS_PLACEHOLDER} rows={3} value={text}
-        onChange={(e) => setText(e.target.value)} className={`${FIELD} resize-y leading-relaxed`} />
+      <textarea ref={box} data-testid="goods-box" aria-label={GOODS_LABEL} placeholder={GOODS_PLACEHOLDER} rows={3}
+        value={text} onChange={(e) => edit(e.target.value)} className={`${FIELD} resize-y leading-relaxed`} />
       {error && <div data-testid="goods-error" role="alert" className="text-[13px] text-danger">{error}</div>}
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
         <span className="text-ink-3">{TRY}</span>
         {TRY_EXAMPLES.map((example) => (
-          <button key={example} type="button" data-testid="try-chip" title={example} onClick={() => setText(example)}
+          <button key={example} type="button" data-testid="try-chip" title={example} onClick={() => edit(example)}
             className="min-h-[30px] rounded-full border border-line-soft bg-[#FAFAFA] px-3 py-1 text-[13px] text-[#3F3F46] focus-visible:border-brand-ring focus-visible:shadow-focus focus-visible:outline-none">
             {tryLabel(example)}
           </button>

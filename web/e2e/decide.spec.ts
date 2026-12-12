@@ -12,6 +12,16 @@ async function decidedLevels(page: import("@playwright/test").Page): Promise<str
   return boxes(page).evaluateAll((all) => all.map((b) => b.getAttribute("data-decided") ?? ""))
 }
 
+/** How far the Pick buttons of a pick table reach past the visible edge of its scrolling box, scrolled to the start. */
+function pickOverhang(table: import("@playwright/test").Locator): Promise<number> {
+  return table.evaluate((t) => {
+    const box = t.parentElement!
+    box.scrollLeft = 0
+    const edge = box.getBoundingClientRect().left + box.clientLeft + box.clientWidth
+    return Math.max(...[...t.querySelectorAll('[data-testid="pick"]')].map((b) => b.getBoundingClientRect().right - edge))
+  })
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/")
   await checkSample(page)
@@ -59,6 +69,25 @@ test("line 10's TARIC-10 pick lists nine subdivisions, three under anti-dumping,
   await page.getByTestId("accept").click()
   await expect.poll(() => decidedLevels(page), { timeout: 15_000 }).toEqual(["true", "true", "true", "true", "true"])
   await expect(page.getByTestId("decided")).toContainText("confirmed by you")
+})
+
+test("the Pick column of the TARIC-10 and the CN-8 pick tables shows 'Pick' and 'Picked' whole at 1440 and 1024 px (FR-022)", async ({ page }) => {
+  await openLine(page, 10)
+  const taric = page.getByTestId("taric-table")
+  await expect(taric.locator('[data-testid="pick"][aria-pressed="true"]')).toHaveText("Picked")
+  for (const width of [1440, 1024]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await pickOverhang(taric), `TARIC-10 table at ${width} px`).toBeLessThanOrEqual(0)
+  }
+  await page.getByTestId("accept").click()
+  await expect.poll(() => decidedLevels(page), { timeout: 15_000 }).toEqual(["true", "true", "true", "true", "true"])
+  await page.getByTestId("change-level").getByRole("button", { name: "CN-8" }).click()
+  const cn8 = page.getByTestId("cn8-table")
+  await expect(cn8.locator('[data-testid="pick"][aria-pressed="true"]')).toHaveText("Picked")
+  for (const width of [1440, 1024]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await pickOverhang(cn8), `CN-8 table at ${width} px`).toBeLessThanOrEqual(0)
+  }
 })
 
 test("on line 10, a typed other HS-6 and 'Ask shipper' ask the plain question (FR-023)", async ({ page }) => {

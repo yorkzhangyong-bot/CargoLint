@@ -25,6 +25,9 @@ import { Precedent } from "./Precedent"
 const TABLE = "w-full table-fixed border-separate border-spacing-0 text-left text-[13px]"
 const TH = "bg-[#FAFAFA] px-2.5 py-2 font-medium text-ink-3"
 const TD = "border-t border-line-soft px-2.5 py-2 align-top break-words"
+// The Pick column holds "Picked" whole in the panel's 340 px at its default width: a wider share than the reference's,
+// taken from the other columns, and less padding beside the button, so that no button reaches past the table's edge.
+const PICK_CELL = "px-1.5"
 
 function PickButton({ picked, disabled, onPick }: { picked: boolean; disabled: boolean; onPick: () => void }) {
   return (
@@ -47,10 +50,10 @@ export function Cn8PickTable({ rows, chosen, disabled, onPick }: {
       <table data-testid="cn8-table" className={TABLE}>
         <thead>
           <tr>
-            <th scope="col" className={cn(TH, "w-[22%]")}>{COL_CN8}</th>
-            <th scope="col" className={cn(TH, "w-[46%]")}>{COL_DESCRIPTION}</th>
-            <th scope="col" className={cn(TH, "w-[17%]")}>{COL_CONFIDENCE}<div className="font-normal">{MODEL_ESTIMATE}</div></th>
-            <th scope="col" className={cn(TH, "w-[15%]")}>{PICK}</th>
+            <th scope="col" className={cn(TH, "w-[20%]")}>{COL_CN8}</th>
+            <th scope="col" className={cn(TH, "w-[42%]")}>{COL_DESCRIPTION}</th>
+            <th scope="col" className={cn(TH, "w-[16%]")}>{COL_CONFIDENCE}<div className="font-normal">{MODEL_ESTIMATE}</div></th>
+            <th scope="col" className={cn(TH, PICK_CELL, "w-[22%]")}>{PICK}</th>
           </tr>
         </thead>
         <tbody>
@@ -68,7 +71,7 @@ export function Cn8PickTable({ rows, chosen, disabled, onPick }: {
                 )}
               </td>
               <td className={cn(TD, "tabular-nums")}>{row.confidence === null ? "" : `${row.confidence} %`}</td>
-              <td className={TD}>
+              <td className={cn(TD, PICK_CELL)}>
                 <PickButton picked={row.value === chosen} disabled={disabled} onPick={() => onPick(row.value)} />
               </td>
             </tr>
@@ -97,11 +100,11 @@ export function TaricPickTable({ taric, chosen, precedent, disabled, onPick }: {
         <table data-testid="taric-table" className={TABLE}>
           <thead>
             <tr>
-              <th scope="col" className={cn(TH, "w-[27%]")}>{COL_TARIC10}</th>
-              <th scope="col" className={cn(TH, "w-[31%]")}>{COL_DESCRIPTION}</th>
+              <th scope="col" className={cn(TH, "w-[18%]")}>{COL_TARIC10}</th>
+              <th scope="col" className={cn(TH, "w-[30%]")}>{COL_DESCRIPTION}</th>
               <th scope="col" className={cn(TH, "w-[12%]")}>{COL_DUTY}</th>
-              <th scope="col" className={cn(TH, "w-[16%]")}>{COL_ANTI_DUMPING}</th>
-              <th scope="col" className={cn(TH, "w-[14%]")}>{PICK}</th>
+              <th scope="col" className={cn(TH, "w-[18%]")}>{COL_ANTI_DUMPING}</th>
+              <th scope="col" className={cn(TH, PICK_CELL, "w-[22%]")}>{PICK}</th>
             </tr>
           </thead>
           <tbody>
@@ -121,7 +124,7 @@ export function TaricPickTable({ taric, chosen, precedent, disabled, onPick }: {
                 <td data-testid="anti-dumping" className={cn(TD, row.anti_dumping === NONE ? "" : "font-medium text-danger")}>
                   {row.anti_dumping}
                 </td>
-                <td className={TD}>
+                <td className={cn(TD, PICK_CELL)}>
                   <PickButton picked={row.value === chosen} disabled={disabled} onPick={() => onPick(row.value)} />
                 </td>
               </tr>
