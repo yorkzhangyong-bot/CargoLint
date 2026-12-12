@@ -125,7 +125,8 @@ test("a session dropped by the API, then Accept pressed with no reload: the lost
   await expectEmptyWithNewSession(page, before)
 })
 
-test("a real outage: the notice alone, the recovery with a new session, the notice again, then the lost session (FR-005)", async ({ page, processes }) => {
+// Run by the project "outage" alone, after the other tests (playwright.config.ts).
+test("a real outage: the notice alone, the recovery with a new session, the notice again, then the lost session (FR-005)", { tag: "@outage" }, async ({ page, processes }) => {
   test.setTimeout(240_000)
   await page.goto(OUTAGE_URL)
   await expect(page.getByTestId("api-unreachable")).toBeVisible({ timeout: 15_000 })

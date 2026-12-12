@@ -234,6 +234,27 @@ describe("the upload tab (FR-008, FR-010, FR-011)", () => {
     expect(mock.calls("POST /api/session/checks/sample").map((r) => (r.body as { confirm: boolean }).confirm)).toEqual([false, true])
   })
 
+  it("keeps the confirm while its replacement runs: neither 'Cancel' nor Escape closes it before the answer", async () => {
+    let release: () => void = () => {}
+    const { mock } = renderCard(checked, {
+      "POST /api/session/checks/sample": (r) => ((r.body as { confirm: boolean }).confirm
+        ? new Promise((done) => { release = () => done(fileStarted) }) : json(refusalReplace, 409)),
+    })
+    await userEvent.click(screen.getByTestId("tab-upload"))
+    await userEvent.click(screen.getByTestId("load-sample"))
+    await userEvent.click(screen.getByTestId("check-all"))
+    const confirm = await screen.findByTestId("replace-confirm")
+    await userEvent.click(within(confirm).getByTestId("replace-yes"))
+    await waitFor(() => expect(mock.calls("POST /api/session/checks/sample")).toHaveLength(2))
+    const cancel = within(confirm).getByTestId("replace-cancel")
+    expect(cancel).toBeDisabled()
+    await userEvent.click(cancel)
+    fireEvent.keyDown(confirm, { key: "Escape" })
+    expect(screen.getByTestId("replace-confirm")).toBeInTheDocument()
+    release()
+    await waitFor(() => expect(screen.queryByTestId("replace-confirm")).toBeNull())
+  })
+
   it("shows in the confirm why 'Download CSV first' did not go through (FR-037)", async () => {
     const { mock } = renderCard(checked, {
       "POST /api/session/checks/sample": json(refusalReplace, 409),

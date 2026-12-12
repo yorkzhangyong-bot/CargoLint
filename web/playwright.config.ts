@@ -12,6 +12,7 @@ const exe = process.env.PYTHON ?? "python"
 const python = /[\\/]/.test(exe) ? `"${resolve(import.meta.dirname, "..", exe)}"` : exe
 const API_PORT = 8010
 const OUTAGE_PORT = 8019
+const BROWSER = { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }
 
 function envWith(extra: Record<string, string>): Record<string, string> {
   const env: Record<string, string> = {}
@@ -31,7 +32,14 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:4173",
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }],
+  // The real outage's test (tagged @outage in guard.spec.ts) runs in a project of its own, so in a worker of its own,
+  // after every other test: on Windows its worker has exited with 0xC0000409 during the test, and such a crash must not
+  // hide the other results. "outage" is the teardown project of "chromium": it runs after that project whatever its
+  // results, where a dependent project would be skipped after any failure. `playwright test` runs both.
+  projects: [
+    { name: "chromium", grepInvert: /@outage/, teardown: "outage", use: BROWSER },
+    { name: "outage", grep: /@outage/, use: BROWSER },
+  ],
   webServer: [
     {
       name: "offline-api",

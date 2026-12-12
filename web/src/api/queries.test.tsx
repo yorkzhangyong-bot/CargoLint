@@ -1,14 +1,18 @@
 // The reads and their polling (tasks T034; data-model.md §2, §3; research R-06): every second while the session's slot
-// is taken and never faster, nothing while it is not; a 202 reads the session at once; a tracked job that ended is read
-// once; a waiting entry's label; /api/health every 2 s while the API cannot be reached; the pick's parameters with a
-// typed code 300 ms after the last keystroke; and after a write whose request failed, the reads of an answered write.
+// is taken (a job runs or waits) and never faster, nothing while it is not; a 202 reads the session at once; when a job
+// is seen to end, the line list, the open line's detail, the email draft and the cost once more; a tracked job that
+// ended is read once; a waiting entry's label; /api/health every 2 s while the API cannot be reached; the pick's
+// parameters with a typed code 300 ms after the last keystroke; and after a write whose request failed, the reads of an
+// answered write.
 import { QueryClientProvider } from "@tanstack/react-query"
 import { act, renderHook } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import costChecked from "@/test/fixtures/cost.checked.json"
 import covered from "@/test/fixtures/detail.covered.json"
 import review from "@/test/fixtures/detail.review.json"
+import emailEn from "@/test/fixtures/email.en.json"
 import health from "@/test/fixtures/health.json"
 import jobDone from "@/test/fixtures/job.done.json"
 import jobFailed from "@/test/fixtures/job.failed.json"
@@ -23,7 +27,9 @@ import {
   createQueryClient,
   resetQueries,
   useConnection,
+  useCost,
   useDetail,
+  useEmail,
   useHealth,
   useJobWatcher,
   useLines,
@@ -90,6 +96,25 @@ describe("polling (FR-012, SC-007)", () => {
     }
   })
 
+  it("reads the session and the list every second while a check waits in the queue and the slot holds no job", async () => {
+    const waiting = { ...idle, job: null, queue: [{ job_id: "j7", kind: "check", line_no: null, texts: null }] }
+    const mock = mockApi({
+      "GET /api/health": json(health),
+      "GET /api/session": json(waiting),
+      "GET /api/session/lines": json(linesStates),
+    })
+    renderHook(() => {
+      useSession()
+      useLines()
+    }, { wrapper: wrapperFor() })
+    await tick(10)
+    await tick(3000)
+    for (const key of ["GET /api/session", "GET /api/session/lines"]) {
+      expect(mock.calls(key).length).toBeGreaterThanOrEqual(4)
+      expect(mock.calls(key).length).toBeLessThanOrEqual(5)
+    }
+  })
+
   it("repeats no request while no job runs or waits", async () => {
     const mock = mockApi({
       "GET /api/health": json(health),
@@ -153,6 +178,34 @@ describe("the end of a job (FR-012)", () => {
     await tick(10)
     expect(mock.calls("GET /api/session/lines")).toHaveLength(3)
     expect(result.current.lines.data?.lines.every((r) => r.activity === null)).toBe(true)
+  })
+
+  it("reads the open line's detail, the email draft and the cost once more when a job is seen to end, and only once", async () => {
+    const mock = mockApi({
+      "GET /api/health": json(health),
+      "GET /api/session": sequence(json(running), json(idle)),
+      "GET /api/session/lines": json(linesStates),
+      [`GET /api/session/lines/${reviewNo}`]: json(review),
+      "GET /api/session/email": json(emailEn),
+      "GET /api/session/cost": json(costChecked),
+    })
+    renderHook(() => {
+      useSession()
+      const lines = useLines().data
+      useDetail(reviewNo, {})
+      useEmail("en", lines)
+      useCost(true)
+    }, { wrapper: wrapperFor() })
+    await tick(10)
+    await tick(10)
+    const counts = () => [`GET /api/session/lines/${reviewNo}`, "GET /api/session/email", "GET /api/session/cost"]
+      .map((key) => mock.calls(key).length)
+    expect(counts()).toEqual([1, 1, 1])
+    await tick(1000)                                          // the next poll: the slot is free, the job ended
+    await tick(10)
+    expect(counts()).toEqual([2, 2, 2])
+    await tick(3000)
+    expect(counts()).toEqual([2, 2, 2])
   })
 })
 

@@ -14,6 +14,7 @@ import covered from "@/test/fixtures/detail.covered.json"
 import ics2 from "@/test/fixtures/detail.ics2_term.json"
 import ready from "@/test/fixtures/detail.ready.json"
 import review from "@/test/fixtures/detail.review.json"
+import reviewSecond from "@/test/fixtures/detail.review.hs6-second.json"
 import taricTwo from "@/test/fixtures/detail.taric_two.json"
 import taricTyped from "@/test/fixtures/detail.taric_two.hs6-typed.json"
 import sessionChecked from "@/test/fixtures/session.checked.json"
@@ -84,6 +85,25 @@ describe("what Accept shows and sends (FR-023)", () => {
     await userEvent.click(screen.getByTestId("accept"))
     await waitFor(() => expect(mock.calls(`POST /api/session/lines/${review.line_no}/decision`)).toHaveLength(1))
     expect(mock.calls(`POST /api/session/lines/${review.line_no}/decision`)[0].body).toEqual({ level: "hs6", code: "8452.90" })
+  })
+
+  it("keeps Accept and Ask shipper unavailable while the answer shown is still the one for the previous pick", async () => {
+    let release: () => void = () => {}
+    const { mock } = renderPanel(review as LineDetail, {
+      [`GET /api/session/lines/${review.line_no}`]: (r) => (r.query.hs6 === "8543.70"
+        ? new Promise((done) => { release = () => done(json(reviewSecond)) }) : json(review)),
+      [`POST /api/session/lines/${review.line_no}/decision`]: decision,
+    })
+    expect(await screen.findByTestId("accept")).toBeEnabled()
+    await userEvent.click(within(screen.getAllByTestId("candidate")[1]).getByRole("radio"))
+    await waitFor(() => expect(mock.calls(`GET /api/session/lines/${review.line_no}`)).toHaveLength(2))
+    expect(screen.getByTestId("accept")).toBeDisabled()                       // the answer shown is for 9405.21
+    expect(screen.getByTestId("ask-shipper")).toBeDisabled()
+    await userEvent.click(screen.getByTestId("accept"))
+    expect(mock.calls(`POST /api/session/lines/${review.line_no}/decision`)).toEqual([])
+    release()
+    await waitFor(() => expect(screen.getByTestId("accept")).toBeEnabled())
+    expect(screen.getByTestId("accept")).toHaveTextContent("Accept 8543 70")
   })
 
   it("shows a refusal as 'Not confirmed: …' and a failed request's sentence by itself", async () => {

@@ -9,11 +9,13 @@ import { createQueryClient, resetQueries } from "@/api/queries"
 import App from "@/App"
 import emailEn from "@/test/fixtures/email.en.json"
 import health from "@/test/fixtures/health.json"
+import jobFailed from "@/test/fixtures/job.failed.json"
 import linesEmpty from "@/test/fixtures/lines.empty.json"
 import linesSample from "@/test/fixtures/lines.sample.json"
 import origins from "@/test/fixtures/origins.json"
 import sessionChecked from "@/test/fixtures/session.checked.json"
 import sessionEmpty from "@/test/fixtures/session.empty.json"
+import sessionRunning from "@/test/fixtures/session.running.json"
 import { json, mockApi, type MockTable, type RecordedRequest, sequence } from "@/test/mockApi"
 
 export const FEATURE = "039"
@@ -182,6 +184,47 @@ describe("the lost session and the knowledge base's notices (FR-004, FR-005)", (
     expect(screen.queryByTestId("request-failed")).toBeNull()
     expect(sessionStorage.getItem("cargolint.session")).toBe("s".repeat(32))
     expect(mock.calls("POST /api/sessions")).toHaveLength(1)
+  })
+
+  it("reads no job of the lost session and shows no box when the session is lost while a job runs", async () => {
+    sessionStorage.setItem("cargolint.session", OLD)
+    let polls = 0
+    const mock = mockApi(table({
+      "GET /api/session": (r) => {
+        if (r.headers["x-cargolint-session"] !== OLD) return json(sessionEmpty)
+        polls += 1
+        return polls === 1 ? json(sessionRunning) : json({ detail: "session not found" }, 404)
+      },
+      "GET /api/session/jobs/j1": json({ detail: "job not found" }, 404),
+    }))
+    render(<App />)
+    expect(await screen.findByTestId("progress")).toBeInTheDocument()                // job j1 runs in the old session
+    expect(await screen.findByTestId("session-lost", {}, { timeout: 4000 })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId("empty-state")).toBeInTheDocument())
+    await new Promise((done) => setTimeout(done, 300))
+    expect(mock.calls("GET /api/session/jobs/j1")).toHaveLength(0)
+    expect(screen.queryByTestId("request-failed")).toBeNull()
+  })
+
+  it("drops the lost session's alerts of failed jobs with the rest of it", async () => {
+    sessionStorage.setItem("cargolint.session", OLD)
+    const next = { ...sessionRunning, job: { ...sessionRunning.job, job_id: "j2" } }     // j1 has ended, j2 runs
+    let polls = 0
+    const mock = mockApi(table({
+      "GET /api/session": (r) => {
+        if (r.headers["x-cargolint-session"] !== OLD) return json(sessionEmpty)
+        polls += 1
+        if (polls === 1) return json(sessionRunning)
+        return polls === 2 ? json(next) : json({ detail: "session not found" }, 404)
+      },
+      "GET /api/session/jobs/j1": json(jobFailed),
+    }))
+    render(<App />)
+    expect(await screen.findByTestId("job-error", {}, { timeout: 4000 })).toHaveTextContent(jobFailed.error)
+    expect(await screen.findByTestId("session-lost", {}, { timeout: 4000 })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId("empty-state")).toBeInTheDocument())
+    expect(screen.queryByTestId("job-error")).toBeNull()
+    expect(mock.calls("GET /api/session/jobs/j2")).toHaveLength(0)
   })
 
   it("shows the freshness warning and each release that could not be fetched", async () => {

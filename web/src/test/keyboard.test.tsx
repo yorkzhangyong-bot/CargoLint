@@ -92,7 +92,7 @@ describe("the keyboard alone (FR-038)", () => {
     expect(screen.queryByTestId("delete-confirm")).toBeNull()
     expect(document.activeElement).toBe(screen.getByTestId("delete-line"))
     expect(mock.requests.filter((r) => r.method === "DELETE")).toEqual([])
-  })
+  }, 30_000)                    // the tab loops walk the whole table: about 4.5 s alone, more on a busy machine
 
   it("names every control, gives each a focus style, and puts a chip's state in its text", async () => {
     keyboardApi()
