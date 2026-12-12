@@ -526,21 +526,21 @@ secret, and that Streamlit is untouched.
 **Independent Test**: the contradiction and hostile fixtures; the browser tests of the gate, the lost session and the
 unreachable API; the offline suite unchanged but for the assertions the author allowed.
 
-- [ ] T055 [P] [US6] Write `web/src/test/contradiction.test.tsx`: from real fixtures with one answer turned (a line
+- [X] T055 [P] [US6] Write `web/src/test/contradiction.test.tsx`: from real fixtures with one answer turned (a line
   flagged by a stop word whose `accept_action` is `decide_hs6`; a Ready line with no `accept_action` and a reason; a
   review row whose `badge` is "Accepted" and `colour` `green`; counts that do not match the rows; an offered level on
   a line that asks the shipper; a `decided.taric10` on a row whose chip says "Review"), the table, the cards, the
   summary and the buttons show the answer's values and nothing derived (FR-034, SC-004)
-- [ ] T056 [P] [US6] Write `web/src/test/hostile.test.tsx`: a description, a file name, a reply, a need, a status
+- [X] T056 [P] [US6] Write `web/src/test/hostile.test.tsx`: a description, a file name, a reply, a need, a status
   text, a reason, a question, an email text, a refusal's `detail`, a job's error, a finished step's summary and a
   queue text holding `<img src=x onerror=alert(1)>`, `<script>alert(1)</script>` and Markdown show as that text in the
   table, the tooltip, the panel, the progress row, the queue, the confirm, the email card and the boxes, and no `img`
   or `script` element exists (FR-036, SC-006)
-- [ ] T057 [P] [US6] Write `web/src/test/keyboard.test.tsx`: with the keyboard alone a line is typed and checked, a
+- [X] T057 [P] [US6] Write `web/src/test/keyboard.test.tsx`: with the keyboard alone a line is typed and checked, a
   row opened, a candidate selected, a subdivision picked, "Accept" pressed, the delete confirm opened and cancelled;
   every control has an accessible name; the focus is visible on each (a focus style class) and returns to the opener
   when a confirm closes; a chip's state is in its text (FR-038, FR-039)
-- [ ] T058 [US6] Write `web/e2e/guard.spec.ts` against the offline API: with the gate set through the test control,
+- [X] T058 [US6] Write `web/e2e/guard.spec.ts` against the offline API: with the gate set through the test control,
   the app shows the password field alone, "Wrong password." for a wrong entry and the app after the right one, and
   afterwards the address, the history, `sessionStorage` and `localStorage` hold neither the password nor a key, and no
   request's address holds the session reference; a session dropped with `DELETE /api/session` shows the "session was
@@ -554,12 +554,12 @@ unreachable API; the offline suite unchanged but for the assertions the author a
   process is stopped when the test ends, whatever its result; a typed description with markup shows as text in the
   table and the panel; a reload keeps the checked shipment; and, through the fixture of T017, no request of any test
   left the origin its page was opened on (FR-003, FR-004, FR-005, FR-006, FR-036, FR-042, SC-006, SC-008, SC-010)
-- [ ] T059 [P] [US6] Write `tests/web/test_side_by_side.py` (`FEATURE = "039"`): with the offline API running in a
+- [X] T059 [P] [US6] Write `tests/web/test_side_by_side.py` (`FEATURE = "039"`): with the offline API running in a
   subprocess and the Streamlit page in the harness's `AppTest`, the sample checked through the API is absent from the
   page's store and a line checked on the page (the recorded job run inline) is absent from the API's session; the two
   commands of quickstart.md §2 exist (`python -m api`, the `dev` script of `web/package.json`) and name the ports 8000
   and 5173 (FR-040, SC-009)
-- [ ] T060 [US6] Make T055 to T059 pass: fix what they find in `web/src/` (a derived value, a text rendered as markup,
+- [X] T060 [US6] Make T055 to T059 pass: fix what they find in `web/src/` (a derived value, a text rendered as markup,
   a control without a name, a request elsewhere); run `.venv/Scripts/python -m pytest -q tests/ui tests/unit
   tests/integration tests/adversarial` and confirm that no test file under them changed but the ones the author
   allowed: `git diff --stat main -- tests/ui tests/integration tests/adversarial` is empty, and `git diff --stat main

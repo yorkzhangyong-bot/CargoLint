@@ -55,9 +55,9 @@ export function Measures({ taric, code }: { taric: TaricBlock; code: string | nu
       <div className="flex flex-wrap items-center gap-3.5">
         {taric.eu_taric_url[code] && (
           <a data-testid="eu-taric" href={taric.eu_taric_url[code]} target="_blank" rel="noreferrer noopener"
-            className="underline underline-offset-2">{EU_TARIC}</a>
+            className="rounded-sm underline underline-offset-2 focus-visible:shadow-focus focus-visible:outline-none">{EU_TARIC}</a>
         )}
-        <a data-testid="ezt" href={taric.ezt_url} target="_blank" rel="noreferrer noopener" className="underline underline-offset-2">{EZT}</a>
+        <a data-testid="ezt" href={taric.ezt_url} target="_blank" rel="noreferrer noopener" className="rounded-sm underline underline-offset-2 focus-visible:shadow-focus focus-visible:outline-none">{EZT}</a>
         {taric.ezt_code && <code className="select-all rounded bg-[#F4F4F5] px-1.5 py-0.5 font-mono text-xs">{taric.ezt_code}</code>}
       </div>
     </div>

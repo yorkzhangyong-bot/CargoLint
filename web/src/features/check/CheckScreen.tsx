@@ -8,6 +8,7 @@ import { shell, slotTaken, useConnection, useHealth, useLines, useSession } from
 
 import { DetailPanel } from "../detail/DetailPanel"
 import { CountCards } from "./CountCards"
+import { EmailCard } from "./EmailCard"
 import { EmptyState } from "./EmptyState"
 import { InputCard } from "./InputCard"
 import { LineTable, type RowOverride } from "./LineTable"
@@ -33,6 +34,13 @@ export function CheckScreen() {
     if (openLine !== null && lines && !lines.lines.some((r) => r.line_no === openLine)) setOpenLine(null)
   }, [lines, openLine])
 
+  /** After a deletion the panel moves to the next row of the list, else the one before, or closes. */
+  function moveOn(deleted: number) {
+    const order = (lines?.lines ?? []).map((r) => r.line_no)
+    const at = order.indexOf(deleted)
+    setOpenLine(order[at + 1] ?? order[at - 1] ?? null)
+  }
+
   if (!session) return <div data-testid="check-screen" />
   const caption = health?.kind === "open" ? health.health.snapshot_caption : ""
   const rows = lines?.lines ?? []
@@ -51,10 +59,11 @@ export function CheckScreen() {
           <div className="flex flex-wrap items-start gap-6">
             <section className="flex min-w-0 flex-[999_1_460px] flex-col gap-3">
               <LineTable rows={rows} origin={origin} openLine={openLine} onOpen={setOpenLine} override={override} />
+              {lines && <EmailCard lines={lines} />}
             </section>
             {openLine !== null && lines && (
               <DetailPanel lineNo={openLine} lineCount={lines.summary.lines} session={session} snapshotCaption={caption}
-                onRow={setOverride} />
+                onRow={setOverride} onDeleted={moveOn} />
             )}
           </div>
         </div>

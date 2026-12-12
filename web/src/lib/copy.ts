@@ -48,6 +48,7 @@ export const TRY_EXAMPLES = ["不锈钢真空保温杯，750毫升", "Cotton T-s
 export const NOTICE_LINE =
   "Describe the goods only: no names, prices or customer details. The text is sent to an AI model. The results are suggestions, not customs advice."
 export const ORIGIN_LABEL = "Origin"
+export const ORIGIN_OPTIONS = "Show the countries"
 export const ORIGIN_HELP = "Duty and measures follow this country. Changing it re-applies them without a new model call."
 export const CHECK_LINES = "Check lines"
 export const TEXT_TOO_LONG = "The text is too long to check."

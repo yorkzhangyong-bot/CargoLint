@@ -2,10 +2,10 @@
 // scrolls, a foot that stays. The panel reads the line's detail for the clerk's unsent pick; every value, mark,
 // pre-selection and availability is the API's answer. A line a job covers has its controls disabled with the API's
 // reason; a checking line shows the shimmer in place of the blocks.
-import { type ReactNode, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 
 import { useDetail } from "@/api/queries"
-import type { LineDetail, SessionView } from "@/api/types"
+import type { SessionView } from "@/api/types"
 import { Notice } from "@/components/Notice"
 import { JUMPS, lineOf, replyFields } from "@/lib/copy"
 
@@ -16,6 +16,7 @@ import { Block1 } from "./Block1"
 import { Block2 } from "./Block2"
 import { Block3 } from "./Block3"
 import { Block4 } from "./Block4"
+import { DeleteConfirm } from "./DeleteConfirm"
 import { Summary } from "./Summary"
 import { chosenCode, type PickApi, selectedHs6, usePick } from "./usePick"
 
@@ -26,20 +27,13 @@ function jump(event: React.MouseEvent, id: string) {
   document.getElementById(id)?.scrollIntoView?.({ block: "start", behavior: "smooth" })
 }
 
-export interface PanelSlots {
-  /** Block 1's update controls (User Story 3): the description field and the reply box. */
-  updates?: (detail: LineDetail, disabled: boolean) => ReactNode
-  /** The foot's "Delete line" with its confirm (User Story 3). */
-  deletion?: (detail: LineDetail, disabled: boolean) => ReactNode
-}
-
-export function DetailPanel({ lineNo, lineCount, session, snapshotCaption, onRow, slots = {} }: {
+export function DetailPanel({ lineNo, lineCount, session, snapshotCaption, onRow, onDeleted }: {
   lineNo: number
   lineCount: number
   session: SessionView
   snapshotCaption: string
   onRow?: (override: RowOverride | null) => void
-  slots?: PanelSlots
+  onDeleted?: (lineNo: number) => void
 }) {
   const [version, setVersion] = useState<number | null>(null)
   const pickApi: PickApi = usePick(lineNo, version)
@@ -104,7 +98,7 @@ export function DetailPanel({ lineNo, lineCount, session, snapshotCaption, onRow
           </div>
         ) : (
           <>
-            <Block1 detail={detail}>{slots.updates?.(detail, covered)}</Block1>
+            <Block1 detail={detail} />
             <Block2 key={`${detail.line_no}-${detail.version_no}`} detail={detail} selected={selected} pickApi={pickApi}
               disabled={covered} />
             <Block3 detail={detail} />
@@ -114,7 +108,7 @@ export function DetailPanel({ lineNo, lineCount, session, snapshotCaption, onRow
       </div>
       <div className="mt-auto border-t border-line-soft px-[18px] py-3.5">
         <Actions detail={detail} selected={selected} chosen={chosen} pickApi={pickApi} disabled={covered}>
-          {slots.deletion?.(detail, covered)}
+          <DeleteConfirm key={detail.line_no} lineNo={detail.line_no} disabled={covered} onDeleted={onDeleted} />
         </Actions>
       </div>
     </aside>

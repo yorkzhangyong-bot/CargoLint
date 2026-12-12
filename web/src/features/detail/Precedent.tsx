@@ -9,7 +9,7 @@ export function Precedent({ precedent, code }: { precedent: PrecedentView; code:
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-semibold tabular-nums break-words">{precedentTitle(precedent.member_state, precedent.reference, code)}</span>
         {precedent.url && (
-          <a href={precedent.url} target="_blank" rel="noreferrer noopener" className="text-xs text-ink-2 underline underline-offset-2">
+          <a href={precedent.url} target="_blank" rel="noreferrer noopener" className="rounded-sm text-xs text-ink-2 underline underline-offset-2 focus-visible:shadow-focus focus-visible:outline-none">
             {OPEN_RULING}
           </a>
         )}

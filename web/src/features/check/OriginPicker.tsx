@@ -9,7 +9,7 @@ import { useChangeOrigin } from "@/api/mutations"
 import { useOrigins } from "@/api/queries"
 import type { SessionView } from "@/api/types"
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox"
-import { ORIGIN_HELP, ORIGIN_LABEL } from "@/lib/copy"
+import { ORIGIN_HELP, ORIGIN_LABEL, ORIGIN_OPTIONS } from "@/lib/copy"
 import { sentenceOf } from "@/lib/errors"
 import { countryName } from "@/lib/format"
 
@@ -47,7 +47,7 @@ export function OriginPicker({ session, snapshotCaption }: { session: SessionVie
         <label htmlFor="origin-input" className="text-[13px] text-[#3F3F46]">{ORIGIN_LABEL}</label>
         <Combobox items={items} value={value} onValueChange={(code: string | null) => pick(code)}
           itemToStringLabel={(code: string) => originLabel(code)}>
-          <ComboboxInput id="origin-input" aria-label={ORIGIN_LABEL} aria-describedby="origin-help"
+          <ComboboxInput id="origin-input" aria-label={ORIGIN_LABEL} aria-describedby="origin-help" triggerLabel={ORIGIN_OPTIONS}
             className="min-h-[38px] w-56 rounded-control border-[#A1A1AA] bg-white text-[13px]" />
           <ComboboxContent>
             <ComboboxEmpty>—</ComboboxEmpty>
