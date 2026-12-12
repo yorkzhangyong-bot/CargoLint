@@ -511,6 +511,27 @@ describe("the origin of a check that the client resent in the new session (FR-00
     await waitFor(() => expect(pickerValues()[0]).toMatch(/^CN/))
   })
 
+  it("sends a sample check after a lost shipment with no origin: the new session's kept origin applies, as the picker shows", async () => {
+    sessionStorage.setItem("cargolint.session", OLD)
+    const mock = mockApi(table({
+      "GET /api/session": (r) => json(old(r) ? shipped : sessionEmpty),
+      "GET /api/session/lines": (r) => json(old(r) ? linesSample : linesEmpty),
+      "GET /api/session/email": json(emailEn),
+      "POST /api/session/checks/sample": (r) => (old(r) ? json({ detail: "session not found" }, 404)
+        : json({ job_id: "j4", state: "running", file_name: "sample_packing_list.xlsx" }, 202)),
+      "GET /api/session/jobs/j4": json({ ...jobDone, job_id: "j4", line_nos: [1, 2], file_name: "sample_packing_list.xlsx" }),
+    }))
+    render(<App />)
+    await waitFor(() => expect(pickerValues()[0]).toMatch(/^VN/))
+    await userEvent.click(await screen.findByTestId("tab-upload"))
+    await userEvent.click(screen.getByTestId("load-sample"))
+    await userEvent.click(screen.getByTestId("check-all"))
+    expect(await screen.findByTestId("session-lost")).toBeInTheDocument()
+    await waitFor(() => expect(mock.calls("POST /api/session/checks/sample")).toHaveLength(2))
+    expect(mock.calls("POST /api/session/checks/sample").map((r) => r.body)).toEqual([{ confirm: false }, { confirm: false }])
+    await waitFor(() => expect(pickerValues()[0]).toMatch(/^CN/))
+  })
+
   it("keeps the clerk's picked origin when the lost session had no shipment: the resend carries it, the picker never shows another", async () => {
     sessionStorage.setItem("cargolint.session", OLD)
     const picked = { ...sessionEmpty, origin: "VN" }                       // the clerk picked VN for the next shipment

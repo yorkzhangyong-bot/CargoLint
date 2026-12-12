@@ -111,6 +111,40 @@ describe("the API's refusals (FR-037)", () => {
     expect(mock.calls("POST /api/sessions")).toHaveLength(1)
     expect(sessionStorage.getItem(SESSION_KEY)).toBe("s".repeat(32))
   })
+
+  const resends: Array<[string, ReplySpec]> = [
+    ["answered", json({ job_id: "j2", state: "running", line_nos: [1] }, 202)],
+    ["refused", json({ detail: "Line 1 has no description." }, 422)],
+  ]
+  for (const [outcome, reply] of resends) {
+    it(`reports the loss once the resent request is ${outcome}, not while it waits for its answer`, async () => {
+      sessionStorage.setItem(SESSION_KEY, "o".repeat(32))
+      let resent: () => void = () => undefined
+      const arrived = new Promise<void>((done) => {
+        resent = done
+      })
+      let answer: (spec: ReplySpec) => void = () => undefined
+      mockApi({
+        "POST /api/session/checks/text": (r) => {
+          if (r.headers["x-cargolint-session"] === "o".repeat(32)) return lost
+          resent()
+          return new Promise<ReplySpec>((done) => {
+            answer = done
+          })
+        },
+        "POST /api/sessions": opened,
+      })
+      let losses = 0
+      onSessionLost(() => losses++)
+      const settled = api("/session/checks/text", { method: "POST", json: { descriptions: ["Wooden spoons"] } })
+        .then(() => "answered", (e: unknown) => (e instanceof ApiError && e.status === 422 ? "refused" : e))
+      await arrived
+      expect(losses).toBe(0)
+      answer(reply)
+      expect(await settled).toBe(outcome)
+      expect(losses).toBe(1)
+    })
+  }
 })
 
 describe("no answer of the API's: /api/health decides (FR-005, FR-037)", () => {
