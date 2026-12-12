@@ -4,7 +4,7 @@
 // reason; a checking line shows the shimmer in place of the blocks.
 import { useEffect, useState } from "react"
 
-import { useDetail } from "@/api/queries"
+import { slotTaken, useDetail } from "@/api/queries"
 import type { SessionView } from "@/api/types"
 import { Notice } from "@/components/Notice"
 import { JUMPS, lineOf, replyFields } from "@/lib/copy"
@@ -53,7 +53,6 @@ export function DetailPanel({ lineNo, lineCount, session, snapshotCaption, onRow
   if (!detail || detail.line_no !== lineNo) {
     return <aside data-testid="detail-panel" aria-label="Line details" aria-busy="true" className={PANEL} />
   }
-  void session
   const s = detail.status
   const red = s.colour === "red"
   const checking = s.colour === "gray"
@@ -98,7 +97,7 @@ export function DetailPanel({ lineNo, lineCount, session, snapshotCaption, onRow
           </div>
         ) : (
           <>
-            <Block1 detail={detail} />
+            <Block1 key={`${detail.line_no}-${detail.version_no}`} detail={detail} covered={covered} slotTaken={slotTaken(session)} />
             <Block2 key={`${detail.line_no}-${detail.version_no}`} detail={detail} selected={selected} pickApi={pickApi}
               disabled={covered} />
             <Block3 detail={detail} />

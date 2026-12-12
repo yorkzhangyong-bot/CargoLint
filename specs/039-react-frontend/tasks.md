@@ -577,7 +577,7 @@ unreachable API; the offline suite unchanged but for the assertions the author a
 
 **Independent Test**: component tests of the three controls; the browser tests on the sample's lines.
 
-- [ ] T061 [P] [US3] Write `web/src/features/detail/Block1.edit.test.tsx` and `DeleteConfirm.test.tsx` (first): the
+- [X] T061 [P] [US3] Write `web/src/features/detail/Block1.edit.test.tsx` and `DeleteConfirm.test.tsx` (first): the
   field holds the current description; "Re-check this line" sends it, and a 400 or 409 shows the `detail` under the
   field; the reply box shows only on a line that asks the shipper, "Apply reply and re-check" sends its text, its
   refusals (an empty reply, a reply over 1,500 characters) show under the box, and while the session shows a job or a
@@ -586,7 +586,7 @@ unreachable API; the offline suite unchanged but for the assertions the author a
   endpoint, and afterwards the panel moves to the next row of the list or closes; a 409 shows its reason; all three
   are disabled on a covered line (`detail.covered`) with the API's reason, the reply button too (FR-019, FR-024,
   FR-025, FR-026, FR-037)
-- [ ] T062 [US3] Write `web/e2e/update.spec.ts` against the offline API (the scenarios of spec User Story 3): a
+- [X] T062 [US3] Write `web/e2e/update.spec.ts` against the offline API (the scenarios of spec User Story 3): a
   flagged line re-checked with a clear description the recorded outputs know ends in review; an emptied field shows
   "Write the goods description first."; a reply on a line that asks the shipper re-checks that line only and shows the
   reply's fields; deleting line 3 leaves 11 rows, the cards follow, line 12 then reads "Line 12 · 11 lines" in the
@@ -595,7 +595,7 @@ unreachable API; the offline suite unchanged but for the assertions the author a
   and both decision buttons are disabled with "a job is running on this line"; during a delayed re-check of another
   line (a call delay), which covers that line only, a line that asks the shipper has "Apply reply and re-check"
   disabled with "Wait for the running check" (FR-042, FR-016, FR-025, FR-026)
-- [ ] T063 [US3] `web/src/features/detail/Block1.tsx` (the field, the re-check, the reply box) and
+- [X] T063 [US3] `web/src/features/detail/Block1.tsx` (the field, the re-check, the reply box) and
   `DeleteConfirm.tsx`, wired into `Actions.tsx` and `DetailPanel.tsx`. T061 and T062 pass (FR-019, FR-024, FR-026)
 
 ---
