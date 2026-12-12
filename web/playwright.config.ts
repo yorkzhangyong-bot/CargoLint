@@ -1,10 +1,15 @@
+import { resolve } from "node:path"
+
 import { defineConfig, devices } from "@playwright/test"
 
 // The React UI's browser tests (feature 039; tasks T017, T026; research R-08): three programs started here, all on
 // 127.0.0.1 — the offline API (the page harness's knowledge base, the recorded outputs, a scripted agent; no key and no
 // model), `vite preview` in front of it, and a second `vite preview` whose proxy points at a port where nothing listens
 // until the outage test starts an API there. One worker: the API runs one check at a time for all sessions.
-const python = process.env.PYTHON ?? "python"
+// PYTHON may name the interpreter by a path relative to the repository root (.venv/Scripts/python on Windows): it is made
+// absolute and quoted, since the command runs through the shell.
+const exe = process.env.PYTHON ?? "python"
+const python = /[\\/]/.test(exe) ? `"${resolve(import.meta.dirname, "..", exe)}"` : exe
 const API_PORT = 8010
 const OUTAGE_PORT = 8019
 
@@ -46,7 +51,8 @@ export default defineConfig({
     },
     {
       name: "preview-outage",
-      command: "npm run preview -- --port 4174",
+      // Vite 8 refuses a second preview process of one project unless the lock is bypassed
+      command: "npm run preview -- --port 4174 --bypass-lock",
       url: "http://127.0.0.1:4174",
       env: envWith({ CARGOLINT_API_URL: `http://127.0.0.1:${OUTAGE_PORT}` }),
       reuseExistingServer: false,

@@ -64,6 +64,7 @@ export const shell = {
   dismissSessionLost: () => update({ sessionLost: false }),
   dismissFailedRead: () => update({ failedRead: null }),
   dismissJobError: (index: number) => update({ jobErrors: connection.jobErrors.filter((_, i) => i !== index) }),
+  addJobError: (text: string) => update({ jobErrors: [...connection.jobErrors, text] }),
   lineOpened: () => update({ openLine: null }),
   markUnreachable: () => update({ unreachable: true }),
 }
@@ -252,7 +253,7 @@ export function useJobWatcher(): void {
       void client
         .fetchQuery({ queryKey: ["job", jobId], queryFn: () => api<JobView>(`/session/jobs/${jobId}`), staleTime: 0 })
         .then((job) => {
-          if (job.state === "failed" && job.error) update({ jobErrors: [...connection.jobErrors, job.error] })
+          if (job.state === "failed" && job.error) shell.addJobError(job.error)
           if (job.kind === "check" && job.line_nos?.length === 1 && !job.file_name) update({ openLine: job.line_nos[0] })
         })
         .catch(() => undefined)

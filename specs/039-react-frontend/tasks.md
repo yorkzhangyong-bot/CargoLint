@@ -384,7 +384,7 @@ and the cards 1, 7 and 4; component tests render every list fixture.
 
 ### Tests for User Story 1 (first; they must fail)
 
-- [ ] T038 [P] [US1] Write `web/src/features/check/InputCard.test.tsx`: the two tabs, "Goods description" open first;
+- [X] T038 [P] [US1] Write `web/src/features/check/InputCard.test.tsx`: the two tabs, "Goods description" open first;
   "Check lines" sends each non-empty line of the box as one description, with `origin` only while no shipment is open,
   and is disabled while the box is empty; a 400 keeps the text and shows the `detail` under the box; the three "Try:"
   chips fill the box and send nothing; the notice line reads as contracts/ui.md §3.1 and stands in the Goods
@@ -400,10 +400,10 @@ and the cards 1, 7 and 4; component tests render every list fixture.
   is not; a 409 with `confirm` opens the replace confirm with the API's question and four counts, "Download CSV first"
   downloads, "Cancel" closes it with no request, "Replace" repeats the request with the confirmation, and the focus
   moves into the confirm and back (FR-007, FR-008, FR-010, FR-011, FR-037, FR-038)
-- [ ] T039 [P] [US1] Write `web/src/features/check/OriginPicker.test.tsx`: the options are the codes of the `origins`
+- [X] T039 [P] [US1] Write `web/src/features/check/OriginPicker.test.tsx`: the options are the codes of the `origins`
   fixture with their English names and the code alone where the browser has none; it opens on the shipment's origin,
   else the session's; typing narrows the list; the description and the snapshot caption show (FR-009, FR-005)
-- [ ] T040 [P] [US1] Write `web/src/features/check/Progress.test.tsx`, `CountCards.test.tsx` and `LineTable.test.tsx`:
+- [X] T040 [P] [US1] Write `web/src/features/check/Progress.test.tsx`, `CountCards.test.tsx` and `LineTable.test.tsx`:
   the job's label and, under it, one row per finished step of the fixture's `job.steps` (the mark by `ok`, the tool, "
   (app)" by `run_by`, the summary, the seconds), with nothing read from `step_lines` and no asterisk on screen; with
   no job in the slot, the status line in the label's place and no step; a queued typed check with its descriptions and
@@ -416,7 +416,7 @@ and the cards 1, 7 and 4; component tests render every list fixture.
   note, the confidence, the shipment's origin, `data-line-no` and `data-route`; no button on a checking row; the open
   row marked; the foot line; "This shipment has no lines." for a shipment without one; the empty state before any
   shipment (FR-012, FR-013, FR-014, FR-015)
-- [ ] T041 [US1] Write `web/e2e/check.spec.ts` against the offline API (the scenarios of spec User Story 1): the empty
+- [X] T041 [US1] Write `web/e2e/check.spec.ts` against the offline API (the scenarios of spec User Story 1): the empty
   state; two typed lines end as two rows; the sample ends with 12 rows and the cards 12, 1, 7 and 4; with a step delay
   set, the running step and seconds show and each finished step is on screen as its row within 2 s of the poll that
   first reports it, a checking row has no button, and "Accept all" and "Download CSV" are unavailable; a second file
@@ -433,14 +433,14 @@ and the cards 1, 7 and 4; component tests render every list fixture.
 
 ### Implementation for User Story 1
 
-- [ ] T042 [P] [US1] `web/src/features/check/OriginPicker.tsx`: the combobox of contracts/ui.md §3.1 over `GET
+- [X] T042 [P] [US1] `web/src/features/check/OriginPicker.tsx`: the combobox of contracts/ui.md §3.1 over `GET
   /api/origins`; a change calls `PUT /api/session/origin` (FR-009)
-- [ ] T043 [US1] `web/src/features/check/InputCard.tsx`, `GoodsBox.tsx`, `UploadTab.tsx` and `ReplaceConfirm.tsx`
+- [X] T043 [US1] `web/src/features/check/InputCard.tsx`, `GoodsBox.tsx`, `UploadTab.tsx` and `ReplaceConfirm.tsx`
   (FR-007, FR-008, FR-010, FR-011)
-- [ ] T044 [P] [US1] `web/src/features/check/Progress.tsx` (the progress row with the finished steps, the queue, the
+- [X] T044 [P] [US1] `web/src/features/check/Progress.tsx` (the progress row with the finished steps, the queue, the
   job error), `CountCards.tsx`, `StatusChip.tsx`, `LineTable.tsx` and `EmptyState.tsx` (FR-012, FR-013, FR-014,
   FR-015)
-- [ ] T045 [US1] `web/src/features/check/CheckScreen.tsx` and `PageHead.tsx`: the lead line, the heading, "Accept all
+- [X] T045 [US1] `web/src/features/check/CheckScreen.tsx` and `PageHead.tsx`: the lead line, the heading, "Accept all
   K ready" and "Download CSV", the input card, the progress row, the cards, the table with the panel's place beside
   it, the empty state; the line that opens by itself after a single typed line's check. T038 to T041 pass (FR-013,
   FR-015, FR-028)

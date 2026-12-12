@@ -1,0 +1,69 @@
+// The goods-description tab (spec FR-007; contracts/ui.md §3.1): one description per line, "Check lines" sending each
+// non-empty line as one description (the origin only while no shipment is open), the "Try:" chips that fill the box and
+// send nothing, the notice line. A refusal or a failed request shows under the box, which keeps its text; after a 202
+// the box is emptied. A taken slot does not disable it: the lines wait in the queue.
+import { useState } from "react"
+
+import { useCheckText } from "@/api/mutations"
+import type { SessionView } from "@/api/types"
+import {
+  CHECK_LINES,
+  GOODS_LABEL,
+  GOODS_PLACEHOLDER,
+  NOTICE_LINE,
+  TEXT_TOO_LONG,
+  TRY,
+  TRY_EXAMPLES,
+  tryLabel,
+} from "@/lib/copy"
+import { sentenceOf } from "@/lib/errors"
+
+import { OriginPicker } from "./OriginPicker"
+import { FIELD, PRIMARY } from "./styles"
+
+export function GoodsBox({ session, snapshotCaption }: { session: SessionView; snapshotCaption: string }) {
+  const [text, setText] = useState("")
+  const check = useCheckText()
+  const descriptions = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "")
+  const error = sentenceOf(check.error, { tooLarge: TEXT_TOO_LONG })
+
+  function submit() {
+    check.mutate(
+      session.shipment ? { descriptions } : { descriptions, origin: session.origin },
+      { onSuccess: () => setText("") },
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-3 px-[18px] py-4">
+      <textarea data-testid="goods-box" aria-label={GOODS_LABEL} placeholder={GOODS_PLACEHOLDER} rows={3} value={text}
+        onChange={(e) => setText(e.target.value)} className={`${FIELD} resize-y leading-relaxed`} />
+      {error && <div data-testid="goods-error" role="alert" className="text-[13px] text-danger">{error}</div>}
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <span className="text-ink-3">{TRY}</span>
+        {TRY_EXAMPLES.map((example) => (
+          <button key={example} type="button" data-testid="try-chip" title={example} onClick={() => setText(example)}
+            className="min-h-[30px] rounded-full border border-line-soft bg-[#FAFAFA] px-3 py-1 text-[13px] text-[#3F3F46] focus-visible:border-brand-ring focus-visible:shadow-focus focus-visible:outline-none">
+            {tryLabel(example)}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <span data-testid="notice-line" className="flex max-w-xl items-start gap-1.5 text-[13px] text-ink-3">
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"
+            strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0">
+            <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />
+          </svg>
+          {NOTICE_LINE}
+        </span>
+        <div className="flex flex-wrap items-start gap-2.5">
+          <OriginPicker session={session} snapshotCaption={snapshotCaption} />
+          <button type="button" data-testid="check-lines" disabled={descriptions.length === 0 || check.isPending}
+            onClick={submit} className={PRIMARY}>
+            {CHECK_LINES}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

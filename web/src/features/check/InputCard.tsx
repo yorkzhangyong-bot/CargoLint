@@ -1,0 +1,32 @@
+// The input card (spec FR-007 to FR-011; contracts/ui.md §3.1): two tabs, "Goods description" first, then "Upload file".
+import { useState } from "react"
+
+import type { SessionView } from "@/api/types"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { TAB_GOODS, TAB_UPLOAD } from "@/lib/copy"
+
+import { GoodsBox } from "./GoodsBox"
+import { CARD } from "./styles"
+import { UploadTab } from "./UploadTab"
+
+const TAB = "min-h-11 rounded-none border-0 bg-transparent px-0.5 py-3 font-medium text-ink-3 shadow-none data-[selected]:text-ink data-[selected]:shadow-[inset_0_-2px_0_var(--color-brand)] focus-visible:shadow-focus focus-visible:outline-none"
+
+export function InputCard({ session, snapshotCaption }: { session: SessionView; snapshotCaption: string }) {
+  const [tab, setTab] = useState("goods")
+  return (
+    <div data-testid="input-card" className={CARD}>
+      <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
+        <TabsList aria-label="Input" className="h-auto w-full justify-start gap-5 rounded-none border-b border-line-soft bg-transparent px-[18px] py-0">
+          <TabsTrigger value="goods" data-testid="tab-goods" className={TAB}>{TAB_GOODS}</TabsTrigger>
+          <TabsTrigger value="upload" data-testid="tab-upload" className={TAB}>{TAB_UPLOAD}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="goods">
+          <GoodsBox session={session} snapshotCaption={snapshotCaption} />
+        </TabsContent>
+        <TabsContent value="upload">
+          <UploadTab session={session} snapshotCaption={snapshotCaption} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}
