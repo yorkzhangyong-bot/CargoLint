@@ -330,7 +330,16 @@ front of it, and a second `vite preview` whose proxy points at a port where noth
   twentieth test, and the 28 tests after it failed with a refused connection; in the other the outage page never
   recovered once its API was back (the preview on 4174 went silent) and the email card's test read the empty box
   before the Chinese draft, a race of the test that was then fixed. No cause was found in the repository or in the
-  Windows logs, and the next runs passed.
+  Windows logs, and the next runs passed. It happened again in code review round 3. In the reviewer's first full run
+  at 38db584 the preview on 4173 vanished in the middle of the run: 50 passed, 1 failed (`update.spec.ts:80`, its
+  page showing "The API cannot be reached"); the reviewer's other three runs, one of them with `CI=true`, passed. In
+  the fix of that round's findings, one run exited with 127 right after the build, with no output, and left its
+  offline API on 8010, so the next two runs refused to start ("…is already used") until that process was stopped
+  (quickstart.md §5 says what to do after a run that was killed). A candidate cause of the vanishing preview, read in
+  the code and not proven: Vite 8.4.2's preview exits silently when its standard input ends, unless `CI` is
+  `"true"`, and after start-up Playwright ignores a web server's exit, so a preview that ended shows only as tests
+  that cannot reach the API. What would end its standard input was not found. The CI job sets `CI=true`, so that
+  path does not exist there.
 - **The parity check** (`web/e2e/parity.spec.ts`): Playwright's global setup (`web/e2e/global-setup.ts`, written with
   the baseline module, before the first browser test, so that every story's browser tests can load the configuration)
   runs `python -m tests.web.streamlit_baseline`, which drives the Streamlit path exactly as feature 035's end-to-end
