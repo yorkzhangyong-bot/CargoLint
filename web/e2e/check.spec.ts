@@ -187,6 +187,9 @@ test("'Check lines' and 'Check all lines' sit beside the origin picker at 1440 a
     await page.setViewportSize({ width, height: 900 })
     for (const [tab, button] of [["tab-goods", "check-lines"], ["tab-upload", "check-all"]]) {
       await page.getByTestId(tab).click()
+      await expect(page.getByTestId(button)).toBeVisible()
+      // Base UI keeps the closing panel on screen (data-ending-style) until the next frame: measure once it is hidden
+      await expect(page.getByTestId("origin-picker").filter({ visible: true })).toHaveCount(1)
       const place = await page.evaluate((id) => {
         const visible = (el: Element) => el.getClientRects().length > 0
         const picker = [...document.querySelectorAll('[data-testid="origin-picker"]')].find(visible)!.getBoundingClientRect()
