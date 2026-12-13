@@ -154,3 +154,7 @@ Item 41 comes from the code review of feature 039 (2026-12-12).
     - **A resent check's job.** The second report can drop the job of a resent check whose job ends before the next read. That job's alert, or the opening of a single typed line, is lost.
     - **The fix to plan.** One report per lost reference, sent once every request that found it is answered, with each report dropping only the lost session's jobs. A resend that never gets an answer must not hold the notice back for the other requests. Tests first, with a full code review. It must be done before item 33's stage 3.
     - **The spec.** Spec 039's FR-009, data-model §4 and `contracts/ui.md` §3.1 say that the picker keeps the origin only when one request finds the loss.
+
+Item 42 comes from the bug fix of item 36 (PR #35, 2026-12-13).
+
+42. **Token usage race.** Several tool calls in one model message run at once and add to the shipment's usage with `+=` and no lock (spec 001 `research.md:19` says `parallel_tool_calls=False`, but no code sets it). Fix: a lock around the usage update, or set `parallel_tool_calls=False`; correct `research.md:19` either way. Found during item 36 (PR #35), not reproduced.
