@@ -6,6 +6,7 @@ import logging
 
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
 
@@ -54,15 +55,19 @@ class ToolContext:
             self.workers = self.settings.workers
 
 
-_ctx: dict[str, ToolContext | None] = {"value": None}  # module global: LangGraph may run tools off the calling thread
+# One tool context per agent run, never one per process (issue #34). run_turn sets it in its own thread, and LangGraph
+# runs each tool call on a pool thread inside a copy of that thread's context variables, so a tool call reads the
+# context of its own run, also while another session's turn runs. A thread that copies no context variables (a job
+# thread of ui/jobs.py, a worker of run_per_line) starts without one.
+_ctx: ContextVar[ToolContext | None] = ContextVar("cargolint_tool_context", default=None)
 
 
 def set_context(ctx: ToolContext | None) -> None:
-    _ctx["value"] = ctx
+    _ctx.set(ctx)
 
 
 def get_context() -> ToolContext:
-    ctx = _ctx["value"]
+    ctx = _ctx.get()
     if ctx is None:
         raise RuntimeError("tool context not set — the app must call tools.common.set_context() before running the agent")
     return ctx
