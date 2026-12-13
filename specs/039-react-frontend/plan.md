@@ -61,7 +61,8 @@ Testing Library; Playwright 1.66.0 in `web/` against the offline API. No live te
 **Project Type**: the existing project with one more top-level folder, `web/`, a self-contained Node package.
 
 **Performance Goals**: a finished step on screen within 2 s, the result of an action that needs no model within 1 s
-(spec SC-007); polling at most once a second, and none while no job runs or waits (spec FR-012).
+(spec SC-007); polling at most once a second, the line list, the open line's detail, the email draft and the cost read
+once more at once when a poll shows that a job has ended, and no polling while no job runs or waits (spec FR-012).
 
 **Constraints**: no rule of the product in `web/` (spec FR-034); requests to the app's own address only (FR-006);
 untrusted text as text (FR-036); `app.py`, `ui/`, the root browser-test setup and `tests/e2e-browser/` unchanged
@@ -87,7 +88,7 @@ amendment made in this feature's spec pull request and approved by the author on
 | IV. Hybrid retrieval | Untouched. | Pass |
 | V. Typed tools | No tool added or changed; the additions to the API are typed by its Pydantic models. | Pass |
 | VI. A UI that shows its work | The React UI lives in `web/` only and reaches the app only through `api/`; `app.py` and `ui/` do not change, and the native-UI test keeps its scope. It shows progress, counts, evidence and the CSV on the Check shipment screen and cost and the knowledge-base statement on the Admin screen; guardrails are visible (a locked "Accept" is disabled with the API's reason); Chinese and English show together with a bundled Chinese font. As the principle asks, the spec records what the React UI does not offer yet (the agent chat with its Sources, Retrieval steps and the "What I can and cannot do" statement: backlog item 40; the switchable notice: stage 4) and each element its layout puts in another place than the principle names (the spec's Assumptions, "Where the React UI differs from the constitution's inventory": the lead line, the origin picker, the tabs, the page head's two buttons, the panel beside the table, the Admin side list). | Pass |
-| VII. Test-first | Tests first for the six additions to the API (`tests/api/test_039_additions.py`, seen failing, with the comparison against the Streamlit page), for the traceability script's change, for the CI job (the unit test that pins the jobs of `tests.yml`) and for the test helpers; the six assertions of existing tests that the author allowed to change are changed before the code that needs them; every front-end part has its component test before its code (tasks.md). All offline; no live step, and the helpers that run outside pytest install their own guard against a real client. | Pass |
+| VII. Test-first | Tests first for the six additions to the API (`tests/api/test_039_additions.py`, seen failing, with the comparison against the Streamlit page), for the traceability script's change, for the CI job (the unit test that pins the jobs of `tests.yml`) and for the test helpers; the six assertions of existing tests that the author allowed to change are changed before the code that needs them. Each test was committed together with its code, so the history shows the pair, not the order (accepted by the author on 2026-12-12). The front end's component tests came before their code except for three parts, whose tests came after it (tasks.md records this at T034, T035, T060, T061 and T064): the reads and writes (`queries.ts` and `mutations.ts`, T035), tested by T034; the email card and the delete confirm (`EmailCard.tsx`, `DeleteConfirm.tsx`), built in T060 because User Story 6's tests needed them, and tested by T064 and T061; and the origin picker's message and refusal, built with User Story 1 and tested by T064. The principle is non-negotiable for guardrail code, and the front end holds none; those tests were checked by mutation instead: each was seen to fail with its code broken on purpose, and again by the implementer when it answered code review round 1 (nine mutations of the five files, each caught). All offline; no live step, and the helpers that run outside pytest install their own guard against a real client. | Pass |
 | Architecture | Dependencies keep their direction: `web` → HTTP → `api` → `ui` (the Streamlit-free modules) → `agent` → `tools` → `rag`. The browser calls no model and no retrieval. The Architecture section's text still names the Streamlit UI only; item 33 amends it at stage 3. | Pass |
 | UI Design Contract | The React styling rule (1.13.0) applies: its own HTML and CSS after `specs/039-react-frontend/design/`, a CJK-capable font, "model estimate" kept. The rule asks the spec to name the place of each listed element, each one shown under another label or colour, and each one not offered yet. The spec's Assumptions list them ("Where the React UI differs from the constitution's inventory": nine entries, among them "Download CSV" and "Accept all K ready" in the page head, the confidence as a number, the subtitle as the lead line, ask shipper blue) and make the parity table below part of that record; the table gives the place of every function of the two pages. | Pass |
 | Technology stack | Node, TypeScript, React, Vite, Tailwind CSS, shadcn/ui with Base UI, TanStack Query, Vitest with jsdom and Testing Library, and Playwright in `web/` are outside the fixed stack. | **Recorded in Complexity Tracking** |
@@ -108,7 +109,7 @@ same address under `/api`; the server forwards it to `http://127.0.0.1:8000` wit
 | Concern | How it fits |
 |---|---|
 | The Host check (127.0.0.1 and localhost only) | the proxy keeps the browser's `Host` (`changeOrigin` stays false), `127.0.0.1:5173` or `:4173`, which the API accepts; a foreign `Host` is refused by Vite's own allowed-hosts check and again by the API |
-| `X-CargoLint-Session` | added by the client's one request function to every request to `/api/session` and below it; kept in the tab's `sessionStorage`; never in an address; a 404 "session not found" opens a new session with a notice |
+| `X-CargoLint-Session` | added by the client's one request function to every request to `/api/session` and below it; kept in the tab's `sessionStorage`; never in an address; a 404 "session not found" opens a new session, one per lost reference, with a notice |
 | The password gate | the first call, `GET /api/health`, answers 401 when a password is set; the app shows the password field, then sends `X-CargoLint-Password` on every request from memory and shows the API's text for a wrong one; the shell itself holds no data and is served ungated |
 | CORS | none needed and none added: one origin for the browser; the API still answers no other origin |
 | Paths | `/api/*` is the API; every other path is the app, so `/admin` (the screen) and `/api/admin/data` (the endpoint) do not collide |
@@ -177,7 +178,7 @@ addition of contracts/api-additions.md. Static copy (headings, button names, hel
 | Password: "Continue" | `GET /health` with `X-CargoLint-Password` (§1) | 401 `detail` shown; 200 → the app |
 | Snapshot caption; freshness warning; releases not fetched | `GET /health` (§2) | `snapshot_caption`, `freshness_warning`, `fetch_failures` |
 | Open the session | `POST /sessions` (§2) | `session_id` |
-| Session lost | any session request (§1) | 404 `detail` "session not found" → `POST /sessions`, the notice |
+| Session lost | any session request (§1) | 404 `detail` "session not found" → `POST /sessions`, once per lost reference; the notice |
 | The session's state, polled | `GET /session` (§2, +4) | `shipment` (`reference`, `file_name`, `origin`, `line_count`), `origin`, `job`, `queue[]` (`job_id`, `kind`, `line_no`, `texts`) |
 
 ### Input card
@@ -226,7 +227,7 @@ addition of contracts/api-additions.md. Static copy (headings, button names, hel
 | Copy the code | `GET /session/lines/{n}` (+2) | `decided.*`, else the selected candidate's `value` |
 | 1 Description | `GET /session/lines/{n}` (§6) | `block1.original`, `stop_word_check`, `reason_is_stop_word`, `wording_caption`, `reason_line`, `question`, `description` |
 | "Re-check this line" | `POST /session/lines/{n}/recheck` (§8) | request `description`; 202 `job_id`, `state`; 400 or 409 `detail` |
-| "Apply reply and re-check" | `POST /session/lines/{n}/reply` (§8); `GET /session` | request `text`; 202 `job_id`; 400 or 409 `detail` under the box; the button is disabled with "Wait for the running check" while `job` is present or `queue` is not empty, as the upload controls are |
+| "Apply reply and re-check" | `POST /session/lines/{n}/reply` (§8); `GET /session` | request `text`; 202 `job_id`; 400 or 409 `detail` under the box; the button is disabled with "Wait for the running check" while `job` is present or `queue` is not empty, as the upload controls are, and with the reason of the row "A covered line" instead on a line a job covers |
 | 2 HS-6 candidates | `GET /session/lines/{n}` (§6) | `block2.candidates[]` (`value`, `code`, `description`, `label`, `confidence`, `history_only`, `reasoning_text`), `preselected`, `held_code`, `other_preselected`, `estimate_caption` |
 | 3 Similar rulings | `GET /session/lines/{n}` (§6, +1) | `block3.votes[]` (`chosen`, `code`, `countries`), `captions[]`, `explanation`; `block2.candidates[].precedent` |
 | 4 Tariff | `GET /session/lines/{n}` (§6, +1, +3) | `block4.origin`, `plan`, `cn8_lines[]`, `follow`, `explain_a[]`, `cn8_rows[]`, `preselected_cn8`, `cn8_precedent`, `taric` (`caption`, `rows[]`, `suggestion`, `suggestion_error`, `suggested_caption`, `explain_b[]`, `measures`, `requirements_text`, `eu_taric_url`, `ezt_url`, `ezt_code`, `duty_line`), `preselected_taric10`, `decided_line`, `change_forms[]`, `change_note`, `offered_levels[]`, `note_8_digits` |
@@ -471,7 +472,8 @@ web/                                 # new: the React app, a Node package of its
 ├── package.json, package-lock.json
 ├── index.html, components.json, tsconfig.json, tsconfig.app.json, tsconfig.node.json
 ├── vite.config.ts                   # React, Tailwind, the @ alias, host and ports, the /api proxy, the Vitest settings
-├── playwright.config.ts             # the three programs it starts, the global setup, one worker, the JUnit report
+├── playwright.config.ts             # the three programs it starts, the global setup, one worker, the JUnit report,
+│                                    # and the outage test in a project of its own, run after the others
 ├── src/
 │   ├── main.tsx, App.tsx            # the query client, the screen from the address, the gate and the notices
 │   ├── index.css                    # Tailwind, the tokens of contracts/ui.md §1, the two fonts
@@ -483,7 +485,8 @@ web/                                 # new: the React app, a Node package of its
 │   ├── components/ui/               # the shadcn components
 │   ├── features/gate/               # PasswordGate, ApiUnreachable, FailedRequest, SessionLost, KbNotices
 │   ├── features/check/              # PageHead, InputCard (GoodsBox, UploadTab, OriginPicker, ReplaceConfirm),
-│   │                                # Progress, Queue, CountCards, LineTable, EmailCard, EmptyState
+│   │                                # Progress (the queue inside it), CountCards, LineTable, EmailCard, EmptyState,
+│   │                                # unsentInput (the typed text, the waiting file and their refusal, above the shell)
 │   ├── features/detail/             # DetailPanel, Summary, Block1 … Block4, PickTables, Measures, Actions, DeleteConfirm
 │   ├── features/admin/              # AdminScreen, Rules, Data, Cost, Quality
 │   └── test/                        # setup.ts, mockApi.ts, fixtures/*.json (generated)
@@ -534,10 +537,10 @@ The order of tasks.md, phase by phase:
    Playwright's global setup; the static checks.
 5. The front end's foundation: the request function, the wire types against the fixtures, the queries, the shell
    with the gate.
-6. The user stories in priority order, each with its component tests before its components and its browser tests
-   before the story is called done: US1 the check, US2 the panel and the decisions, US6 the guardrails (the
-   contradiction and hostile fixtures, the gate, the lost session, the real outage, the request recorder), US3 the
-   updates, US4 the shipment, US5 Admin.
+6. The user stories in priority order, each with its component tests before its components (three departures: see
+   Constitution Check, row VII) and its browser tests before the story is called done: US1 the check, US2 the panel
+   and the decisions, US6 the guardrails (the contradiction and hostile fixtures, the gate, the lost session, the real
+   outage, the request recorder), US3 the updates, US4 the shipment, US5 Admin.
 7. The parity check; the unit test that pins the workflow's jobs, then the CI job; the documents;
    `scripts/check_spec.py` and the traceability check clean.
 

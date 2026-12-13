@@ -1,0 +1,177 @@
+{
+  "line_no": 2,
+  "version_no": 1,
+  "decided": {
+    "hs6": "9405.21",
+    "cn8": null,
+    "taric10": null
+  },
+  "status": {
+    "line_no": 2,
+    "version_no": 1,
+    "route": "auto_accept",
+    "badge": "Review",
+    "colour": "orange",
+    "status_text": "Pick: CN-8, 3 lines",
+    "filed": "LED台灯 USB供电 / LED desk lamp, USB powered",
+    "need": "LED台灯 USB供电 / LED desk lamp, USB powered",
+    "code": "9405.21",
+    "code_note": null,
+    "confidence": "95%",
+    "kind": "a_cn8",
+    "action": "Choose",
+    "selectable": false,
+    "accepted": false,
+    "lock_reason": null,
+    "question": null,
+    "activity": null
+  },
+  "top": {
+    "contradiction_note": null,
+    "extracted": null
+  },
+  "block1": {
+    "original": "LED台灯 USB供电 / LED desk lamp, USB powered",
+    "stop_word_check": "none found",
+    "reason_is_stop_word": false,
+    "wording_caption": null,
+    "reason_line": null,
+    "question": null,
+    "description": "LED台灯 USB供电 / LED desk lamp, USB powered"
+  },
+  "block2": {
+    "candidates": [
+      {
+        "code": "8543 70 00",
+        "value": "8543.70",
+        "description": "Electrical machines and apparatus, having individual functions, not specified or included elsewhere in this chapter › Other electrical machines and apparatus having individual functions",
+        "label": "8543.70 Other electrical machines and apparatus having individ… — 98%",
+        "confidence": 98,
+        "rationale": "matches the subheading 8543.70",
+        "reasoning_text": "matches the subheading 8543.70",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": {
+          "reference": "DE-854370-01",
+          "member_state": "DE",
+          "code": "8543700000",
+          "valid_from": "2025-01-01",
+          "valid_to": "2028-01-01",
+          "description": "a ruling",
+          "url": "https://ec.europa.eu/taxation_customs/dds2/ebti/ebti_consultation.jsp"
+        }
+      },
+      {
+        "code": "9405 21",
+        "value": "9405.21",
+        "description": "Luminaires and lighting fittings including searchlights and spotlights and parts thereof › Electric table, desk, bedside or floor-standing luminaires designed for use solely with light-emitting diode (LED) light sources",
+        "label": "9405.21 Electric table, desk, bedside or floor-standing lumina… — 95%",
+        "confidence": 95,
+        "rationale": "matches the subheading 9405.21",
+        "reasoning_text": "matches the subheading 9405.21",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9403 60 00",
+        "value": "9403.60",
+        "description": "Other furniture and parts thereof › Other wooden furniture",
+        "label": "9403.60 Other wooden furniture — 20%",
+        "confidence": 20,
+        "rationale": "matches the subheading 9403.60",
+        "reasoning_text": "matches the subheading 9403.60",
+        "citation_notes": [],
+        "history_only": true,
+        "precedent": null
+      }
+    ],
+    "preselected": "9405.21",
+    "held_code": "",
+    "other_preselected": false,
+    "estimate_caption": "Confidence is a model estimate, not a calibrated probability."
+  },
+  "block3": {
+    "votes": [
+      {
+        "chosen": true,
+        "code": "9405.21",
+        "countries": "IE, DE, DE, FR"
+      },
+      {
+        "chosen": false,
+        "code": "8543.70",
+        "countries": "NL"
+      }
+    ],
+    "captions": [
+      "4 of 5 agree with 9405.21"
+    ],
+    "explanation": null
+  },
+  "block4": {
+    "origin": "CN",
+    "plan": {
+      "form": "cn8",
+      "show_cn8_lines": false,
+      "show_follow": false,
+      "show_decided": false,
+      "show_tariff": false,
+      "caption": null
+    },
+    "cn8_lines": null,
+    "follow": null,
+    "explain_a": [
+      "The HS-6 is 9405 21; rulings overrode the model: 4 of 5 agree on 9405 21; its subheading has 3 CN-8 lines.",
+      "CN-8 to confirm: no ruling vote, and its model estimate (70 %) is under the 85 % threshold. TARIC runs after your pick."
+    ],
+    "cn8_rows": [
+      {
+        "code": "9405 21 40",
+        "value": "94052140",
+        "description": "Of plastics or of ceramic materials",
+        "confidence": 70,
+        "rationale": "model estimate",
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9405 21 50",
+        "value": "94052150",
+        "description": "Of glass",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9405 21 90",
+        "value": "94052190",
+        "description": "Of other materials",
+        "confidence": null,
+        "rationale": null,
+        "history_only": false,
+        "precedent": null
+      }
+    ],
+    "preselected_cn8": "94052140",
+    "taric": null,
+    "preselected_taric10": null,
+    "cn8_precedent": null,
+    "decided_line": null,
+    "change_forms": [],
+    "change_note": null,
+    "offered_levels": [
+      "hs6",
+      "cn8"
+    ],
+    "note_8_digits": null
+  },
+  "actions": {
+    "accept_action": "confirm_cn8",
+    "accept_label": "Accept",
+    "accept_reason": null,
+    "ask_action": "ask_shipper",
+    "ask_reason": null
+  }
+}

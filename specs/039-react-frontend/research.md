@@ -106,7 +106,14 @@ kept in the page's memory only.
   are still there; the password is asked again. Closing the tab drops the reference; the API's session stays until
   its process ends, as feature 035 has it (no idle expiry at stage 1).
 - When the API answers 404 "session not found" (it was restarted), the client drops the reference, opens a new
-  session and shows the notice of spec FR-004.
+  session, sends the request again in it and, once that is answered, shows the notice of spec FR-004, so, when only
+  one request finds the loss, the new session is first read with what the request did (a resent check's shipment and
+  its origin). When two requests find the same loss, the picker can show the new session's origin between their two
+  reports (backlog item 41). One lost reference gets one new session: requests that find the loss while the new
+  session opens share that open, and a request whose 404 comes after the new session was stored drops nothing and goes
+  again in it. Dropping whatever reference was stored would drop the new session and open a second one: a check resent
+  in the first would run there unseen while the screen showed the second, empty one (code review round 3b; the
+  author's answer of 2026-12-12).
 - Neither value enters an address, the history or a log line (spec SC-010). The API key never reaches the browser:
   no endpoint returns it.
 
@@ -227,7 +234,9 @@ mutation that invalidates the reads it changes, when it is answered and also whe
 - **Polling** (spec FR-012): while `GET /session` shows a job in the slot or an entry in the queue, `session` and
   `lines` are read again every second, and the open line's detail too while a job covers it; with neither, nothing
   is polled. This is also what moves the API's queue on: the API finishes a done job on the session's next request
-  (feature 035, "Finishing").
+  (feature 035, "Finishing"). When a read of `session` shows that a job has ended, the line list, the open line's
+  detail, the email draft and the cost are read once more at once, so that the final list is not stale: the list's
+  last poll may have been answered while the job still ran.
 - **A job's end**: the client keeps the references of the jobs it started (the `job_id` of every 202) and of the
   slot's job. When one has left the slot and the queue, it reads `GET /session/jobs/{jid}` once and shows the job's
   `error` as an alert until dismissed, or opens the line when the job was the check of a single typed line.
@@ -292,10 +301,13 @@ front of it, and a second `vite preview` whose proxy points at a port where noth
   real client was reached.
 - **Two test controls**, routes that exist only on this launcher's app: one sets or clears the demo password (the
   environment variable and the settings cache, as the `gate` fixture of `tests/api/conftest.py` does), one sets a
-  delay per scripted step, so that a running check can be observed. A third route, read-only, reports whether a key
-  is in the environment and how many real clients were reached.
+  delay per scripted step, so that a running check can be observed, and a delay per recorded answer, so that a
+  re-check, a reply or the steps after a decision, which make no agent turn, can be observed too. A third route,
+  read-only, reports whether a key is in the environment and how many real clients were reached.
 - **A real outage** (spec FR-005, R-01). The second preview server (127.0.0.1:4174, `CARGOLINT_API_URL` pointing at
-  127.0.0.1:8019) lets one test see what the screen does with no API behind the proxy: the page shows "The API cannot
+  127.0.0.1:8019; started as `npm run preview -- --port 4174 --bypass-lock`, since Vite 8 refuses a second preview
+  process of one project unless its lock is bypassed) lets one test see what the screen does with no API behind the
+  proxy: the page shows "The API cannot
   be reached"; the test starts a second offline API on port 8019 and the page recovers by itself; the test stops that
   API and the next request brings the notice back; started once more, the API no longer knows the session, and the
   page says that the session was lost. Aborting requests in the browser would not test this: an aborted request fails,
@@ -313,6 +325,27 @@ front of it, and a second `vite preview` whose proxy points at a port where noth
   reach (a CN-8 to pick after a disagreeing vote) is covered by the fixtures of R-05 and by feature 035's API tests.
 - **Tests run one at a time** (`workers: 1`): the API runs one check at a time for all sessions, and each test's
   browser context is a new session.
+- **The outage test runs last, in a project of its own** (code review round 2): on Windows the Node worker that ran
+  it exited with 0xC0000409, a fail-fast with no message, in two of the three full runs of that review, while the
+  other 46 tests passed. Tagged `@outage`, it is the only test of the project `outage`, which gets a worker of its
+  own; as the teardown project of `chromium` it runs after every other test whatever their results (a dependent
+  project would be skipped after any failure), so a crash of its worker hides no other result. `playwright test`, and
+  so `npm run e2e` and the CI job, run both projects. Run alone ten times in a row on 2026-12-12, the project passed
+  each time, with no crash; so did three full runs that day, 47 passed each, the outage test last. Two full runs at
+  a59cadf failed on this machine all the same: in one the preview server on 4173 stopped answering during the
+  twentieth test, and the 28 tests after it failed with a refused connection; in the other the outage page never
+  recovered once its API was back (the preview on 4174 went silent) and the email card's test read the empty box
+  before the Chinese draft, a race of the test that was then fixed. No cause was found in the repository or in the
+  Windows logs, and the next runs passed. It happened again in code review round 3. In the reviewer's first full run
+  at 38db584 the preview on 4173 vanished in the middle of the run: 50 passed, 1 failed (`update.spec.ts:80`, its
+  page showing "The API cannot be reached"); the reviewer's other three runs, one of them with `CI=true`, passed. In
+  the fix of that round's findings, one run exited with 127 right after the build, with no output, and left its
+  offline API on 8010, so the next two runs refused to start ("…is already used") until that process was stopped
+  (quickstart.md §5 says what to do after a run that was killed). A candidate cause of the vanishing preview, read in
+  the code and not proven: Vite 8.4.2's preview exits silently when its standard input ends, unless `CI` is
+  `"true"`, and after start-up Playwright ignores a web server's exit, so a preview that ended shows only as tests
+  that cannot reach the API. What would end its standard input was not found. The CI job sets `CI=true`, so that
+  path does not exist there.
 - **The parity check** (`web/e2e/parity.spec.ts`): Playwright's global setup (`web/e2e/global-setup.ts`, written with
   the baseline module, before the first browser test, so that every story's browser tests can load the configuration)
   runs `python -m tests.web.streamlit_baseline`, which drives the Streamlit path exactly as feature 035's end-to-end

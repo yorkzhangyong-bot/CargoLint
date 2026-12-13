@@ -6,9 +6,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from agent import agent
+from agent.config import get_settings
 from api import views
 from api.auth import current_session
-from api.schemas import CostView, OriginChanged, OriginRequest, Rules, RulesRequest, SessionOpened, SessionView
+from api.schemas import (CostView, OriginChanged, OriginRequest, Origins, Rules, RulesRequest, RulesView, SessionOpened,
+                         SessionView)
 from api.sessions import Session, session_scope
 from ui import view
 
@@ -57,15 +59,26 @@ def change_origin(request: Request, session: CurrentSession, body: OriginRequest
         return {"origin": change.kept, "message": message}
 
 
+@router.get("/origins", response_model=Origins)
+def origins() -> dict:
+    """The codes the Streamlit Origin box offers (feature 039, contracts/api-additions.md §5); no session. A list to pick
+    from, not a check: the origin change and the checks keep accepting what agent.check_origin accepts."""
+    return {"codes": list(view.ORIGIN_CODES)}
+
+
 def _rules(session: Session) -> dict:
     threshold, hybrid, source = view.current_rules(session.store, session.threshold, session.hybrid)
     return {"threshold": threshold, "hybrid": hybrid, "source": source}
 
 
-@router.get("/session/rules", response_model=Rules)
+@router.get("/session/rules", response_model=RulesView)
 def read_rules(request: Request, session: CurrentSession) -> dict:
+    """The rules with the confidence floor, read-only (feature 039, contracts/api-additions.md §6): the open shipment's,
+    else the one agent.open_shipment gives the next shipment."""
     with session_scope(registry_of(request), session):
-        return _rules(session)
+        store = session.store
+        floor = store.shipment.auto_accept_floor if store.has_shipment() else get_settings().auto_accept_floor
+        return {**_rules(session), "floor": floor}
 
 
 @router.put("/session/rules", response_model=Rules)

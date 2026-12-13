@@ -41,10 +41,18 @@ class Rules(BaseModel):
     source: str
 
 
+class RulesView(Rules):
+    """The answer of GET /session/rules (feature 039, contracts/api-additions.md §6): the rules with the confidence
+    floor, read-only; PUT /session/rules and the rules inside GET /session keep the three fields."""
+
+    floor: int
+
+
 class QueueEntry(BaseModel):
     job_id: str
     kind: str
     line_no: int | None = None
+    texts: list[str] | None = None     # feature 039 (contracts/api-additions.md §4): what a typed check or an edit waits with
 
 
 class SessionCost(BaseModel):
@@ -333,6 +341,7 @@ class Block4(BaseModel):
     preselected_cn8: str | None = None
     taric: TaricBlock | None = None
     preselected_taric10: str | None = None
+    cn8_precedent: PrecedentView | None = None     # feature 039 (contracts/api-additions.md §3): at the TARIC-10 pick
     decided_line: str | None = None
     change_forms: list[str]
     change_note: str | None = None
@@ -348,9 +357,18 @@ class Actions(BaseModel):
     ask_reason: str | None = None
 
 
+class Decided(BaseModel):
+    """Feature 039 (contracts/api-additions.md §2): the written codes in the store's own form, None while undecided."""
+
+    hs6: str | None = None
+    cn8: str | None = None
+    taric10: str | None = None
+
+
 class LineDetail(BaseModel):
     line_no: int
     version_no: int
+    decided: Decided
     status: LineRow
     top: Top
     block1: Block1
@@ -428,6 +446,12 @@ class OriginRequest(BaseModel):
 class OriginChanged(BaseModel):
     origin: str
     message: str
+
+
+class Origins(BaseModel):
+    """Feature 039 (contracts/api-additions.md §5): the codes of the Streamlit Origin box, in its order."""
+
+    codes: list[str]
 
 
 class EmailView(BaseModel):

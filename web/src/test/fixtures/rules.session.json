@@ -1,0 +1,6 @@
+{
+  "threshold": 85,
+  "hybrid": true,
+  "source": "session",
+  "floor": 95
+}

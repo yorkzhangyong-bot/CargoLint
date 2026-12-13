@@ -86,4 +86,14 @@ def test_traceability_runs_again_when_the_description_is_edited():
     step = workflow["jobs"]["traceability"]["steps"][-1]
     assert step["run"] == "python scripts/check_traceability.py"
     assert step["env"] == {"PR_BODY": "${{ github.event.pull_request.body }}"}
-    assert list(load("tests.yml")["jobs"]) == ["offline-suite"]
+    assert list(load("tests.yml")["jobs"]) == ["offline-suite", "web-tests"]
+
+
+def test_no_job_of_the_test_workflow_reads_a_secret_or_sets_the_app_key():
+    assert "secrets." not in (WORKFLOWS / "tests.yml").read_text(encoding="utf-8")
+    workflow = load("tests.yml")
+    envs = [workflow.get("env") or {}]
+    for job in workflow["jobs"].values():
+        envs.append(job.get("env") or {})
+        envs.extend(step.get("env") or {} for step in job.get("steps", []))
+    assert all("OPENROUTER_API_KEY" not in env for env in envs)

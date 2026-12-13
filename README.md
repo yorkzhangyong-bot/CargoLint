@@ -23,7 +23,7 @@ set OPENROUTER_API_KEY=sk-or-...                           # or put it in .env (
 python -m rag.loader --demo                               # builds the knowledge base (≈ 10 min, ≈ $0.02)
 python -m rag.loader                                      # full EBTI rulings index for precedent-driven retrieval, every chapter (124k rulings, ≈ 2.5 h estimated, ≈ $0.5, 3.5 GB on disk)
 python -m rag.loader --taric                              # one-time TARIC snapshot for digits 9–10 and measures (needs gpg, see below)
-pytest -q                                                 # 950 offline tests, no key needed
+pytest -q                                                 # 2305 offline tests, no key needed
 streamlit run app.py
 python -m api                                             # the HTTP interface of feature 035 on 127.0.0.1:8000 (see "The API")
 ```
@@ -271,6 +271,41 @@ invoice through the API as a real job and compares every line's route, badge and
 Streamlit path driven through the page's own controls (`tests/api/test_e2e_sample.py`). One live smoke,
 `pytest -m live tests/live/test_api_smoke.py -s`, checks one typed line on the configured model behind a cost guard
 capped at $0.03 on both model paths (`tests/cost_guard.py`); it spends credits and runs only when asked.
+
+## The React UI (stage 2)
+
+Feature 039 (backlog item 33, stage 2) adds a React UI in `web/` beside the Streamlit app, with the two screens of the
+design reference: Check shipment and Admin. It reaches the app only through the API of feature 035: it holds no route,
+gate, threshold, floor, lock or code check, and every route, count, code, lock reason and offered choice it shows is
+read from the API; descriptions, file names, shipper replies and model output are shown as text, never as markup. The
+Streamlit app stays the product until the switch-over (stage 3). Each in its own terminal, from the repository root:
+
+```bash
+python -m streamlit run app.py      # the Streamlit app, unchanged: http://localhost:8501
+python -m api                       # the API: http://127.0.0.1:8000
+npm --prefix web run dev            # the React UI: http://127.0.0.1:5173
+```
+
+For the built React UI instead of the last line: `npm --prefix web run build`, then `npm --prefix web run preview`
+(http://127.0.0.1:4173). The React UI sends every request to its own address under `/api`, and its server forwards them
+to the API; `CARGOLINT_API_URL` points it at another API address. Checking lines in it calls the model through the API
+and spends credits, as on the Streamlit page.
+
+Two parts of the Streamlit app are not in the React UI, and its spec records both as exceptions: the agent chat ("Ask
+the agent"), which stays on the Streamlit Admin page until backlog item 40 builds it, and the switchable "Before you
+upload" notice of feature 011, which comes with deployment (stage 4); the React UI shows the permanent line under the
+goods-description box.
+
+**Tests.** None of them needs a key or calls a model. `npm --prefix web ci` installs the pinned packages and
+`npm --prefix web exec playwright install chromium` the browser, once. `npm --prefix web run typecheck` checks the types,
+the wire types against the fixtures among them; `npm --prefix web test` runs the component tests (Vitest) on JSON
+fixtures that the real API wrote (`python -m tests.web.fixtures --write`; a Python test keeps them current);
+`npm --prefix web run e2e` builds the UI and runs the browser tests (Playwright) against the offline API,
+`python -m tests.web.offline_api`: the real API on the page harness's recorded answers, behind a guard that removes the
+key and makes the real model clients refuse (on Windows set `PYTHON=.venv/Scripts/python` first). Its parity test checks
+the sample invoice in the React UI against the Streamlit page's run of the same sample: every row, the counts, the
+settings and the CSV. `pytest -q tests/web` runs the Python side: the guard, the offline API, the fixtures and the
+Streamlit baseline.
 
 ## How RAG works in this pipeline
 
@@ -617,7 +652,10 @@ locally by hand, at about $0.20 (HS-6) and $0.27 (end to end) per run of the 120
 `.github/workflows/traceability.yml` checks every pull request to main, and again when its description is edited: a
 spec-only pull request's spec, or an implementation pull request's test references to its feature's requirements and
 the `Spec-PR:` and `spec-change:` lines of its description ([docs/qa-platform.md](docs/qa-platform.md#traceability)); the
-API package `api/` counts as the app for the `Spec-PR:` rule (feature 035).
+API package `api/` (feature 035) and the React UI `web/` (feature 039) count as the app for the `Spec-PR:` rule.
+A second job of `tests.yml`, `web-tests`, runs the React UI's checks with no key and no secret: the type check, the
+component tests and the browser tests against the offline API (Node 24, Chromium); it uploads `web/test-results/` when a
+step fails.
 
 ## QA platform
 
@@ -865,13 +903,14 @@ line's version history; duty calculation from the TARIC measures; SQLite persist
 ```
 app.py          Streamlit entry point        ui/        main_page, table, expand, view, actions, shipper_email, upload, runner, jobs (worker turns and the queue rules), admin, chat, replies
 api/            the HTTP interface of feature 035: app (factory, gate, scrub), sessions (registry, check slot), auth, schemas, views, routes/
+web/            the React UI of feature 039 (React, Vite, TypeScript, Tailwind, shadcn): src/ (api, features, lib), e2e/ (Playwright), its own package.json and lock file
 agent/          config, schemas, routing, prompts, llm (client factory + cost), agent (loop + guard, the shipment and origin rules, the reply function), decisions (Accept and Ask shipper, the offered levels, the steps after a pick), store
 tools/          the seven tools, parsers, ocr, common (context + per-line runner)
 rag/            loader (CLI), nomenclature (SKOS), bti (EBTI), rules (ICS2 PDFs), embeddings, retriever, translate, taric + taric_extract + pgp (TARIC snapshot), demo_store (hosted demo: cut and fetch), refresh + refresh_taric + refresh_ebti (knowledge base releases: publish and fetch)
 scripts/        refresh_taric.py, refresh_ebti.py: the knowledge base refresh commands (feature 013); check_spec.py, check_traceability.py: the traceability job
 data/           processed knowledge base, rule lists, shipper history (synthetic), sample lists (xlsx, gbk csv, text pdf, photo), labelled set, SOURCES.md
 store/          Chroma vectors (nomenclature in chroma/, rulings in chroma-bti/), BM25 pickle, BTI document store (git-ignored; rebuilt by the loader)
-tests/          unit, integration, adversarial, live, eval (run_eval.py, make_big_list.py), fixtures, e2e-browser (Playwright, with playwright.config.ts and package.json at the root)
+tests/          unit, integration, adversarial, live, eval (run_eval.py, make_big_list.py), fixtures, e2e-browser (Playwright, with playwright.config.ts and package.json at the root), web (the React UI's offline API, fixtures generator, Streamlit baseline and their tests)
 ```
 
 ## Data attribution

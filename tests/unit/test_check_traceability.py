@@ -36,14 +36,33 @@ def test_spec_only_means_none_of_the_app_tests_scripts_or_data():
 
 def test_the_spec_pr_rule_fires_for_app_changes_on_any_branch():
     assert ct.pr_rule_problems(["ui/main_page.py"], "Implements it.") == [
-        "a pull request that changes the app (app.py, agent/, tools/, rag/, ui/, api/) needs a 'Spec-PR: #<n>' line in "
-        "its description"]
+        "a pull request that changes the app (app.py, agent/, tools/, rag/, ui/, api/, web/) needs a 'Spec-PR: #<n>' "
+        "line in its description"]
     assert ct.pr_rule_problems(["app.py"], None) != [] and ct.pr_rule_problems(["api/routes/lines.py"], None) != []
     assert ct.pr_rule_problems(["agent/routing.py"], "Implements it.\nSpec-PR: #7\n") == []
     assert ct.pr_rule_problems(["rag/x.py"], "spec-pr:#12") == []                 # case and spacing tolerated
     # tests, scripts, data, workflows and docs alone need no Spec-PR line
     assert ct.pr_rule_problems(["tests/unit/test_x.py", "scripts/check_spec.py", "data/samples/x.csv",
                                 ".github/workflows/test-and-heal.yml", "docs/qa-platform.md"], "") == []
+
+
+def test_a_change_to_the_react_ui_is_an_app_change_that_needs_a_spec_pr_line():
+    assert not ct.is_spec_only(["specs/997w-x/spec.md", "web/src/App.tsx"])
+    assert ct.pr_rule_problems(["web/src/App.tsx"], "Implements it.") != []
+    assert ct.pr_rule_problems(["web/package.json"], "Implements it.\nSpec-PR: #7\n") == []
+
+
+def test_the_react_uis_tests_are_scanned_and_trace_with_a_feature_marker(tmp_path):
+    wanted = [write(tmp_path, "web/src/api/client.test.ts", "export const FEATURE = '997w'\n// FR-002\n"),
+              write(tmp_path, "web/src/features/Panel.test.tsx", "export const FEATURE = '997w'\n// SC-001\n"),
+              write(tmp_path, "web/e2e/check.spec.ts", "export const FEATURE = '997w'\n// FR-010\n"),
+              write(tmp_path, "web/e2e/fixtures.ts", "// a helper beside the browser tests\n")]
+    write(tmp_path, "web/src/api/client.ts", "// FR-001, not a test\n")
+    write(tmp_path, "web/src/test/fixtures/detail.json", '{"text": "997w/FR-001"}\n')
+    write(tmp_path, "web/playwright.config.ts", "// 997w/FR-001 outside the tests\n")
+    scanned = ct.scanned_files(tmp_path)
+    assert [p for p in scanned if "web" in p.parts] == sorted(wanted[:2]) + sorted(wanted[2:])
+    assert ct.traced_ids("997w", scanned) == {"FR-002", "SC-001", "FR-010"}
 
 
 def test_the_spec_change_note_is_needed_only_with_a_spec_and_an_app_change():

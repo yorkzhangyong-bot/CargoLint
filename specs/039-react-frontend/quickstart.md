@@ -86,6 +86,9 @@ Expected: green, with no request leaving the test process (a request the mock ta
 npm --prefix web run e2e            # builds, then Playwright; on Windows set PYTHON=.venv/Scripts/python first
 ```
 
+After a run that was killed, stop what it left on ports 8010, 8019, 4173 and 4174, which Playwright refuses to reuse on
+purpose; run the same command with `CI=true` for the local equivalent of the CI job.
+
 Playwright starts three programs and stops them afterwards: the offline API (`python -m tests.web.offline_api --port
 8010`: the page harness's knowledge base with the sample TARIC fixture, the recorded model outputs, a scripted agent;
 the real clients replaced by functions that raise, the key removed from its environment), `vite preview` on

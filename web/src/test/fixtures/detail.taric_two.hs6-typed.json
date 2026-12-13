@@ -1,0 +1,124 @@
+{
+  "line_no": 19,
+  "version_no": 1,
+  "decided": {
+    "hs6": "7318.15",
+    "cn8": "73181558",
+    "taric10": null
+  },
+  "status": {
+    "line_no": 19,
+    "version_no": 1,
+    "route": "auto_accept",
+    "badge": "Review",
+    "colour": "orange",
+    "status_text": "Pick: 10 or 90",
+    "filed": "不锈钢六角螺栓 / Stainless steel hexagon bolts, threaded",
+    "need": "不锈钢六角螺栓 / Stainless steel hexagon bolts, threaded",
+    "code": "8714.91",
+    "code_note": null,
+    "confidence": "—",
+    "kind": "b",
+    "action": "Choose",
+    "selectable": false,
+    "accepted": false,
+    "lock_reason": null,
+    "question": null,
+    "activity": null
+  },
+  "top": {
+    "contradiction_note": null,
+    "extracted": null
+  },
+  "block1": {
+    "original": "不锈钢六角螺栓 / Stainless steel hexagon bolts, threaded",
+    "stop_word_check": "none found",
+    "reason_is_stop_word": false,
+    "wording_caption": null,
+    "reason_line": null,
+    "question": null,
+    "description": "不锈钢六角螺栓 / Stainless steel hexagon bolts, threaded"
+  },
+  "block2": {
+    "candidates": [
+      {
+        "code": "7318 15",
+        "value": "7318.15",
+        "description": "Screws, bolts, nuts, coach screws, screw hooks, rivets, cotters, cotter pins, washers and similar articles, of iron or steel › Other screws and bolts, whether or not with their nuts or washers",
+        "label": "7318.15 Other screws and bolts, whether or not with their nuts… — 95%",
+        "confidence": 95,
+        "rationale": "matches the subheading 7318.15",
+        "reasoning_text": "matches the subheading 7318.15",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": {
+          "reference": "DE-731815-01",
+          "member_state": "DE",
+          "code": "7318150000",
+          "valid_from": "2025-01-01",
+          "valid_to": "2028-01-01",
+          "description": "a ruling",
+          "url": "https://ec.europa.eu/taxation_customs/dds2/ebti/ebti_consultation.jsp"
+        }
+      }
+    ],
+    "preselected": "7318.15",
+    "held_code": "",
+    "other_preselected": false,
+    "estimate_caption": "Confidence is a model estimate, not a calibrated probability."
+  },
+  "block3": {
+    "votes": [],
+    "captions": [
+      "No relevant rulings found."
+    ],
+    "explanation": null
+  },
+  "block4": {
+    "origin": "CN",
+    "plan": {
+      "form": null,
+      "show_cn8_lines": true,
+      "show_follow": true,
+      "show_decided": false,
+      "show_tariff": false,
+      "caption": null
+    },
+    "cn8_lines": [
+      {
+        "code": "8714 91 10",
+        "label": "Frames"
+      },
+      {
+        "code": "8714 91 30",
+        "label": "Front forks"
+      },
+      {
+        "code": "8714 91 90",
+        "label": "Parts"
+      }
+    ],
+    "follow": "CN-8 and TARIC-10 follow when you accept this code.",
+    "explain_a": null,
+    "cn8_rows": null,
+    "preselected_cn8": null,
+    "taric": null,
+    "preselected_taric10": null,
+    "cn8_precedent": null,
+    "decided_line": null,
+    "change_forms": [],
+    "change_note": null,
+    "offered_levels": [
+      "hs6",
+      "taric10"
+    ],
+    "note_8_digits": null
+  },
+  "actions": {
+    "accept_action": "decide_hs6",
+    "accept_label": "Accept",
+    "accept_reason": null,
+    "ask_action": "ask_shipper",
+    "ask_reason": null
+  }
+}

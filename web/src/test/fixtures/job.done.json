@@ -1,0 +1,60 @@
+{
+  "job_id": "j1",
+  "kind": "check",
+  "state": "done",
+  "elapsed_s": 4.2,
+  "label": "1 line checked · 5 tools · 4 s",
+  "current_tool": null,
+  "steps": [
+    {
+      "tool": "check_description",
+      "summary": "1 lines → 0 vague, 0 stop-words",
+      "elapsed_s": 0.3,
+      "ok": true,
+      "run_by": "agent"
+    },
+    {
+      "tool": "classify_hs6",
+      "summary": "hybrid search, 6 chunks → top-3 for 0 lines, 1 skipped",
+      "elapsed_s": 0.3,
+      "ok": true,
+      "run_by": "agent"
+    },
+    {
+      "tool": "lookup_precedent",
+      "summary": "0 BTI rulings matched",
+      "elapsed_s": 0.3,
+      "ok": true,
+      "run_by": "agent"
+    },
+    {
+      "tool": "classify_cn8",
+      "summary": "No line needed a CN-8",
+      "elapsed_s": 0.3,
+      "ok": true,
+      "run_by": "agent"
+    },
+    {
+      "tool": "lookup_taric",
+      "summary": "No line needed a TARIC lookup",
+      "elapsed_s": 0.3,
+      "ok": true,
+      "run_by": "agent"
+    }
+  ],
+  "step_lines": [
+    "✓ **check_description** — 1 lines → 0 vague, 0 stop-words · 0.3 s",
+    "✓ **classify_hs6** — hybrid search, 6 chunks → top-3 for 0 lines, 1 skipped · 0.3 s",
+    "✓ **lookup_precedent** — 0 BTI rulings matched · 0.3 s",
+    "✓ **classify_cn8** — No line needed a CN-8 · 0.3 s",
+    "✓ **lookup_taric** — No line needed a TARIC lookup · 0.3 s"
+  ],
+  "note": null,
+  "text": "All lines checked.",
+  "error": null,
+  "line_nos": [
+    1
+  ],
+  "line_no": null,
+  "file_name": null
+}

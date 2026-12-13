@@ -73,8 +73,14 @@ API carries of its own"). `{…}` marks a value.
 | `GET /health` | none | `200 {"status": "ok", "model": "{chat_model}", "has_key": true, "snapshot_caption": "TARIC snapshot {date} · EBTI rulings {date}", "freshness_warning": "{text}" or null, "fetch_failures": {"taric": "{reason}"} or {}, "sessions": {n}}` | `get_settings`, `view.snapshot_caption`, `view.freshness_warning`, `kb.fetch_failures` |
 | `GET /openapi.json` | none | `200` the schema (`app.openapi()`; `X-CargoLint-Password` declared as the API-key security scheme `password` on every operation, documentation only, §1) | one gated route; FastAPI's own schema route is off |
 | `POST /sessions` | none | `201 {"session_id": "{32 hex}"}` | the registry: `LineStore(backend={}, index=kb.index)` |
-| `GET /session` | the header | `200 {"session_id", "shipment": null or {"reference", "file_name" (the source's name or null), "origin", "threshold", "hybrid", "line_count", "created_at"}, "origin": "{kept}", "rules": {"threshold", "hybrid", "source": "shipment" \| "session"}, "status_line": "{view.status_line}", "job": null or the job view of §4, "queue": [{"job_id", "kind", "line_no" or null}], "cost": {"total_tokens", "cost_eur"}}` (`cost` is the session's totals, the `session` object of `GET /session/cost`: the replaced shipments and the open one) | `store.has_shipment`, `store.shipment`, `view.summary`, `view.status_line`, `view.current_rules`, `view.cost_view`, the slot and queue |
+| `GET /session` | the header | `200 {"session_id", "shipment": null or {"reference", "file_name" (the source's name or null), "origin", "threshold", "hybrid", "line_count", "created_at"}, "origin": "{kept}", "rules": {"threshold", "hybrid", "source": "shipment" \| "session"}, "status_line": "{view.status_line}", "job": null or the job view of §4, "queue": [{"job_id", "kind", "line_no" or null, "texts" (feature 039)}], "cost": {"total_tokens", "cost_eur"}}` (`cost` is the session's totals, the `session` object of `GET /session/cost`: the replaced shipments and the open one) | `store.has_shipment`, `store.shipment`, `view.summary`, `view.status_line`, `view.current_rules`, `view.cost_view`, the slot and queue |
 | `DELETE /session` | the header | `204` | the registry: the session leaves `check_waiting` if it waited; a running check ends on its own and the slot is handed on afterwards (§4) |
+
+**A queue entry's `texts`** (feature 039, its contracts/api-additions.md §4): what the entry waits with, the entry's
+own data. For a typed-line check, the descriptions as they wait (`["Wooden chopsticks"]`, one or many); for a re-check,
+the edit's Chinese and English parts in that order, an empty part as `""` (`["", "Brake pads for bicycles, steel"]`);
+`null` for the steps after a decision (`finer_codes`) and for a prepared file or sample check. The texts are untrusted
+values, returned as JSON strings (§1).
 
 ## 3. Starting a check
 
@@ -151,6 +157,12 @@ the session state's values.
   `400 {"detail": "{view.origin_not_changed(error)}"}` ("Origin not changed: the origin must be two letters, such as
   CN or US, not 'USA'"), and neither the shipment's origin nor the kept value changes.
 - A running job does not block it (the page allows the change at any time).
+
+**`GET /origins`** (feature 039, its contracts/api-additions.md §5) → `200 {"codes": ["AD", "AE", …, "ZW"]}`:
+`ui.view.ORIGIN_CODES` in its order, the 255 codes of the Streamlit Origin box (ISO 3166-1 alpha-2 and TARIC's six).
+It needs no session, as `/admin/data` needs none, and sits behind the gate and the Host check like every path. The list
+is what a picker offers, not a check: `PUT /session/origin` and the checks keep accepting what `agent.check_origin`
+accepts.
 
 ## 4. Jobs
 
@@ -244,7 +256,7 @@ session).
 **`GET /session/lines/{n}`** → `200`:
 
 ```json
-{"line_no": 2, "version_no": 1, "status": {the row of §5},
+{"line_no": 2, "version_no": 1, "decided": {"hs6": null, "cn8": null, "taric10": null}, "status": {the row of §5},
  "top": {"contradiction_note": null, "extracted": null},
  "block1": {"original": "LED台灯 USB供电 / LED desk lamp, USB powered", "stop_word_check": "none found", "reason_is_stop_word": false,
             "wording_caption": null, "reason_line": null, "question": null, "description": "LED台灯 USB供电 / LED desk lamp, USB powered"},
@@ -263,6 +275,24 @@ session).
 ```
 
 - **status**: the row of §5 (with `activity`); `404` for an unknown or deleted line.
+- **the clerk's pick** (feature 039, its contracts/api-additions.md §1): three optional query parameters, `hs6` (the
+  HS-6 the clerk has selected or typed in block 2, at most 16 characters, may be empty), `level` (`cn8` or `taric10`,
+  the open level of "Change the code at") and `picked` (the CN-8 or TARIC-10 picked in the open form, at most 16
+  characters). `hs6` and `picked` are stripped of the white space around them, as §7's `decide` strips its `code`. With
+  none of them, the answer is the default pick's below. With them, the page's own mapping (`ui/expand.render`) applies:
+  `code` = the stripped `hs6`, else `pick.code`; `plan` = `view.block4_plan(store, line, status, code,
+  change_level="CN-8" or "TARIC-10" for the level)`; the form opens on `view.preselect(store, line, status.kind,
+  plan.form)[0]` (`preselected_cn8`, `preselected_taric10`), and its pick is the stripped `picked`, else that
+  pre-selection. `status` is the row with `view.row_cells(..., selected=code)` when `hs6` is given; `block3`'s
+  `votes` and `captions`, `block4` and `actions` follow `code`, the plan and the pick (`availability(..., code=code,
+  form=plan.form, picked=pick, level=level, offered_levels=…)`); `block2` and `offered_levels` stay the default pick's;
+  `taric.ezt_code` names the form's pick when the TARIC-10 form is open. `422` (FastAPI's own body) for another `level`
+  and for a parameter over 16 characters as sent; a level the line does not offer is no refusal of the read: both
+  actions are answered unavailable with `agent.decisions.LEVEL_NOT_OFFERED`. No code is checked here, nothing is
+  written and no model is called.
+- **decided** (feature 039, its contracts/api-additions.md §2): `{"hs6": store.decided_code(line)[0], "cn8":
+  store.decided_cn8(line), "taric10": store.decided_taric10(line)}`, each in the store's own form and `null` while
+  undecided; it says what is written and does not follow the pick. The row of §5 does not carry it.
 - **top**: `line.current.contradiction_note`; `extracted` as `{"material", "part_name", "use"}` when any is set.
 - **the default pick**, not returned as such: `pick` = `view.default_pick(store, line, status)` (data-model.md §7),
   the page's default pick for Accept: `code`, the pre-selected candidate or the held typed code; `form`, block 4's
@@ -285,9 +315,11 @@ session).
   its `caption` carries "Choose a candidate, or type the HS-6 code." or "No CN-8 line under {code}." where the page
   shows them), and what it switches on: `origin` = `store.shipment.taric_origin`; `cn8_lines` = `view.cn8_lines(store,
   line, code)` and `follow` = `view.FOLLOW` when the plan shows them; for `form` `"cn8"`: `explain_a` =
-  `view.explain_a(store, line, "a_cn8")` (two strings) and `cn8_rows` = `view.cn8_rows(store, line)` with
-  `preselected_cn8` = `view.preselect(store, line, kind, "cn8")[0]`; for `form` `"taric10"`: `taric` (below) with
-  `preselected_taric10` = `view.preselect(store, line, kind, "taric10")[0]`; when the plan shows the decided line:
+  `view.explain_a(store, line, "a_cn8")` (two strings) only when the status kind is `a_cn8`, else null (a decided
+  line's form shows the change note instead, as the page does; feature 039), and `cn8_rows` = `view.cn8_rows(store,
+  line)` with `preselected_cn8` = `view.preselect(store, line, kind, "cn8")[0]`; for `form` `"taric10"`: `taric`
+  (below) with `preselected_taric10` = `view.preselect(store, line, kind, "taric10")[0]`; when the plan shows the
+  decided line:
   `decided_line` = `view.explain_a(store, line, "a_change")[0]`, `change_forms` = `view.change_forms(store, line)`
   (`["CN-8", "TARIC-10"]` or fewer), `change_note` = `view.CHANGE_NOTE`, and, so that the client can offer the
   change forms without another call, `cn8_rows` when "CN-8" is offered and `taric` when the CN-8 is written, with
@@ -311,6 +343,10 @@ session).
     added, dropped or altered);
   - `note_8_digits`: "TARIC not available" or "TARIC not loaded" when the line stops at 8 digits
     (`view.NOT_8_DIGITS`).
+  - `cn8_precedent` (feature 039, its contracts/api-additions.md §3): the precedent object of block 2's candidates
+    (`reference`, `member_state`, `code`, `valid_from`, `valid_to`, `description`, `url`) from
+    `line.current.cn8.precedent` when the plan's form is `taric10` and the CN-8 has one, else `null`; the page shows it
+    above the subdivision table (`ui/expand._taric_pick`).
 - **actions**: `agent.decisions.availability(status.colour, status.kind, status.accepted, status.lock_reason,
   code=pick.code, decided_hs6=store.decided_code(line)[0], form=pick.form, picked=pick.picked,
   decided_cn8=store.decided_cn8(line), decided_taric10=store.decided_taric10(line), has_taric_view=taric is not None,
@@ -442,8 +478,8 @@ body bytes equal the page's download.
 
 | Endpoint | Request | Response | Wraps |
 |---|---|---|---|
-| `GET /session/rules` | the header | `200 {"threshold": 85, "hybrid": true, "source": "shipment" \| "session"}` | `view.current_rules(store, session.threshold, session.hybrid)` |
-| `PUT /session/rules` | `{"threshold": 60..99 (optional), "hybrid": true/false (optional)}` | `200` the same shape | `store.set_threshold`, `store.set_hybrid` on an open shipment; the session's kept values always; `422` out of range (the model's bounds are `THRESHOLD_MIN`, `THRESHOLD_MAX`) |
+| `GET /session/rules` | the header | `200 {"threshold": 85, "hybrid": true, "source": "shipment" \| "session", "floor": 95}` (`floor`: feature 039, its contracts/api-additions.md §6; read-only) | `view.current_rules(store, session.threshold, session.hybrid)`; `floor` = `store.shipment.auto_accept_floor` while a shipment is open, else `get_settings().auto_accept_floor` |
+| `PUT /session/rules` | `{"threshold": 60..99 (optional), "hybrid": true/false (optional)}` (a `floor` in the body is ignored) | `200 {"threshold", "hybrid", "source"}` | `store.set_threshold`, `store.set_hybrid` on an open shipment; the session's kept values always; `422` out of range (the model's bounds are `THRESHOLD_MIN`, `THRESHOLD_MAX`) |
 | `GET /session/cost` | the header | `200 {"shipment": null or {"prompt_tokens", "completion_tokens", "total_tokens", "cost_usd", "cost_eur", "calls", "lines", "seconds"}, "session": {"total_tokens", "cost_usd", "cost_eur", "calls"}}` | `view.cost_view(store, session.session_usage)` |
 | `GET /admin/data` | none | `200 {"rulings", "taric", "releases" (or null), "model": "{chat_model} via OpenRouter", "knowledge_base", "snapshot_caption", "freshness_warning" (or null), "fetch_failures": {...}}` | `view.rulings_statement`, `taric_statement`, `release_statement`, `kb_statement`, `snapshot_caption`, `freshness_warning`, `get_settings().chat_model`, `kb.fetch_failures` |
 | `GET /admin/quality` | none | `200 {"rows": [{"Run", "CN-8 exact", "HS-6 top-3"}], "captions": [...], "empty": "No evaluation run yet." or null, "history": "Full history: tests/eval/cn8_eval_history.json and tests/eval/cn8_eval.md."}` | `view.quality_files(view.HISTORY, view.RESULTS)`, `view.quality_rows`, `view.quality_captions`, `view.NO_EVALUATION`, `view.QUALITY_HISTORY` |

@@ -8,7 +8,7 @@ browser keeps, what it reads, the picks it holds until "Accept", and the test da
 
 | Value | Where | Lifetime | Rule |
 |---|---|---|---|
-| Session reference | `sessionStorage["cargolint.session"]` | the tab; a reload keeps it | written from `POST /sessions`; sent as `X-CargoLint-Session`; dropped on a 404 "session not found"; never in an address (research R-03) |
+| Session reference | `sessionStorage["cargolint.session"]` | the tab; a reload keeps it | written from `POST /sessions`; sent as `X-CargoLint-Session`; dropped on a 404 "session not found" only while it is still the lost one, so that the requests that find the same loss share one new session; never in an address (research R-03) |
 | Password | a variable of the request module | the page; a reload asks again | set from the password field; sent as `X-CargoLint-Password`; never stored, logged or put in an address |
 | Server state | TanStack Query's cache | the page | the reads of §2; nothing of it is written to storage |
 | View state | React state | the page | §3 and §4 |
@@ -33,7 +33,9 @@ The API key is never in the browser: no endpoint returns it.
 
 **Polling state** (spec FR-012): `idle` (no job in `session.job`, `session.queue` empty: nothing polled) ⇄ `active`
 (a job or a queue entry: `session`, `lines` and a covered open line every 1000 ms). The switch is read from the
-answer, never guessed: an action that starts a job (a 202) invalidates `session` at once.
+answer, never guessed: an action that starts a job (a 202) invalidates `session` at once. When a read of `session`
+shows that a job has ended, the line list, the open line's detail, the email draft and the cost are read once more
+at once, so that the final list is not stale.
 
 **Tracked jobs**: the references from every 202 the client received and the reference in `session.job`. A tracked
 job that is in neither `session.job` nor `session.queue` is read once: `state` `failed` → its `error` becomes a
@@ -65,14 +67,27 @@ else none. The API then asks what `actions.ask_action` named (contracts/api-addi
 |---|---|---|
 | Screen | `check`, `admin` | from the address (`/`, `/admin`), switched with the browser's history |
 | Input tab | `goods`, `upload` | |
-| Goods text | text | kept after a refusal or a failed request, cleared after a 202 |
-| Waiting file | none, an uploaded file (name, bytes), the sample | cleared when its check starts or the file is removed |
+| Goods text | text | kept after a refusal or a failed request, cleared after a 202; kept when the session is lost, through "The API cannot be reached", the password field and a visit to Admin |
+| Waiting file | none, an uploaded file (name, bytes), the sample | cleared when its check starts or the file is removed; kept as the goods text is |
+| Refusal of the last check | none, or the sentence under the box or under the zone | from the check's answer, also when the check was sent again in a new session; cleared by the next edit, the next file or the next check; kept as the goods text is |
 | Replace confirm | closed, or open with the API's question and counts | from a 409 that carries `confirm` |
 | Open line | a line number or none | closed when the line is deleted or gone from `lines` |
 | Table page | 1 … | follows the open line when it opens by itself |
 | Email language | `en`, `zh` | |
 | Admin section | `rules`, `data`, `cost`, `quality` | |
 | Notices | session lost; job errors; a read that failed; refusals and failed actions at their controls | each dismissible or replaced by the next answer |
+
+When a new session replaces a lost one (spec FR-004), the Check shipment screen starts over: the input tab, the replace
+confirm, the open line, the table page and the email language reset, and the lost session's job errors and the box of
+a read of it go. The goods text and the waiting file, the clerk's unsent input, with the refusal of their last check,
+live above the shell: they stay, and the goods box gets the focus back when it had it; the same holds through "The API
+cannot be reached", the password field and a visit to Admin. The input of a check whose own request found the session
+lost, which the client then sends in the new session, is cleared as after any 202, and a refusal of it shows at its
+control. That check carries the origin the picker shows: none when the lost session had a shipment (the new session's
+kept origin applies, never the lost shipment's), the clerk's picked origin when it had none. The client reports the
+loss once the resent request is answered, so, when only one request finds the loss, the new session is first read with
+what that request did and the picker never shows another origin in between. When two requests find the same loss, the
+picker can show the new session's origin between their two reports (backlog item 41).
 
 ## 5. The wire types (`web/src/api/types.ts`)
 
@@ -165,6 +180,18 @@ The fixture names: `health`, `session.empty`, `session.checked`, `session.runnin
 `detail.covered`, `rules.session`, `rules.shipment`, `cost.empty`, `cost.checked`, `data`, `quality.rows`,
 `quality.empty`, `origins`, `email.en`, `email.zh`, `refusal.replace`, `refusal.wait`, `refusal.locked`,
 `refusal.session`, `refusal.password`.
+
+The states behind the names with `<state>`, so that each name is one file:
+
+| Names | States |
+|---|---|
+| `detail.<state>` | each state of `harness.CN_STATES`; `ready_taric` (on the US store); and `hs6_override`, `hs6_override_cn8`, `hs6_veto`, `edited_ever_flagged` and `edited_never_flagged`, the other states the page tests use |
+| `detail.<state>.hs6-second` | `review` and `hs6_veto`: the second candidate selected |
+| `detail.<state>.hs6-typed` | `review` with a typed code that has no CN-8 line; `taric_two` with another HS-6 typed, one with CN-8 lines |
+| `detail.<state>.hs6-empty` | `review`: "Other HS-6 code" with an empty field |
+| `detail.<state>.level-cn8`, `detail.<state>.level-taric10` | `accepted_taric`: "Change the code at" CN-8, and TARIC-10 |
+| `detail.<state>.picked` | `cn8_pending` with another CN-8 picked; `taric_two` with its other subdivision picked |
+| `detail.covered` | the line of `ics2_term` while a running check covers every line: its chip stays "Ask shipper", and its actions say "a job is running on this line" |
 
 `session.running` and `job.running` hold a job with finished steps and a running one, for the progress row.
 `session.queued` holds a typed check, a re-check whose Chinese part is empty and the steps after a decision: the three

@@ -1,0 +1,157 @@
+{
+  "line_no": 11,
+  "version_no": 1,
+  "decided": {
+    "hs6": null,
+    "cn8": null,
+    "taric10": null
+  },
+  "status": {
+    "line_no": 11,
+    "version_no": 1,
+    "route": "ask_shipper",
+    "badge": "Ask shipper",
+    "colour": "red",
+    "status_text": "Ask: which TARIC subdivision applies?",
+    "filed": "不锈钢六角螺栓 / Stainless steel hexagon bolts, threaded",
+    "need": "needs: which TARIC subdivision applies",
+    "code": "7318.15",
+    "code_note": null,
+    "confidence": "95%",
+    "kind": "c",
+    "action": "Update",
+    "selectable": false,
+    "accepted": false,
+    "lock_reason": "Locked: sent to the shipper — update the description and re-check",
+    "question": "Please state which of these TARIC subdivisions applies: 7318 15 58 10 (Self-locking bolts and nuts); 7318 15 58 90 (Other).",
+    "activity": null
+  },
+  "top": {
+    "contradiction_note": null,
+    "extracted": null
+  },
+  "block1": {
+    "original": "不锈钢六角螺栓 / Stainless steel hexagon bolts, threaded",
+    "stop_word_check": "none found",
+    "reason_is_stop_word": false,
+    "wording_caption": null,
+    "reason_line": "Reason: you sent this line to the shipper",
+    "question": "Please state which of these TARIC subdivisions applies: 7318 15 58 10 (Self-locking bolts and nuts); 7318 15 58 90 (Other).",
+    "description": "不锈钢六角螺栓 / Stainless steel hexagon bolts, threaded"
+  },
+  "block2": {
+    "candidates": [
+      {
+        "code": "7318 15",
+        "value": "7318.15",
+        "description": "Screws, bolts, nuts, coach screws, screw hooks, rivets, cotters, cotter pins, washers and similar articles, of iron or steel › Other screws and bolts, whether or not with their nuts or washers",
+        "label": "7318.15 Other screws and bolts, whether or not with their nuts… — 95%",
+        "confidence": 95,
+        "rationale": "matches the subheading 7318.15",
+        "reasoning_text": "matches the subheading 7318.15",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": {
+          "reference": "DE-731815-01",
+          "member_state": "DE",
+          "code": "7318150000",
+          "valid_from": "2025-01-01",
+          "valid_to": "2028-01-01",
+          "description": "a ruling",
+          "url": "https://ec.europa.eu/taxation_customs/dds2/ebti/ebti_consultation.jsp"
+        }
+      }
+    ],
+    "preselected": "7318.15",
+    "held_code": "",
+    "other_preselected": false,
+    "estimate_caption": "Confidence is a model estimate, not a calibrated probability."
+  },
+  "block3": {
+    "votes": [],
+    "captions": [
+      "No relevant rulings found."
+    ],
+    "explanation": null
+  },
+  "block4": {
+    "origin": "CN",
+    "plan": {
+      "form": null,
+      "show_cn8_lines": true,
+      "show_follow": false,
+      "show_decided": false,
+      "show_tariff": false,
+      "caption": null
+    },
+    "cn8_lines": [
+      {
+        "code": "7318 15 20",
+        "label": "For fixing railway track construction material"
+      },
+      {
+        "code": "7318 15 35",
+        "label": "Without heads › Of stainless steel"
+      },
+      {
+        "code": "7318 15 42",
+        "label": "Other, with a tensile strength › Of less than 800 MPa"
+      },
+      {
+        "code": "7318 15 48",
+        "label": "Other, with a tensile strength › Of 800 MPa or more"
+      },
+      {
+        "code": "7318 15 52",
+        "label": "Slotted or cross-recessed heads › Of stainless steel"
+      },
+      {
+        "code": "7318 15 58",
+        "label": "Slotted or cross-recessed heads › Other"
+      },
+      {
+        "code": "7318 15 62",
+        "label": "Hexagonal-socket heads › Of stainless steel"
+      },
+      {
+        "code": "7318 15 68",
+        "label": "Hexagonal-socket heads › Other"
+      },
+      {
+        "code": "7318 15 75",
+        "label": "Hexagonal heads › Of stainless steel"
+      },
+      {
+        "code": "7318 15 82",
+        "label": "Other, with a tensile strength › Of less than 800 MPa"
+      },
+      {
+        "code": "7318 15 88",
+        "label": "Other, with a tensile strength › Of 800 MPa or more"
+      },
+      {
+        "code": "7318 15 95",
+        "label": "With heads › Other"
+      }
+    ],
+    "follow": null,
+    "explain_a": null,
+    "cn8_rows": null,
+    "preselected_cn8": null,
+    "taric": null,
+    "preselected_taric10": null,
+    "cn8_precedent": null,
+    "decided_line": null,
+    "change_forms": [],
+    "change_note": null,
+    "offered_levels": [],
+    "note_8_digits": null
+  },
+  "actions": {
+    "accept_action": null,
+    "accept_label": "Accept",
+    "accept_reason": "Locked: sent to the shipper — update the description and re-check",
+    "ask_action": null,
+    "ask_reason": "This line asks the shipper already"
+  }
+}

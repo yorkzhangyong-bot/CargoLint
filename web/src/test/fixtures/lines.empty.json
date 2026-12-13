@@ -1,0 +1,22 @@
+{
+  "lines": [],
+  "counts": {
+    "ready_to_accept": 0,
+    "needs_review": 0,
+    "ask_shipper": 0
+  },
+  "to_accept": 0,
+  "accept_all_label": "Accept all 0 ready",
+  "summary": {
+    "lines": 0,
+    "seconds": 4.2,
+    "ready": 0,
+    "pick": 0,
+    "ask": 0,
+    "failed": 0,
+    "running": 0,
+    "to_accept": 0
+  },
+  "status_line": "",
+  "file_name": null
+}

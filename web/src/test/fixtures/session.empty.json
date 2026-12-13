@@ -1,0 +1,17 @@
+{
+  "session_id": "0123456789abcdef0123456789abcdef",
+  "shipment": null,
+  "origin": "CN",
+  "rules": {
+    "threshold": 85,
+    "hybrid": true,
+    "source": "session"
+  },
+  "status_line": "",
+  "job": null,
+  "queue": [],
+  "cost": {
+    "total_tokens": 0,
+    "cost_eur": 0.0
+  }
+}

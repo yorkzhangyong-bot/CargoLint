@@ -10,10 +10,11 @@ tests, scripts and data, gets the spec check of scripts/check_spec.py. An implem
    defined in specs/<label>-*/spec.md is referenced by a test that names the feature: a scoped token such as
    014a/FR-001 (or 014a-FR-001) anywhere in a test, or a bare FR-001 in a test file with a module-level marker
    FEATURE = "014a" (const FEATURE = '014a' in TypeScript). Or it is justified in specs/<label>-*/traceability.md by a
-   line "014a/FR-001: <reason>". The tests are tests/**/*.py and the Playwright tests, tests/e2e-browser/**/*.ts. A
-   branch without a feature label skips this check.
-2. The pull-request body rules: a pull request that changes the app (app.py, agent/, tools/, rag/, ui/, api/) carries a
-   "Spec-PR: #<n>" line, whatever its branch; one that also changes a file under specs/ carries a
+   line "014a/FR-001: <reason>". The tests are tests/**/*.py, the Playwright tests of the Streamlit pages,
+   tests/e2e-browser/**/*.ts, and the React UI's tests (feature 039): web/src/**/*.test.ts, web/src/**/*.test.tsx and
+   web/e2e/**/*.ts. A branch without a feature label skips this check.
+2. The pull-request body rules: a pull request that changes the app (app.py, agent/, tools/, rag/, ui/, api/, web/)
+   carries a "Spec-PR: #<n>" line, whatever its branch; one that also changes a file under specs/ carries a
    "spec-change: <reason>" line.
 
 The base branch comes from GITHUB_BASE_REF, the branch from GITHUB_HEAD_REF and the description from PR_BODY. Outside a
@@ -31,7 +32,8 @@ import check_spec
 
 ROOT = check_spec.ROOT
 PLAYWRIGHT_DIR = "tests/e2e-browser"
-APP_PATHS = ("app.py", "agent/", "tools/", "rag/", "ui/", "api/")   # the app: a change needs a Spec-PR line
+WEB_DIR = "web"                                                         # the React UI (feature 039)
+APP_PATHS = ("app.py", "agent/", "tools/", "rag/", "ui/", "api/", "web/")   # the app: a change needs a Spec-PR line
 CODE_PATHS = APP_PATHS + ("tests/", "scripts/", "data/")       # a pull request that changes none of these is spec-only
 SPEC_PR_RE = re.compile(r"(?im)^Spec-PR:[ \t]*#\d+")
 SPEC_CHANGE_RE = re.compile(r"(?im)^spec-change:[ \t]*\S")      # the reason on the same line
@@ -54,7 +56,7 @@ def pr_rule_problems(files: list[str], body: str | None) -> list[str]:
     """The pull-request body rules for an implementation pull request's changed files and description."""
     problems = []
     if changes_app(files) and not SPEC_PR_RE.search(body or ""):
-        problems.append("a pull request that changes the app (app.py, agent/, tools/, rag/, ui/, api/) needs a "
+        problems.append("a pull request that changes the app (app.py, agent/, tools/, rag/, ui/, api/, web/) needs a "
                         "'Spec-PR: #<n>' line in its description")
     if changes_app(files) and any(f.startswith("specs/") for f in files) and not SPEC_CHANGE_RE.search(body or ""):
         problems.append("a pull request that changes a spec file together with the app needs a "
@@ -69,8 +71,12 @@ def spec_ids(spec: Path) -> list[str]:
 
 
 def scanned_files(root: Path = ROOT) -> list[Path]:
-    """The Python tests under tests/ and the Playwright tests."""
-    return sorted((root / "tests").rglob("*.py")) + sorted((root / PLAYWRIGHT_DIR).rglob("*.ts"))
+    """The Python tests under tests/, the Playwright tests of the Streamlit pages, and the React UI's component and
+    browser tests."""
+    web = root / WEB_DIR
+    return (sorted((root / "tests").rglob("*.py")) + sorted((root / PLAYWRIGHT_DIR).rglob("*.ts"))
+            + sorted([*(web / "src").rglob("*.test.ts"), *(web / "src").rglob("*.test.tsx")])
+            + sorted((web / "e2e").rglob("*.ts")))
 
 
 def traced_ids(label: str, files: list[Path]) -> set[str]:

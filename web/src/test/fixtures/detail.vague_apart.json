@@ -1,0 +1,137 @@
+{
+  "line_no": 6,
+  "version_no": 1,
+  "decided": {
+    "hs6": null,
+    "cn8": null,
+    "taric10": null
+  },
+  "status": {
+    "line_no": 6,
+    "version_no": 1,
+    "route": "ask_shipper",
+    "badge": "Ask shipper",
+    "colour": "red",
+    "status_text": "Ask: material, product name, use?",
+    "filed": "Kitchen things",
+    "need": "needs material, product name and use",
+    "code": "3924.90",
+    "code_note": null,
+    "confidence": "40%",
+    "kind": "c",
+    "action": "Update",
+    "selectable": false,
+    "accepted": false,
+    "lock_reason": "Locked: vague description — update the description and re-check",
+    "question": "The description is too general for customs. Please state the exact product name, the material and the intended use.",
+    "activity": null
+  },
+  "top": {
+    "contradiction_note": null,
+    "extracted": null
+  },
+  "block1": {
+    "original": "Kitchen things",
+    "stop_word_check": "vague description",
+    "reason_is_stop_word": true,
+    "wording_caption": null,
+    "reason_line": "Reason: vague description — generic term, no material, product name or use",
+    "question": "The description is too general for customs. Please state the exact product name, the material and the intended use.",
+    "description": "Kitchen things"
+  },
+  "block2": {
+    "candidates": [
+      {
+        "code": "3924 90 00",
+        "value": "3924.90",
+        "description": "Tableware, kitchenware, other household articles and hygienic or toilet articles, of plastics › Other household articles and hygienic or toilet articles of plastics",
+        "label": "3924.90 Other household articles and hygienic or toilet articl… — 40%",
+        "confidence": 40,
+        "rationale": "matches the subheading 3924.90",
+        "reasoning_text": "matches the subheading 3924.90",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": {
+          "reference": "DE-392490-01",
+          "member_state": "DE",
+          "code": "3924900000",
+          "valid_from": "2025-01-01",
+          "valid_to": "2028-01-01",
+          "description": "a ruling",
+          "url": "https://ec.europa.eu/taxation_customs/dds2/ebti/ebti_consultation.jsp"
+        }
+      },
+      {
+        "code": "3924 10 00",
+        "value": "3924.10",
+        "description": "Tableware, kitchenware, other household articles and hygienic or toilet articles, of plastics › Tableware and kitchenware",
+        "label": "3924.10 Tableware and kitchenware — 10%",
+        "confidence": 10,
+        "rationale": "matches the subheading 3924.10",
+        "reasoning_text": "matches the subheading 3924.10",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": null
+      },
+      {
+        "code": "9403 60 00",
+        "value": "9403.60",
+        "description": "Other furniture and parts thereof › Other wooden furniture",
+        "label": "9403.60 Other wooden furniture — 5%",
+        "confidence": 5,
+        "rationale": "matches the subheading 9403.60",
+        "reasoning_text": "matches the subheading 9403.60",
+        "citation_notes": [],
+        "history_only": true,
+        "precedent": null
+      }
+    ],
+    "preselected": "3924.90",
+    "held_code": "",
+    "other_preselected": false,
+    "estimate_caption": "Confidence is a model estimate, not a calibrated probability."
+  },
+  "block3": {
+    "votes": [],
+    "captions": [
+      "No relevant rulings found."
+    ],
+    "explanation": null
+  },
+  "block4": {
+    "origin": "CN",
+    "plan": {
+      "form": null,
+      "show_cn8_lines": true,
+      "show_follow": false,
+      "show_decided": false,
+      "show_tariff": false,
+      "caption": null
+    },
+    "cn8_lines": [
+      {
+        "code": "3924 90 00",
+        "label": "Other household articles and hygienic or toilet articles of plastics"
+      }
+    ],
+    "follow": null,
+    "explain_a": null,
+    "cn8_rows": null,
+    "preselected_cn8": null,
+    "taric": null,
+    "preselected_taric10": null,
+    "cn8_precedent": null,
+    "decided_line": null,
+    "change_forms": [],
+    "change_note": null,
+    "offered_levels": [],
+    "note_8_digits": null
+  },
+  "actions": {
+    "accept_action": null,
+    "accept_label": "Accept",
+    "accept_reason": "Locked: vague description — update the description and re-check",
+    "ask_action": null,
+    "ask_reason": "This line asks the shipper already"
+  }
+}

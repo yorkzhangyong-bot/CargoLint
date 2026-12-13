@@ -1,0 +1,209 @@
+{
+  "line_no": 21,
+  "version_no": 1,
+  "decided": {
+    "hs6": "7318.15",
+    "cn8": "73181568",
+    "taric10": null
+  },
+  "status": {
+    "line_no": 21,
+    "version_no": 1,
+    "route": "auto_accept",
+    "badge": "Review",
+    "colour": "orange",
+    "status_text": "Confirm: 7318 15 68 00",
+    "filed": "不锈钢六角螺栓 / Stainless steel hexagon bolts, threaded",
+    "need": "不锈钢六角螺栓 / Stainless steel hexagon bolts, threaded",
+    "code": "7318 15 68",
+    "code_note": null,
+    "confidence": "95%",
+    "kind": "b",
+    "action": "Choose",
+    "selectable": false,
+    "accepted": false,
+    "lock_reason": null,
+    "question": null,
+    "activity": null
+  },
+  "top": {
+    "contradiction_note": null,
+    "extracted": null
+  },
+  "block1": {
+    "original": "不锈钢六角螺栓 / Stainless steel hexagon bolts, threaded",
+    "stop_word_check": "none found",
+    "reason_is_stop_word": false,
+    "wording_caption": null,
+    "reason_line": null,
+    "question": null,
+    "description": "不锈钢六角螺栓 / Stainless steel hexagon bolts, threaded"
+  },
+  "block2": {
+    "candidates": [
+      {
+        "code": "7318 15",
+        "value": "7318.15",
+        "description": "Screws, bolts, nuts, coach screws, screw hooks, rivets, cotters, cotter pins, washers and similar articles, of iron or steel › Other screws and bolts, whether or not with their nuts or washers",
+        "label": "7318.15 Other screws and bolts, whether or not with their nuts… — 95%",
+        "confidence": 95,
+        "rationale": "matches the subheading 7318.15",
+        "reasoning_text": "matches the subheading 7318.15",
+        "citation_notes": [],
+        "history_only": false,
+        "precedent": {
+          "reference": "DE-731815-01",
+          "member_state": "DE",
+          "code": "7318150000",
+          "valid_from": "2025-01-01",
+          "valid_to": "2028-01-01",
+          "description": "a ruling",
+          "url": "https://ec.europa.eu/taxation_customs/dds2/ebti/ebti_consultation.jsp"
+        }
+      }
+    ],
+    "preselected": "7318.15",
+    "held_code": "",
+    "other_preselected": false,
+    "estimate_caption": "Confidence is a model estimate, not a calibrated probability."
+  },
+  "block3": {
+    "votes": [],
+    "captions": [
+      "No relevant rulings found."
+    ],
+    "explanation": null
+  },
+  "block4": {
+    "origin": "CN",
+    "plan": {
+      "form": "taric10",
+      "show_cn8_lines": false,
+      "show_follow": false,
+      "show_decided": false,
+      "show_tariff": false,
+      "caption": null
+    },
+    "cn8_lines": null,
+    "follow": null,
+    "explain_a": null,
+    "cn8_rows": null,
+    "preselected_cn8": null,
+    "taric": {
+      "snapshot_date": "2026-10-01",
+      "origin": "CN",
+      "rule": "trade_defence",
+      "suggestion": null,
+      "suggestion_error": null,
+      "taric10": null,
+      "explain_b": [
+        "CN-8 is 7318 15 68 (Hexagonal-socket heads › Other). 1 of 1 subdivisions carry anti-dumping or countervailing measures for CN.",
+        "Your pick confirms both the CN-8 and the TARIC-10. CN-8 written by rule at 95 %."
+      ],
+      "rows": [
+        {
+          "code": "7318 15 68 00",
+          "value": "7318156800",
+          "description": "Fixture single subdivision with a control measure",
+          "duty": "3.7 %",
+          "anti_dumping": "control",
+          "has_trade_defence": true,
+          "suggested": false
+        }
+      ],
+      "measures": {
+        "7318156800": {
+          "duties": [
+            {
+              "sid": 3,
+              "measure_type": "103",
+              "measure_type_label": "Third country duty",
+              "geo_area": "1011",
+              "geo_area_name": "ERGA OMNES",
+              "additional_code": null,
+              "duty": "3.7 %",
+              "regulation_id": "R8726580",
+              "regulation_ref": "OJ L 256, p. 1 (1987-09-07)"
+            }
+          ],
+          "trade_defence": [
+            {
+              "sid": 19,
+              "measure_type": "570",
+              "measure_type_label": "Anti-dumping/countervailing duty - Control",
+              "geo_area": "CN",
+              "geo_area_name": "China",
+              "additional_code": null,
+              "duty": "",
+              "regulation_id": "R2201910",
+              "regulation_ref": "OJ L 36, p. 1 (2022-02-17)"
+            }
+          ],
+          "requirements": [
+            {
+              "sid": 1,
+              "measure_type": "750",
+              "measure_type_label": "Import control of organic products",
+              "geo_area": "1011",
+              "geo_area_name": "ERGA OMNES",
+              "additional_code": null,
+              "duty": "",
+              "regulation_id": "R1808480",
+              "regulation_ref": "OJ L 150, p. 1 (2018-06-14)"
+            },
+            {
+              "sid": 2,
+              "measure_type": "760",
+              "measure_type_label": "Import control",
+              "geo_area": "1011",
+              "geo_area_name": "ERGA OMNES",
+              "additional_code": null,
+              "duty": "",
+              "regulation_id": "R2400010",
+              "regulation_ref": "OJ L 100, p. 5 (2024-01-15)"
+            },
+            {
+              "sid": 9,
+              "measure_type": "763",
+              "measure_type_label": "Import control",
+              "geo_area": "1008",
+              "geo_area_name": "All third countries",
+              "additional_code": null,
+              "duty": "",
+              "regulation_id": "R2302330",
+              "regulation_ref": "OJ L 130, p. 1 (2023-05-16)"
+            }
+          ]
+        }
+      },
+      "requirements_text": {
+        "7318156800": "Import control of organic products, Import control"
+      },
+      "eu_taric_url": {
+        "7318156800": "https://ec.europa.eu/taxation_customs/dds2/taric/measures.jsp?Lang=en&Taric=7318156800&Area=CN&SimDate=20261001&LangDescr=en"
+      },
+      "ezt_url": "https://auskunft.ezt-online.de/ezto/Welcome.do",
+      "ezt_code": "7318156800 CN",
+      "duty_line": null,
+      "caption": "TARIC snapshot 2026-10-01 · origin CN",
+      "suggested_caption": null
+    },
+    "preselected_taric10": "7318156800",
+    "cn8_precedent": null,
+    "decided_line": null,
+    "change_forms": [],
+    "change_note": null,
+    "offered_levels": [
+      "hs6",
+      "taric10"
+    ],
+    "note_8_digits": null
+  },
+  "actions": {
+    "accept_action": "confirm_taric10",
+    "accept_label": "Accept",
+    "accept_reason": null,
+    "ask_action": "ask_for_taric",
+    "ask_reason": null
+  }
+}

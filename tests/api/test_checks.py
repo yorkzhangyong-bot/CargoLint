@@ -92,7 +92,7 @@ def test_with_the_slot_taken_the_lines_wait_as_data_and_are_added_when_the_entry
     store = store_of(client, session)
     assert len(store.lines) == 1
     body = client.get("/session", headers=session).json()
-    assert body["queue"] == [{"job_id": "j2", "kind": "check", "line_no": None}] and body["job"]["job_id"] == "j1"
+    assert body["queue"] == [{"job_id": "j2", "kind": "check", "line_no": None, "texts": ["Wooden chopsticks", "Gift"]}] and body["job"]["job_id"] == "j1"
     recorder.jobs[0].done = True                                                       # the first check ends
     assert client.get("/session", headers=session).json()["job"]["job_id"] == "j2"     # finished, the next one started
     assert len(store.lines) == 3 and recorder.jobs[-1].new_line_nos == [2, 3] and recorder.jobs[-1].message == "Check lines 2–3"

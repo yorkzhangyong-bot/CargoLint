@@ -1,0 +1,36 @@
+{
+  "job_id": "j1",
+  "kind": "check",
+  "state": "running",
+  "elapsed_s": 4.2,
+  "label": "Checking 4 lines · lookup_precedent… · 4 s",
+  "current_tool": "lookup_precedent",
+  "steps": [
+    {
+      "tool": "check_description",
+      "summary": "1 line checked: 1 clear, 0 flagged",
+      "elapsed_s": 0.3,
+      "ok": true,
+      "run_by": "agent"
+    },
+    {
+      "tool": "classify_hs6",
+      "summary": "1 line classified: top candidate 6912.00",
+      "elapsed_s": 0.3,
+      "ok": true,
+      "run_by": "agent"
+    }
+  ],
+  "step_lines": [
+    "✓ **check_description** — 1 line checked: 1 clear, 0 flagged · 0.3 s",
+    "✓ **classify_hs6** — 1 line classified: top candidate 6912.00 · 0.3 s"
+  ],
+  "note": null,
+  "text": null,
+  "error": null,
+  "line_nos": [
+    4
+  ],
+  "line_no": null,
+  "file_name": null
+}

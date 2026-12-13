@@ -1,0 +1,25 @@
+{
+  "rows": [
+    {
+      "Run": "CN-8 eval, iteration 11",
+      "CN-8 exact": "97/120 (81 %)",
+      "HS-6 top-3": "—"
+    },
+    {
+      "Run": "CN-8 eval, iteration 12",
+      "CN-8 exact": "102/120 (85 %)",
+      "HS-6 top-3": "—"
+    },
+    {
+      "Run": "HS-6 labelled set, hybrid",
+      "CN-8 exact": "—",
+      "HS-6 top-3": "12/12"
+    }
+  ],
+  "captions": [
+    "Iteration 11: CN-8 auto-accept gated by the unweighted vote of the 5 nearest eligible EBTI rulings at share >= 0.5 (constitution 1.4.0); model confidence only…",
+    "Iteration 12: stability baseline: 3 independent runs, model google/gemini-2.5-flash, temperature 0.0, seed none; the row shows run 1"
+  ],
+  "empty": null,
+  "history": "Full history: tests/eval/cn8_eval_history.json and tests/eval/cn8_eval.md."
+}

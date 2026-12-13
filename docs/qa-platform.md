@@ -18,7 +18,7 @@ pin is bumped ([Updating the platform](#updating-the-platform)).
 
 ## Required checks
 
-The checks to require on `main`, as GitHub names them: `offline-suite` (`tests.yml`), `traceability`
+The checks to require on `main`, as GitHub names them: `offline-suite` and `web-tests` (`tests.yml`), `traceability`
 (`traceability.yml`) and `browser-tests` (`test-and-heal.yml`). `browser-tests` is the check for the browser tests: a
 job of CargoLint's own after the platform's, green only when the tests ran and passed. The platform's checks are no
 substitute: `qa / Run playwright tests` stays green when a browser test fails, because the platform's "Run tests" step
@@ -179,9 +179,9 @@ failure without a push. The changed files decide a pull request's kind:
     requirement no test can check (an evaluation result, a manual step, a setting) is justified in
     `specs/<label>-*/traceability.md` by a line `014a/FR-001: <reason>`. A branch without a feature label skips this
     check.
-  - **Description rules**: a pull request that changes the app (`app.py`, `agent/`, `tools/`, `rag/`, `ui/`, `api/`), on any
-    branch, has a line `Spec-PR: #<n>` naming the merged spec pull request; one that changes a spec file as well has a
-    line `spec-change: <reason>`.
+  - **Description rules**: a pull request that changes the app (`app.py`, `agent/`, `tools/`, `rag/`, `ui/`, `api/`,
+    `web/`), on any branch, has a line `Spec-PR: #<n>` naming the merged spec pull request; one that changes a spec
+    file as well has a line `spec-change: <reason>`.
 
 Only the branch's own feature is checked, so the features before 014a, whose tests cite requirements without the
 feature label, are not checked again.

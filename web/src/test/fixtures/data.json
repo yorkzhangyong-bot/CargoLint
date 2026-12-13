@@ -1,0 +1,10 @@
+{
+  "rulings": "EBTI rulings: 2 · built 2026-10-15",
+  "taric": "TARIC snapshot: 2026-10-01 · 105 CN-8 mismatches · Swedish Customs Tariff File Distribution · batch 3dc153a8-7542-4d91-8157-b7784f72797b",
+  "releases": null,
+  "model": "google/gemini-3.8-flash via OpenRouter",
+  "knowledge_base": "HS 2022 / CN 2026 · 23 subheadings · ICS2 38 terms · firm list 32 · 2 BTI rulings · updated 2026-10-15",
+  "snapshot_caption": "TARIC snapshot 2026-10-01 · EBTI rulings built 2026-10-15",
+  "freshness_warning": "TARIC snapshot is 100 days old (limit 40 days). EBTI rulings are 100 days old (limit 45 days).",
+  "fetch_failures": {}
+}

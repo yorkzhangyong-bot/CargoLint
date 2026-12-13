@@ -197,8 +197,8 @@ outputs.
    sample's 12 lines are checked and the cards show 1 line ready to accept, 7 to review and 4 to ask the shipper, as
    the Streamlit page shows for the same sample.
 4. **Given** a running check, **When** the clerk watches, **Then** the running step and the elapsed seconds show and
-   follow the job within two seconds, a line still being checked reads "Checking…" and does not open, and "Accept
-   all" and "Download CSV" are unavailable with the reason "Wait for the running check".
+   follow the job within two seconds, a line still being checked reads "Checking…" and does not open, "Accept all"
+   is hidden, and "Download CSV" is disabled with the reason "Wait for the running check".
 5. **Given** a checked shipment, **When** the clerk drops another file and presses "Check all lines", **Then** a
    confirm names the file and says how many lines, accepted lines, ready lines and lines needing action the open
    shipment holds, with "Download CSV first", "Cancel" and "Replace"; nothing changes before "Replace".
@@ -395,8 +395,9 @@ hostile text shows as text; the Streamlit tests pass unchanged; the feature's wh
   tab's session and its shipment; the password, when one is set, is asked again (the plan's decision).
 - **A job runs.** One job runs at a time per session. A typed check, a re-check and the steps after a decision wait
   in the queue and are shown as waiting; a file or sample check and a shipper's reply are refused with "Wait for the
-  running check", so their controls are disabled with that reason. A line the job covers reads grey and its controls
-  are disabled with "a job is running on this line".
+  running check", so their controls are disabled with that reason. A line whose own step the job runs or holds reads
+  grey; every line the job covers has its controls disabled with "a job is running on this line", and a check covers
+  every line of the shipment, so a line whose own steps are done keeps its chip then.
 - **Another session's check runs.** The API runs one check at a time for all sessions; a check that waits reads
   "Queued: check, waiting for another session's check" and starts by itself.
 - **The API refuses an action.** Every refusal comes with its reason, which the screen shows beside the control:
@@ -443,10 +444,14 @@ hostile text shows as text; the Streamlit tests pass unchanged; the feature's wh
   else, send the entered password with every request, and show the API's text for a wrong one. The password MUST be
   kept in the page's memory only: never in the address, in the browser's storage or in a log line. When the API asks
   for none, no field shows.
-- **FR-004**: The front end MUST open a session with the API when it starts without one and send the session's
-  reference with every session request in the request header, never in an address. A reload of the tab keeps the
-  session. When the API answers that the session is not found, the front end MUST open a new session and tell the
-  clerk that the earlier shipment is gone.
+- **FR-004**: The front end MUST open a session with the API when it starts without one and send the session's reference
+  with every session request in the request header, never in an address. A reload of the tab keeps the session. When the
+  API answers that the session is not found, the front end MUST open a new session and tell the clerk that the earlier
+  shipment is gone. The Check shipment screen then starts over for the new session: the lines, the open line, the open
+  tab, any open confirm, the lost session's job alerts and the box of a read of it are reset, while the clerk's unsent
+  input, the typed descriptions and the file waiting to be checked (the sample included), stays, and the goods box keeps
+  the focus if it had it. That input also stays through the notice that the API cannot be reached, the password field
+  and a visit to Admin.
 - **FR-005**: When the API does not answer, because it is stopped or still starting, the front end MUST say that the
   API cannot be reached, name the command that starts it, keep trying and recover by itself. The API counts as not
   answering only when a request gets no answer, or only an error that is not the API's own, and a read of the API's
@@ -474,13 +479,18 @@ hostile text shows as text; the Streamlit tests pass unchanged; the feature's wh
   upload limit, which the API stops reading and refuses with no sentence of its own, reads "The file is too large to
   check." there; when that refusal does not reach the page, it reads "The file could not be sent. It may be over the
   upload limit."
-- **FR-009**: An origin picker MUST sit beside the check button in both tabs, pre-selected with the origin the
-  session keeps (CN at first). A check that opens a shipment takes the picked origin. Picking another origin while a
-  shipment is open re-applies the tariff rules with no model call and shows the API's message; with no shipment the
-  origin is kept for the next one, with the API's message. A refused origin shows the API's reason and the picker
-  returns to the kept origin. A running job does not block the change. The picker lists the origin codes the API
-  serves, the codes of the Streamlit Origin box, each with the browser's English name of the country and the code
-  alone where the browser has none, and narrows as the clerk types.
+- **FR-009**: An origin picker MUST sit beside the check button in both tabs, pre-selected with the origin the session
+  keeps (CN at first). A check that opens a shipment takes the picked origin; a check carries the origin only while no
+  shipment is open, since with one open the API keeps the open shipment's. A check that the front end sends again in a
+  new session, after the API answered that the session is not found, carries the origin the picker shows: none when the
+  lost session had a shipment, so that the new session's kept origin applies and never the lost shipment's; the clerk's
+  picked origin when it had none, and, when only one request finds the loss, the picker keeps showing that origin
+  throughout. When two requests find the same loss, the picker can show the new session's origin between their two
+  reports (backlog item 41). Picking another origin while a shipment is open re-applies the tariff rules with no model
+  call and shows the API's message; with no shipment the origin is kept for the next one, with the API's message. A
+  refused origin shows the API's reason and the picker returns to the kept origin. A running job does not block the
+  change. The picker lists the origin codes the API serves, the codes of the Streamlit Origin box, each with the
+  browser's English name of the country and the code alone where the browser has none, and narrows as the clerk types.
 - **FR-010**: When the API refuses a file or sample check because a checked shipment is open, the front end MUST show
   a confirm with the API's question, the open shipment's counts as the API returns them (lines, accepted, ready to
   accept, needing action), and three buttons: "Download CSV first", "Cancel" and "Replace". Only "Replace" repeats
@@ -498,8 +508,9 @@ hostile text shows as text; the Streamlit tests pass unchanged; the feature's wh
   label's place. A typed check or a re-check that waits in the queue is listed with its text (of an edit, its
   non-empty parts) and with what it waits for; a check that waits for another session's check is listed with the
   API's label; the steps that wait after a decision show on their line of the table, not in this list. When a job
-  ends with an error, its error sentence shows until the clerk dismisses it. No request is repeated faster than once
-  a second, and polling stops when no job runs or waits.
+  ends with an error, its error sentence shows until the clerk dismisses it. The front end never polls faster than
+  once a second; when a poll shows that a job has ended, it reads the line list, the open line's detail, the email
+  draft and the cost once more at once, so that the final list is not stale; polling stops when no job runs or waits.
 - **FR-013**: After the first line exists, the screen MUST show four count cards with the API's counts, "All lines",
   "Ready to accept", "Needs review" and "Ask shipper"; "Accept all K ready" with the API's label when K is at least 1
   and no check runs; and "Download CSV", disabled with the reason while a check runs. The page head names the
@@ -579,7 +590,8 @@ hostile text shows as text; the Streamlit tests pass unchanged; the feature's wh
   refusals ("Write the goods description first.", "Not re-checked: …") show at the field. "Apply reply and re-check"
   MUST send the reply box's text for the open line; its refusals (an empty reply, a reply over 1,500 characters)
   show at the box. While the session's job slot is taken, the button is disabled with the reason "Wait for the
-  running check", as the upload is (FR-011), since the API takes no reply then.
+  running check", as the upload is (FR-011), since the API takes no reply then; on a line that a job covers, the
+  reason is the API's of FR-025 instead (User Story 3, scenarios 5 and 6).
 - **FR-027**: While the shipment has a line that asks the shipper with a question, a card under the table, "Email to
   the shipper", MUST show how many questions are ready, the API's draft in English or, after the switch, in Chinese,
   and "Copy email", which puts the draft's text on the clipboard. Nothing is sent.
@@ -621,10 +633,12 @@ hostile text shows as text; the Streamlit tests pass unchanged; the feature's wh
 - **FR-037**: Every refusal and every failure MUST be shown to the clerk: a refusal with the API's reason, at the
   control it belongs to; a request that failed while the API still answers (an unexpected error inside the API, an
   upload that broke off), for which the API gives no reason, with a sentence of the front end that says so, at its
-  control or, for a request that no control sent, in a notice of its own. After any write whose request failed
-  (accept, ask shipper, a deletion, a pick, a reply, a re-check, the origin among them), the front end MUST read the
-  affected line or session again, so that the screen shows what the API actually stored. Nothing fails silently, and a
-  failed request never leaves a control looking as if it had succeeded.
+  control or, for a request that no control sent, in a notice of its own. That notice, the box under the header, also
+  shows the API's reason for a read the API refuses; when it was the open line's first read, the panel closes, and since
+  a closed panel is not read again, the box stays until "Dismiss" or until the line is opened again. After any write
+  whose request failed (accept, ask shipper, a deletion, a pick, a reply, a re-check, the origin among them), the front
+  end MUST read the affected line or session again, so that the screen shows what the API actually stored. Nothing fails
+  silently, and a failed request never leaves a control looking as if it had succeeded.
 - **FR-038**: The front end MUST be usable with the keyboard alone: every control reachable and operable, the focus
   visible, each control labelled, a status never told by colour alone, and a confirm that takes the focus and gives
   it back.
