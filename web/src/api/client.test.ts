@@ -117,16 +117,18 @@ describe("the API's refusals (FR-037)", () => {
     it(`opens one new session for one lost reference: a request that finds the same loss ${when} goes again in it`, async () => {
       const old = "o".repeat(32)
       sessionStorage.setItem(SESSION_KEY, old)
-      let opened = 0
+      let opens = 0
+      const storedWhileOpening: Array<string | null> = []
       let resent: () => void = () => undefined
       const firstResent = new Promise<void>((done) => {
         resent = done
       })
       const mock = mockApi({
         "POST /api/sessions": async () => {
-          opened += 1
+          opens += 1
+          storedWhileOpening.push(sessionStorage.getItem(SESSION_KEY))
           await new Promise((done) => setTimeout(done, 20))
-          return json({ session_id: String(opened).repeat(32) }, 201)
+          return json({ session_id: String(opens).repeat(32) }, 201)
         },
         "GET /api/session": (r) => {
           if (r.headers["x-cargolint-session"] === old) return lost
@@ -141,10 +143,43 @@ describe("the API's refusals (FR-037)", () => {
       })
       await Promise.all([api("/session"), api("/session/lines")])
       expect(mock.calls("POST /api/sessions")).toHaveLength(1)
+      // the lost reference is gone while the new session opens, so a request started then joins the open instead
+      expect(storedWhileOpening).toEqual([null])
       expect(mock.calls("GET /api/session/lines").map((r) => r.headers["x-cargolint-session"])).toEqual([old, "1".repeat(32)])
       expect(sessionStorage.getItem(SESSION_KEY)).toBe("1".repeat(32))
     })
   }
+
+  it("a download whose 'session not found' comes after the new session was stored goes again in that session", async () => {
+    const old = "o".repeat(32)
+    sessionStorage.setItem(SESSION_KEY, old)
+    let resent: () => void = () => undefined
+    const firstResent = new Promise<void>((done) => {
+      resent = done
+    })
+    const bytes = new TextEncoder().encode("line_no,route\n1,review\n")
+    const mock = mockApi({
+      "POST /api/sessions": sequence(json({ session_id: "1".repeat(32) }, 201), json({ session_id: "2".repeat(32) }, 201)),
+      "GET /api/session": (r) => {
+        if (r.headers["x-cargolint-session"] === old) return lost
+        resent()
+        return json({ ok: true })
+      },
+      "GET /api/session/export.csv": async (r) => {
+        if (r.headers["x-cargolint-session"] !== old) {
+          return { bytes, headers: { "content-disposition": "attachment; filename=\"lines.csv\"" } }
+        }
+        await firstResent                                 // its 404 comes once the read went again in the new session
+        return lost
+      },
+    })
+    const [, file] = await Promise.all([api("/session"), download("/session/export.csv")])
+    expect(mock.calls("POST /api/sessions")).toHaveLength(1)
+    expect(mock.calls("GET /api/session/export.csv").map((r) => r.headers["x-cargolint-session"])).toEqual([old, "1".repeat(32)])
+    expect(file.name).toBe("lines.csv")
+    expect(Array.from(new Uint8Array(await file.blob.arrayBuffer()))).toEqual(Array.from(bytes))
+    expect(sessionStorage.getItem(SESSION_KEY)).toBe("1".repeat(32))
+  })
 
   const resends: Array<[string, ReplySpec]> = [
     ["answered", json({ job_id: "j2", state: "running", line_nos: [1] }, 202)],
