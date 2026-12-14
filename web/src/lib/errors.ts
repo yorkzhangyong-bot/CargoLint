@@ -7,13 +7,15 @@ import { requestFailed } from "./copy"
 
 export interface SentenceOptions {
   tooLarge?: string // the sentence for a body the API stopped reading (413), which carries no sentence of the product
-  failed?: string // the sentence for a request that failed, in place of "The request failed: …"
+  // the sentence for a request that failed, in place of "The request failed: …"; not for one that timed out, which
+  // shows as every request that got no answer (the author's decision of 2026-12-14)
+  failed?: string
 }
 
 export function sentenceOf(error: unknown, options: SentenceOptions = {}): string | null {
   if (!error || error instanceof ApiUnreachable) return null
   if (error instanceof ApiError) return error.status === 413 && options.tooLarge ? options.tooLarge : error.detail
-  if (error instanceof RequestFailed) return options.failed ?? requestFailed(error.status)
+  if (error instanceof RequestFailed) return (error.timedOut ? undefined : options.failed) ?? requestFailed(error.status)
   return null
 }
 
