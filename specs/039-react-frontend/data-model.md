@@ -141,8 +141,8 @@ share that read), and throw one of two errors:
 
 | The `/health` read | Thrown | Shown |
 |---|---|---|
-| gets no answer of the API's either | **`ApiUnreachable`** | the notice of contracts/ui.md §2; `health` is then read every 2 s, and the first answer (200 or 401) removes the notice and starts the reads again |
-| is answered (200 or 401) | **`RequestFailed`**, with the `status` of the answer that came, or none after a request that failed, and `timedOut` when the client ended the request at its limit | the API is there, so the failure is that request's: the front end's sentence for it, at the control of an action and in the shell's box for a read (contracts/ui.md §2, "A request that failed"; §3.1 for a file's upload). No notice shows. After an unexpected error the API's terminal holds the traceback |
+| gets no answer of the API's either | **`ApiUnreachable`** | the notice of contracts/ui.md §2; `health` is then read every 2 s, and the first whole answer (200 or 401) removes the notice and starts the reads again |
+| is answered whole (200 or 401) | **`RequestFailed`**, with the `status` of the answer that came, or none after a request that failed, and `timedOut` when the client ended the request at its limit | the API is there, so the failure is that request's: the front end's sentence for it, at the control of an action and in the shell's box for a read (contracts/ui.md §2, "A request that failed"; §3.1 for a file's upload). No notice shows. After an unexpected error the API's terminal holds the traceback |
 
 The `/health` read only decides where a failure is shown. It is no rule of the product: no route, gate, threshold,
 floor, lock or code check depends on it (spec FR-034).
