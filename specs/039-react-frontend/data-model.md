@@ -86,7 +86,10 @@ lost, which the client then sends in the new session, is cleared as after any 20
 control. That check carries the origin the picker shows: none when the lost session had a shipment (the new session's
 kept origin applies, never the lost shipment's), the clerk's picked origin when it had none. The client reports the
 loss once the resent request is answered, so the new session is first read with what that request did and the picker
-never shows another origin in between.
+never shows another origin in between. It also waits until no other write is on its way: a write sent in the lost
+session whose "session not found" comes later is first sent again and answered, and a write sent in the new session
+before the report is first answered. Each write's time limit (§5) bounds that wait; a read never holds the report
+back.
 
 ## 5. The wire types (`web/src/api/types.ts`)
 
@@ -120,7 +123,7 @@ sentence for it (contracts/ui.md §3.1).
 
 | Case | Why |
 |---|---|
-| the request fails (`fetch` rejects) | nothing listens, or the connection broke, or the client ended a write that got no answer within its limit (30 s; 120 s for a file's upload) |
+| the request fails (`fetch` rejects, or the client ends the request at its limit) | nothing listens, or the connection broke, or the client ended a write whose answer did not come whole within its limit (30 s; 120 s for a file's upload) |
 | the answer's status is 500 or above and its body is not JSON with a text `detail` | the browser talks to the web server, not to the API (plan, decision 1): while the API is stopped, or still loads the knowledge base before it opens its port, the web server's proxy answers by itself with an error of its own. The rule does not name the proxy's status: any 5xx without the API's body counts |
 
 A status of 500 or above whose body is the API's `{"detail": …}` is an `ApiError`, like every refusal.
