@@ -31,3 +31,10 @@ export function sentenceOf(error: unknown, options: SentenceOptions = {}): strin
 export function isRefusal(error: unknown): error is ApiError {
   return error instanceof ApiError
 }
+
+/** Whether a request that starts a job was answered 202, though that answer broke off on its way: the job runs, so its
+ * control goes on as after any 202 (the author's decision of 2026-12-14). Only a body that broke off makes a
+ * RequestFailed of 202; the 201 of a session that was opened for the request is no such answer. */
+export function startedAnyway(error: unknown): boolean {
+  return error instanceof RequestFailed && error.status === 202
+}

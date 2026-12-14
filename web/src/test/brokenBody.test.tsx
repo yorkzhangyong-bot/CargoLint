@@ -5,7 +5,7 @@
 // - a 4xx shows the request's sentence with its status, a file's upload its own, and /api/health is not read;
 // - a 2xx, where the API had no error, shows "The answer broke off on its way. The page shows what the API stored." at
 //   every control, a file's upload included, and the reads after a failed write run; a read's box says only "The answer
-//   broke off on its way.";
+//   broke off on its way."; a check start's 202 also empties the goods box and takes the waiting file, as any 202 does;
 // - a download whose bytes break off shows "The download broke off. Try again." at its control, and saves no file;
 // - /api/health itself got no answer then: the notice shows, and the first whole answer removes it (spec FR-005).
 import { QueryClientProvider } from "@tanstack/react-query"
@@ -141,7 +141,7 @@ describe("a status under 500 that is not 2xx, whose body breaks off (data-model 
 })
 
 describe("a 2xx answer of a write whose body breaks off (data-model §5; FR-008, FR-037)", () => {
-  it("'Check lines' answered 202: the sentence of an answer that broke off under the box, the session read again, and /api/health not read", async () => {
+  it("'Check lines' answered 202: the sentence of an answer that broke off under the box, the box emptied as after any 202, the session read again, and /api/health not read", async () => {
     let started = false
     const mock = mockApi(table({
       "GET /api/session": () => json(started ? sessionRunning : sessionEmpty),
@@ -155,25 +155,59 @@ describe("a 2xx answer of a write whose body breaks off (data-model §5; FR-008,
     await userEvent.click(screen.getByTestId("check-lines"))
     await waitFor(() => expect(screen.getByTestId("goods-error").textContent).toBe(WRITE_BROKE_OFF))
     expect(await screen.findByTestId("progress")).toBeInTheDocument()             // what the API stored: the check runs
-    expect(screen.getByTestId("goods-box")).toHaveValue("Wooden chopsticks")
+    await waitFor(() => expect(screen.getByTestId("goods-box")).toHaveValue(""))  // the 202 came: the check started
+    expect(screen.getByTestId("goods-error").textContent).toBe(WRITE_BROKE_OFF)
     expect(mock.calls("GET /api/health")).toHaveLength(1)                         // the read at the start
     expect(screen.queryByTestId("request-failed")).toBeNull()
     expect(screen.queryByTestId("api-unreachable")).toBeNull()
   })
 
-  for (const [what, path, name] of [["a file's upload", "file", "packing.csv"], ["the sample's check", "sample", "sample_packing_list.xlsx"]] as const) {
-    it(`${what} answered 202: the same sentence under the zone, not the upload's own, and the file stays waiting`, async () => {
+  it("'Check lines' answered 202 after the clerk typed on: what was typed meanwhile stays, as after any 202 (a guard)", async () => {
+    let release: () => void = () => {}
+    renderCard({
+      "POST /api/session/checks/text": () => new Promise((done) => {
+        release = () => done(brokenOff(202, '{"job_id": "j'))
+      }),
+    })
+    const box = screen.getByTestId("goods-box")
+    await userEvent.type(box, "Wooden chopsticks")
+    await userEvent.click(screen.getByTestId("check-lines"))
+    await userEvent.type(box, "{Enter}Ceramic mugs")
+    release()
+    await waitFor(() => expect(screen.getByTestId("goods-error").textContent).toBe(WRITE_BROKE_OFF))
+    expect(box).toHaveValue("Wooden chopsticks\nCeramic mugs")
+  })
+
+  for (const [what, path] of [["a file's upload", "file"], ["the sample's check", "sample"]] as const) {
+    it(`${what} answered 202: the same sentence under the zone, not the upload's own, and the file no longer waits, as after any 202`, async () => {
       renderCard({ [`POST /api/session/checks/${path}`]: () => brokenOff(202, '{"job_id": "j') })
-      if (path === "file") await waitWith(name)
+      if (path === "file") await waitWith("packing.csv")
       else {
         await userEvent.click(screen.getByTestId("tab-upload"))
         await userEvent.click(screen.getByTestId("load-sample"))
       }
+      expect(screen.getByTestId("ready-to-check")).toBeInTheDocument()
       await userEvent.click(screen.getByTestId("check-all"))
       await waitFor(() => expect(screen.getByTestId("upload-error").textContent).toBe(WRITE_BROKE_OFF))
-      expect(screen.getByTestId("ready-to-check")).toHaveTextContent(`Ready to check: ${name}`)
+      await waitFor(() => expect(screen.queryByTestId("ready-to-check")).toBeNull())   // the 202 came: the check started
+      expect(screen.getByTestId("check-all-reason")).toHaveTextContent("Drop a file or load the sample invoice first")
+      expect(screen.getByTestId("upload-error").textContent).toBe(WRITE_BROKE_OFF)
     })
   }
+
+  it("a check whose session's opening is answered 201 with a body that breaks off was never sent: the text stays and the file still waits (a guard)", async () => {
+    const { mock } = renderCard({ "POST /api/sessions": () => brokenOff(201, '{"session_id": "ss') })
+    await userEvent.type(screen.getByTestId("goods-box"), "Wooden chopsticks")
+    sessionStorage.clear()                               // the tab holds no session: a check opens one first
+    await userEvent.click(screen.getByTestId("check-lines"))
+    await waitFor(() => expect(screen.getByTestId("goods-error").textContent).toBe(WRITE_BROKE_OFF))
+    expect(screen.getByTestId("goods-box")).toHaveValue("Wooden chopsticks")
+    await waitWith("packing.csv")
+    await userEvent.click(screen.getByTestId("check-all"))
+    await waitFor(() => expect(screen.getByTestId("upload-error").textContent).toBe(WRITE_BROKE_OFF))
+    expect(screen.getByTestId("ready-to-check")).toHaveTextContent("Ready to check: packing.csv")
+    expect(mock.requests.filter((r) => r.path.startsWith("/api/session/"))).toEqual([])
+  })
 
   it("'Accept all' answered 200: the same sentence at the button", async () => {
     renderWithApi(<PageHead session={checked} lines={linesSample as LinesView} />,
