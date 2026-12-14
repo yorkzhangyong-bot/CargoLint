@@ -70,11 +70,11 @@ let opening: Promise<string> | null = null
 let healthRead: Promise<boolean> | null = null
 const lostListeners = new Set<() => void>()
 
-/** What the client keeps of a lost reference, for its one report: the session opened in its place, how many writes
- * that found the loss still wait for the answer of their resend, and a promise that settles with the report. */
+/** What the client keeps of a lost reference, for its one report: that reference, the session opened in its place,
+ * and a promise that settles with the report. */
 interface Loss {
+  lost: string
   fresh: string
-  waiting: number
   sent: boolean
   reported: Promise<void>
   release: () => void
@@ -83,14 +83,20 @@ interface Loss {
 const losses = new Map<string, Loss>()
 // By the new session's reference, until the loss is reported.
 const unreported = new Map<string, Loss>()
+// How many writes are on their way, by the session reference each was first sent with. A write counts from the moment
+// it is sent until it has ended: one that finds its session lost and goes again in the new one counts with the lost
+// reference until that resend is answered, or ended by its time limit.
+const writing = new Map<string, number>()
 
 export function setPassword(value: string | null): void {
   password = value
 }
 
 /** Called once for a lost session: the API answered "session not found" and a new session was opened in its place.
- * The call comes with an answer in the new session, once every write that found the loss has been sent again there
- * and answered; no answer of the new session returns to its caller before it. */
+ * The call waits for the writes on their way: one sent in the lost session, which finds the loss, goes again in the
+ * new session and is answered there, and one sent in the new session, which is answered. It comes when the last of
+ * them has ended, or with the first answer in the new session when there is none; no answer of the new session
+ * returns to its caller before it. */
 export function onSessionLost(listener: () => void): () => void {
   lostListeners.add(listener)
   return () => lostListeners.delete(listener)
@@ -103,6 +109,7 @@ export function resetClient(): void {
   healthRead = null
   losses.clear()
   unreported.clear()
+  writing.clear()
   lostListeners.clear()
 }
 
@@ -254,19 +261,19 @@ function lossOf(lost: string, fresh: string): Loss {
     const reported = new Promise<void>((done) => {
       release = done
     })
-    loss = { fresh, waiting: 0, sent: false, reported, release }
+    loss = { lost, fresh, sent: false, reported, release }
     losses.set(lost, loss)
     unreported.set(fresh, loss)
   }
   return loss
 }
 
-/** After an answer in the new session of a loss: the loss is reported to the listeners, once, unless a write that
- * found it still waits for the answer of its resend; the answer returns only after that report. So one lost reference
- * gets one report, and what the listeners then drop (the reads, the tracked jobs, the alerts) is the lost session's
- * only. */
+/** After a request that a loss concerns has ended: the loss is reported to the listeners, once, unless a write is
+ * still on its way in the lost session or in the new one; the request returns only after that report. So one lost
+ * reference gets one report, and what the listeners then drop (the reads, the tracked jobs, the alerts) is the lost
+ * session's only. */
 async function afterReport(loss: Loss): Promise<void> {
-  if (loss.waiting === 0 && !loss.sent) {
+  if (!loss.sent && !writing.has(loss.lost) && !writing.has(loss.fresh)) {
     loss.sent = true
     unreported.delete(loss.fresh)
     for (const listener of lostListeners) listener()
@@ -278,6 +285,9 @@ async function afterReport(loss: Loss): Promise<void> {
 async function withSession<T>(path: string, options: RequestOptions, raw: boolean): Promise<T> {
   if (!needsSession(path)) return send<T>(path, options, null, raw)
   const used = await sessionRef()
+  const write = isWrite(options)
+  if (write) writing.set(used, (writing.get(used) ?? 0) + 1)
+  let found: Loss | undefined
   try {
     return await send<T>(path, options, used, raw)
   } catch (error) {
@@ -287,19 +297,21 @@ async function withSession<T>(path: string, options: RequestOptions, raw: boolea
     const stored = sessionStorage.getItem(SESSION_KEY)
     if (stored === used) sessionStorage.removeItem(SESSION_KEY)
     const fresh = stored !== null && stored !== used ? stored : await openSession()
-    // The request goes again in the new session. A write holds the loss's report back until its resend is answered, or
-    // ended by its time limit: the screen then starts over on a session that already holds what that request did, such
-    // as a resent check's shipment with its origin. A read never holds the report back.
-    const loss = lossOf(used, fresh)
-    const write = isWrite(options)
-    if (write) loss.waiting += 1
-    try {
-      return await send<T>(path, options, fresh, raw)
-    } finally {
-      if (write) loss.waiting -= 1
-      await afterReport(loss)
-    }
+    // The request goes again in the new session. A write holds the loss's report back from the moment it was sent, in
+    // the lost session or in the new one, until it has ended (`writing`): the screen then starts over on a session
+    // that already holds what that write did, such as a resent check's shipment with its origin, and not while a
+    // control still waits for its write. A read never holds the report back.
+    found = lossOf(used, fresh)
+    return await send<T>(path, options, fresh, raw)
   } finally {
+    if (write) {
+      const others = (writing.get(used) ?? 1) - 1
+      if (others > 0) writing.set(used, others)
+      else writing.delete(used)
+      // a write that ended in the lost session without finding the loss held its report back as well
+      found ??= losses.get(used)
+    }
+    if (found !== undefined) await afterReport(found)
     const replaced = unreported.get(used)
     if (replaced !== undefined) await afterReport(replaced)
   }

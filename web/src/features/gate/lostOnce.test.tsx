@@ -1,9 +1,12 @@
 // A lost session is handled once, whatever number of requests find it (issue #37; backlog item 41; contracts/ui.md §2,
-// §3.1; data-model.md §2, §4). In each case two requests find the loss at once: a read of the session that was on its
-// way, and the check the clerk starts. Both go again in the one new session, and the screen starts over once, when the
-// resent check is answered: the origin picker shows no other origin in between, a check that waits for its answer cannot
-// be sent a second time, and the resent check's job is still read when it ends. A resent check that gets no answer is
-// ended at its time limit, and the screen starts over then (the author's decision of 2026-12-13).
+// §3.1; data-model.md §2, §4). In each case two requests find the loss: a read of the session that was on its way, and
+// the check the clerk starts. Both go again in the one new session, and the screen starts over once, when the resent
+// check is answered: the origin picker shows no other origin in between, a check that waits for its answer cannot be
+// sent a second time, and the resent check's job is still read when it ends. A resent check that gets no answer is
+// ended at its time limit, and the screen starts over then (the author's decision of 2026-12-13). In the first cases
+// the two find the loss at once. In the last ones the check finds it later, as a file check does, since the API reads a
+// whole upload before it looks for the session: the screen still starts over only when that check was sent again and
+// answered (the author's decision of 2026-12-14).
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -109,6 +112,75 @@ function twoFinders(check: string, before: unknown, started: () => ReplySpec, ex
     async readResent() {
       await waitFor(() => expect(mock.calls("GET /api/session").filter((r) => !old(r)).length).toBeGreaterThan(0))
       await pause(300)
+    },
+    /** The check's resend is answered; from then on the new session reads as `session`. */
+    answer(session: unknown = sessionEmpty) {
+      after = session
+      answer.release()
+    },
+  }
+}
+
+/** The app on the session OLD, in which the clerk picked VN for the next shipment and which the API loses at `start`.
+ * A read of the session is then on its way, and so is the file check the clerk starts. The read's "session not found"
+ * comes first: the read goes again in the new session and is answered at once. The file check's comes only at `find`,
+ * since the API reads a whole upload before it looks for the session; its answer in the new session waits for
+ * `answer`. */
+function lateFinder() {
+  sessionStorage.setItem(SESSION_KEY, OLD)
+  let gone = false
+  let after: unknown = sessionEmpty                                    // the new session starts with no shipment, on CN
+  const sent = held()
+  const found = held()
+  const answer = held()
+  const mock = mockApi(table({
+    "GET /api/session": async (r) => {
+      if (!old(r)) return json(after)
+      if (!gone) return json({ ...sessionEmpty, origin: "VN" })
+      await sent.promise
+      return lost
+    },
+    "POST /api/session/checks/file": async (r) => {
+      if (old(r)) {
+        sent.release()
+        await found.promise
+        return lost
+      }
+      await answer.promise
+      return json({ job_id: "j3", state: "running", file_name: "packing.csv" }, 202)
+    },
+    "GET /api/session/jobs/j3": json({ ...jobDone, job_id: "j3", line_nos: [1, 2], file_name: "packing.csv" }),
+  }))
+  const client = createQueryClient()
+  render(<App client={client} />)
+  const resent = () => mock.calls("POST /api/session/checks/file").filter((r) => !old(r))
+  return {
+    mock,
+    /** The origin of each file check sent in the new session. */
+    resentOrigins: () => resent().map((r) => (r.body instanceof FormData ? r.body.get("origin") : null)),
+    /** The upload tab, with the clerk's origin in the picker and a file waiting. */
+    async ready() {
+      await userEvent.click(await screen.findByTestId("tab-upload"))
+      await waitFor(() => expect(pickerValues()[0]).toMatch(/^VN/))
+      await userEvent.upload(screen.getByTestId("upload-input"), new File(["a,b\n1,2\n"], "packing.csv", { type: "text/csv" }))
+    },
+    /** The API loses the session, and the clerk starts the file's check; waits until the read's resend is answered,
+     * and then for what the screen makes of it. */
+    async start() {
+      gone = true
+      act(() => {
+        void client.invalidateQueries({ queryKey: ["session"] })
+      })
+      await userEvent.click(screen.getByTestId("check-all"))
+      await waitFor(() => expect(mock.calls("GET /api/session").filter((r) => !old(r)).length).toBeGreaterThan(0))
+      await pause(300)
+    },
+    /** The file check's "session not found" comes; waits until the check has gone again in the new session, and then
+     * for what the screen makes of it. */
+    async find() {
+      found.release()
+      await waitFor(() => expect(resent()).toHaveLength(1))
+      await pause(100)
     },
     /** The check's resend is answered; from then on the new session reads as `session`. */
     answer(session: unknown = sessionEmpty) {
@@ -263,5 +335,52 @@ describe("two requests find the session lost at once: the loss is handled once (
     expect(screen.getByTestId("goods-box")).toHaveValue("Wooden chopsticks")
     expect(resent("POST /api/session/checks/text")).toHaveLength(1)
     expect(api.mock.calls("POST /api/sessions")).toHaveLength(1)
+  })
+})
+
+describe("a file check finds the session lost after a read did: the loss is still handled once (FR-004, FR-009)", () => {
+  it("keeps the clerk's picked origin in the picker throughout: the new session's own origin never shows (FR-009)", async () => {
+    const shipped = { ...sessionChecked, shipment: { ...sessionChecked.shipment, origin: "VN" }, origin: "VN" }
+    const api = lateFinder()
+    await api.ready()
+    const shown: string[] = []
+    const record = () => shown.push(...pickerValues())
+    const every = setInterval(record, 5)
+    const observer = new MutationObserver(record)
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true })
+    try {
+      await api.start()                                                // the read's resend is answered, on CN
+      await api.find()                                                 // the file check goes again in the new session
+      api.answer(shipped)                                              // the API opened the shipment on VN
+      expect(await screen.findByTestId("session-lost")).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByTestId("ready-to-check")).toBeNull())
+      await pause(300)
+    } finally {
+      clearInterval(every)
+      observer.disconnect()
+    }
+    expect(api.resentOrigins()).toEqual(["VN"])
+    expect(shown.length).toBeGreaterThan(0)
+    expect(shown.filter((value) => !value.startsWith("VN"))).toEqual([])
+    expect(pickerValues()[0]).toMatch(/^VN/)
+  })
+
+  it("keeps \"Check all lines\" disabled while the file check is on its way and while it is sent again: a second click sends nothing (FR-004, FR-008)", async () => {
+    const api = lateFinder()
+    await api.ready()
+    await api.start()
+    await api.find()
+    await userEvent.click(screen.getByTestId("tab-upload"))
+    const button = screen.getByTestId<HTMLButtonElement>("check-all")
+    const disabled = button.disabled
+    await userEvent.click(button)                                      // the clerk clicks again
+    // the button was disabled, and the click sent nothing: one file check in the new session, with the clerk's origin
+    expect({ disabled, sent: api.resentOrigins() }).toEqual({ disabled: true, sent: ["VN"] })
+    expect(screen.getByTestId("ready-to-check")).toHaveTextContent("Ready to check: packing.csv")
+    expect(screen.queryByTestId("session-lost")).toBeNull()
+    api.answer()
+    expect(await screen.findByTestId("session-lost")).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByTestId("ready-to-check")).toBeNull())
+    expect(api.resentOrigins()).toEqual(["VN"])
   })
 })

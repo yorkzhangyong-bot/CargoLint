@@ -1,9 +1,11 @@
 // One report per lost session (issue #37; backlog item 41; data-model.md §1, §5; research R-03). The requests that find
-// the same loss share one new session and one report. A write that found the loss holds the report back until its
-// resend is answered, and no answer of the new session returns before the report; a read never holds it back; a request
-// whose "session not found" comes later does not report again. A write has a time limit, so that its wait ends: one that
-// gets no answer in that time is ended, fails and counts as answered; the read of /api/health that then decides how the
-// failure shows has a shorter limit of its own (the author's decisions of 2026-12-13 and 2026-12-14).
+// the same loss share one new session and one report. A write holds the report back from the moment it is sent until it
+// has ended: one that is on its way in the lost session, which finds the loss and goes again in the new one, and one
+// sent in the new session before the report. No answer of the new session returns before the report; a read never holds
+// it back; a request whose "session not found" comes later does not report again. A write has a time limit, so that its
+// wait ends: one that gets no answer in that time is ended, fails and counts as answered; the read of /api/health that
+// then decides how the failure shows has a shorter limit of its own (the author's decisions of 2026-12-13 and
+// 2026-12-14).
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import health from "@/test/fixtures/health.json"
@@ -181,6 +183,89 @@ describe("one report per lost session (FR-004, FR-009)", () => {
     const failed = await checked
     expect(failed).toBeInstanceOf(RequestFailed)
     expect((failed as RequestFailed).status).toBeNull()
+    expect(await read).toBe("answered")
+    expect(losses).toBe(1)
+  })
+
+  it("holds the report back for a write that is on its way in the lost session: it comes when that write was sent again and answered", async () => {
+    const readAnswered = held()
+    const late = held()
+    const answer = held<ReplySpec>()
+    const mock = mockApi({
+      "POST /api/sessions": opened,
+      "GET /api/session": (r) => {
+        if (old(r)) return lost
+        readAnswered.release()
+        return json({ ok: true })
+      },
+      "POST /api/session/checks/text": async (r) => {
+        if (!old(r)) return answer.promise
+        await late.promise                                // late, as for a file's upload, which the API reads whole first
+        return lost
+      },
+    })
+    let losses = 0
+    onSessionLost(() => losses++)
+    const returned: string[] = []
+    const checked = api("/session/checks/text", check).then(() => returned.push("check"))
+    const read = api("/session").then(() => returned.push("read"))
+    await readAnswered.promise
+    await taken()                                         // the read's resend is answered; the check is still on its way
+    expect({ losses, returned }).toEqual({ losses: 0, returned: [] })
+    late.release()                                        // the check finds the loss, and goes again in the new session
+    await taken()
+    expect({ losses, returned }).toEqual({ losses: 0, returned: [] })
+    answer.release(started)
+    await Promise.all([read, checked])
+    expect(losses).toBe(1)
+    expect(mock.calls("POST /api/session/checks/text").map((r) => r.headers["x-cargolint-session"])).toEqual([OLD, NEW])
+    expect(mock.calls("POST /api/sessions")).toHaveLength(1)
+  })
+
+  it("holds the report back for a write sent in the new session before it: it comes when that write is answered", async () => {
+    const resent = held()
+    const readAnswer = held<ReplySpec>()
+    const answer = held<ReplySpec>()
+    mockApi({
+      "POST /api/sessions": opened,
+      "GET /api/session": (r) => {
+        if (old(r)) return lost
+        resent.release()
+        return readAnswer.promise
+      },
+      "POST /api/session/checks/text": () => answer.promise,
+    })
+    const order: string[] = []
+    onSessionLost(() => order.push("report"))
+    const read = api("/session").then(() => order.push("read"))
+    await resent.promise                                  // the new session is stored, and the read waits in it
+    const checked = api("/session/checks/text", check).then(() => order.push("check"))
+    await taken()                                         // the check is on its way in the new session
+    readAnswer.release(json({ ok: true }))
+    await taken()                                         // the read's resend is answered; the check is not
+    expect(order).toEqual([])
+    answer.release(started)
+    await Promise.all([read, checked])
+    expect(order[0]).toBe("report")
+    expect(order).toHaveLength(3)
+  })
+
+  it("lets go of the held report when a write on its way in the lost session gets no answer within its time limit: the write fails, the read returns", async () => {
+    vi.useFakeTimers()
+    mockApi({
+      "GET /api/health": json(health),
+      "POST /api/sessions": opened,
+      "GET /api/session": (r) => (old(r) ? lost : json({ ok: true })),
+      "POST /api/session/checks/text": never,
+    })
+    let losses = 0
+    onSessionLost(() => losses++)
+    const checked = ending(api("/session/checks/text", check))
+    const read = ending(api("/session"))
+    await vi.advanceTimersByTimeAsync(WRITE_TIMEOUT_MS - 1)
+    expect(losses).toBe(0)                                // the read's resend is answered, and waits with the report
+    await vi.advanceTimersByTimeAsync(1)
+    expect(await checked).toBe("RequestFailed, timed out")
     expect(await read).toBe("answered")
     expect(losses).toBe(1)
   })
