@@ -5,7 +5,8 @@
 // it back; a request whose "session not found" comes later does not report again. A write has a time limit, so that its
 // wait ends: one whose answer has not come whole in that time is ended, fails and counts as answered; the read of
 // /api/health that then decides how the failure shows has a shorter limit of its own (the author's decisions of
-// 2026-12-13 and 2026-12-14). A listener of the report that throws does not keep the waiting answers back.
+// 2026-12-13 and 2026-12-14). A listener of the report that throws does not keep the waiting answers back, also when
+// the new session is lost too and one request has two reports to send.
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import health from "@/test/fixtures/health.json"
@@ -304,6 +305,47 @@ describe("one report per lost session (FR-004, FR-009)", () => {
     expect(await checked).toBe("Error")                   // the request that sent the report fails with the listener's error
     await taken()
     expect(returned).toEqual(["read"])
+  })
+
+  it("reports both losses and returns the read that waits for the first, though the new session is lost too and a listener throws", async () => {
+    const third = "t".repeat(32)
+    const resent = held()
+    const readAnswer = held<ReplySpec>()
+    const sent = held()
+    const lostToo = held()
+    let opens = 0
+    mockApi({
+      "POST /api/sessions": () => json({ session_id: opens++ === 0 ? NEW : third }, 201),
+      "GET /api/session": (r) => {
+        if (old(r)) return lost
+        resent.release()
+        return readAnswer.promise
+      },
+      "POST /api/session/checks/text": async (r) => {
+        if (r.headers["x-cargolint-session"] !== NEW) return started
+        sent.release()
+        await lostToo.promise
+        return lost
+      },
+    })
+    let losses = 0
+    onSessionLost(() => {
+      losses++
+      throw new Error("a listener failed")
+    })
+    const returned: string[] = []
+    void api("/session").then(() => returned.push("read"))
+    await resent.promise                                  // the new session is stored, and the read waits in it
+    const checked = ending(api("/session/checks/text", check))
+    await sent.promise                                    // the check is on its way in the new session
+    readAnswer.release(json({ ok: true }))
+    await taken()                                         // the read's resend is answered, and waits with the first report
+    expect({ losses, returned }).toEqual({ losses: 0, returned: [] })
+    lostToo.release()                                     // the new session is lost too: the check goes again in a third
+    expect(await checked).toBe("Error")                   // the check had both reports to send, and fails with the listener's error
+    await taken()
+    expect({ losses, returned }).toEqual({ losses: 2, returned: ["read"] })
+    expect(sessionStorage.getItem(SESSION_KEY)).toBe(third)
   })
 })
 

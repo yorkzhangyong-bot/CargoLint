@@ -329,9 +329,13 @@ async function withSession<T>(path: string, options: RequestOptions, raw: boolea
       // a write that ended in the lost session without finding the loss held its report back as well
       found ??= losses.get(used)
     }
-    if (found !== undefined) await afterReport(found)
-    const replaced = unreported.get(used)
-    if (replaced !== undefined) await afterReport(replaced)
+    try {
+      if (found !== undefined) await afterReport(found)
+    } finally {
+      // though a listener of that report threw: the requests that wait for the other report return as well
+      const replaced = unreported.get(used)
+      if (replaced !== undefined) await afterReport(replaced)
+    }
   }
 }
 
