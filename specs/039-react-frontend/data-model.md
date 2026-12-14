@@ -85,9 +85,8 @@ cannot be reached", the password field and a visit to Admin. The input of a chec
 lost, which the client then sends in the new session, is cleared as after any 202, and a refusal of it shows at its
 control. That check carries the origin the picker shows: none when the lost session had a shipment (the new session's
 kept origin applies, never the lost shipment's), the clerk's picked origin when it had none. The client reports the
-loss once the resent request is answered, so, when only one request finds the loss, the new session is first read with
-what that request did and the picker never shows another origin in between. When two requests find the same loss, the
-picker can show the new session's origin between their two reports (backlog item 41).
+loss once the resent request is answered, so the new session is first read with what that request did and the picker
+never shows another origin in between.
 
 ## 5. The wire types (`web/src/api/types.ts`)
 

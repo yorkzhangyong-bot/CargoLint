@@ -484,13 +484,12 @@ hostile text shows as text; the Streamlit tests pass unchanged; the feature's wh
   shipment is open, since with one open the API keeps the open shipment's. A check that the front end sends again in a
   new session, after the API answered that the session is not found, carries the origin the picker shows: none when the
   lost session had a shipment, so that the new session's kept origin applies and never the lost shipment's; the clerk's
-  picked origin when it had none, and, when only one request finds the loss, the picker keeps showing that origin
-  throughout. When two requests find the same loss, the picker can show the new session's origin between their two
-  reports (backlog item 41). Picking another origin while a shipment is open re-applies the tariff rules with no model
-  call and shows the API's message; with no shipment the origin is kept for the next one, with the API's message. A
-  refused origin shows the API's reason and the picker returns to the kept origin. A running job does not block the
-  change. The picker lists the origin codes the API serves, the codes of the Streamlit Origin box, each with the
-  browser's English name of the country and the code alone where the browser has none, and narrows as the clerk types.
+  picked origin when it had none, and the picker keeps showing that origin throughout. Picking another origin while a
+  shipment is open re-applies the tariff rules with no model call and shows the API's message; with no shipment the
+  origin is kept for the next one, with the API's message. A refused origin shows the API's reason and the picker
+  returns to the kept origin. A running job does not block the change. The picker lists the origin codes the API serves,
+  the codes of the Streamlit Origin box, each with the browser's English name of the country and the code alone where
+  the browser has none, and narrows as the clerk types.
 - **FR-010**: When the API refuses a file or sample check because a checked shipment is open, the front end MUST show
   a confirm with the API's question, the open shipment's counts as the API returns them (lines, accepted, ready to
   accept, needing action), and three buttons: "Download CSV first", "Cancel" and "Replace". Only "Replace" repeats
