@@ -9,6 +9,10 @@
 // ApiUnreachable when that gets no answer of the API's either, RequestFailed when it is answered. That read only decides
 // where a failure is shown; no rule of the product depends on it. A write that gets no answer within its time limit is
 // ended and counts as a request that failed.
+//
+// An answer whose body breaks off on its way cannot be read (issue #39; the author's decisions of 2026-12-14). From 500
+// on it is no answer of the API's, and an answer to /api/health never is one then. Under 500 the API answered, so the
+// request failed by itself: RequestFailed with the status, and /api/health is not read.
 import type { ConfirmData, SessionOpened } from "./types"
 
 const SESSION_KEY = "cargolint.session"
@@ -45,8 +49,9 @@ export class ApiUnreachable extends Error {
   }
 }
 
-/** A request that got no answer of the API's while the API itself answers: `status` is the answer that came, if any;
- * `timedOut` says that the client ended it at its time limit. */
+/** A request that failed while the API itself answers: it got no answer of the API's, or an answer under 500 whose body
+ * broke off on its way. `status` is the answer that came, if any, a 2xx only when its body broke off; `timedOut` says
+ * that the client ended it at its time limit. */
 export class RequestFailed extends Error {
   status: number | null
   timedOut: boolean
@@ -56,6 +61,14 @@ export class RequestFailed extends Error {
     this.name = "RequestFailed"
     this.status = status
     this.timedOut = timedOut
+  }
+}
+
+/** A download whose bytes broke off on their way, after the API had answered with them: no file came. */
+export class DownloadBrokeOff extends Error {
+  constructor() {
+    super("the download broke off")
+    this.name = "DownloadBrokeOff"
   }
 }
 
@@ -227,10 +240,10 @@ function within<T>(limit: number | null, request: (signal?: AbortSignal) => Prom
 }
 
 /** What came back to a request, read within the request's time limit: the response and what its body says, the body
- * left unread when the caller takes a download's bytes itself. A request that failed, or that the client ended at its
- * limit, got no answer. */
+ * left unread when the caller takes a download's bytes itself; `broken` when the body broke off as it was read. A
+ * request that failed, or that the client ended at its limit, got no answer. */
 async function answered(path: string, url: string, init: RequestInit, limit: number | null, raw: boolean) {
-  let got: { response: Response; answer: { ok: boolean; body: unknown } | null } | null
+  let got: { response: Response; answer: { ok: boolean; body: unknown } | null; broken?: boolean } | null
   try {
     got = await within(limit, async (signal) => {
       let response: Response
@@ -239,7 +252,11 @@ async function answered(path: string, url: string, init: RequestInit, limit: num
       } catch {
         return null                                      // the request failed
       }
-      return { response, answer: raw && response.ok ? null : await apiAnswer(response) }
+      try {
+        return { response, answer: raw && response.ok ? null : await apiAnswer(response) }
+      } catch {
+        return { response, answer: null, broken: true }  // the answer's body broke off on its way
+      }
     })
   } catch (error) {
     if (!(error instanceof TimedOut)) throw error
@@ -259,7 +276,13 @@ async function send<T>(path: string, options: RequestOptions, session: string | 
   }
   const init: RequestInit = { method: options.method ?? "GET", headers: headers(extra), body }
   const limit = !isWrite(options) ? null : options.form !== undefined ? UPLOAD_TIMEOUT_MS : WRITE_TIMEOUT_MS
-  const { response, answer } = await answered(path, urlOf(path, options.query), init, limit, raw)
+  const { response, answer, broken } = await answered(path, urlOf(path, options.query), init, limit, raw)
+  if (broken) {
+    // Nothing of the body can be read. From 500 on that is no answer of the API's, and an answer to /api/health never
+    // is one then; under 500 the API answered, so the request failed by itself and /api/health is not read.
+    if (response.status >= 500 || path === "/health") return noAnswer(path, response.status)
+    throw new RequestFailed(response.status)
+  }
   if (answer === null) return response as T
   if (response.ok) return answer.body as T
   if (!answer.ok) return noAnswer(path, response.status)
@@ -367,7 +390,13 @@ export function fileNameOf(disposition: string | null, fallback = "download"): s
 /** A download through the request function, so that the session reference stays in a header: its bytes and name. */
 export async function download(path: string): Promise<{ name: string; blob: Blob }> {
   const response = await withSession<Response>(path, {}, true)
-  return { name: fileNameOf(response.headers.get("content-disposition")), blob: await response.blob() }
+  let blob: Blob
+  try {
+    blob = await response.blob()
+  } catch {
+    throw new DownloadBrokeOff()                         // the bytes broke off on their way: no file
+  }
+  return { name: fileNameOf(response.headers.get("content-disposition")), blob }
 }
 
 /** How long a download's temporary address lives after the click: a browser may abort a download whose address is freed

@@ -94,7 +94,7 @@ export function createQueryClient(): QueryClient {
           if (!isHealth(query)) void client.invalidateQueries({ queryKey: ["health"] })   // the gate was set: the password is asked
         } else {
           // a read the API refused, with its reason, or one that failed while the API answers: the box under the header
-          const sentence = sentenceOf(error)
+          const sentence = sentenceOf(error, { read: true })
           if (sentence !== null) update({ failedRead: { key: query.queryHash, sentence } })
         }
       },
