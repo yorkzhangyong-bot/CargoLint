@@ -18,7 +18,8 @@ const SESSION_NOT_FOUND = "session not found"
 
 /** How long a request waits for its answer (the author's decisions of 2026-12-13 and 2026-12-14; issue #37). A write
  * that gets none in its time is ended and counts as a request that failed, so nothing waits for it for good; a file's
- * upload gets longer. A read has no limit, except the read of /api/health that decides how a failure shows. */
+ * upload gets longer. A read has no limit, except the read of /api/health that decides how a failure shows. The time
+ * runs until the answer's body has been read. */
 export const WRITE_TIMEOUT_MS = 30_000
 export const UPLOAD_TIMEOUT_MS = 120_000
 export const HEALTH_TIMEOUT_MS = 5_000
@@ -158,8 +159,8 @@ function healthAnswers(): Promise<boolean> {
   if (healthRead === null) {
     healthRead = (async () => {
       try {
-        const response = await fetchWithin(HEALTH_TIMEOUT_MS, "/api/health", { headers: headers() })
-        return (await apiAnswer(response)).ok
+        return await within(HEALTH_TIMEOUT_MS, async (signal) =>
+          (await apiAnswer(await fetch("/api/health", { headers: headers(), signal }))).ok)
       } catch {
         return false
       } finally {
@@ -210,24 +211,41 @@ function urlOf(path: string, query?: Record<string, string | undefined>): string
 /** What a request with a time limit fails with when the client ends it. */
 class TimedOut extends Error {}
 
-/** A request with a time limit: when no answer has come after `limit` ms, the request is ended and fails. */
-function fetchWithin(limit: number, url: string, init: RequestInit): Promise<Response> {
+/** A request within its time limit, the reading of its answer included, since an answer whose body never ends is no
+ * answer either: when `request` has not ended after `limit` ms, the client ends it through `signal` and it fails as
+ * timed out. Without a limit the request just runs. */
+function within<T>(limit: number | null, request: (signal?: AbortSignal) => Promise<T>): Promise<T> {
+  if (limit === null) return request()
   const ending = new AbortController()
-  return new Promise<Response>((resolve, reject) => {
+  return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
       ending.abort()
       reject(new TimedOut(`no answer within ${limit} ms`))
     }, limit)
-    fetch(url, { ...init, signal: ending.signal }).then(resolve, reject).finally(() => clearTimeout(timer))
+    request(ending.signal).then(resolve, reject).finally(() => clearTimeout(timer))
   })
 }
 
-async function fetchOrNoAnswer(path: string, url: string, init: RequestInit, limit: number | null): Promise<Response> {
+/** What came back to a request, read within the request's time limit: the response and what its body says, the body
+ * left unread when the caller takes a download's bytes itself. A request that failed, or that the client ended at its
+ * limit, got no answer. */
+async function answered(path: string, url: string, init: RequestInit, limit: number | null, raw: boolean) {
+  let got: { response: Response; answer: { ok: boolean; body: unknown } | null } | null
   try {
-    return await (limit === null ? fetch(url, init) : fetchWithin(limit, url, init))
+    got = await within(limit, async (signal) => {
+      let response: Response
+      try {
+        response = await fetch(url, signal === undefined ? init : { ...init, signal })
+      } catch {
+        return null                                      // the request failed
+      }
+      return { response, answer: raw && response.ok ? null : await apiAnswer(response) }
+    })
   } catch (error) {
-    return noAnswer(path, null, error instanceof TimedOut)
+    if (!(error instanceof TimedOut)) throw error
+    return noAnswer(path, null, true)                    // ended at its limit: no answer had come, or not all of it
   }
+  return got ?? noAnswer(path, null)
 }
 
 async function send<T>(path: string, options: RequestOptions, session: string | null, raw = false): Promise<T> {
@@ -241,12 +259,9 @@ async function send<T>(path: string, options: RequestOptions, session: string | 
   }
   const init: RequestInit = { method: options.method ?? "GET", headers: headers(extra), body }
   const limit = !isWrite(options) ? null : options.form !== undefined ? UPLOAD_TIMEOUT_MS : WRITE_TIMEOUT_MS
-  const response = await fetchOrNoAnswer(path, urlOf(path, options.query), init, limit)
-  if (response.ok) {
-    if (raw) return response as T
-    return (await jsonOf(response)) as T
-  }
-  const answer = await apiAnswer(response)
+  const { response, answer } = await answered(path, urlOf(path, options.query), init, limit, raw)
+  if (answer === null) return response as T
+  if (response.ok) return answer.body as T
   if (!answer.ok) return noAnswer(path, response.status)
   const detail = detailOf(answer.body)
   const confirm = (answer.body as { confirm?: ConfirmData | null } | undefined)?.confirm ?? null
@@ -276,8 +291,11 @@ async function afterReport(loss: Loss): Promise<void> {
   if (!loss.sent && !writing.has(loss.lost) && !writing.has(loss.fresh)) {
     loss.sent = true
     unreported.delete(loss.fresh)
-    for (const listener of lostListeners) listener()
-    loss.release()
+    try {
+      for (const listener of lostListeners) listener()
+    } finally {
+      loss.release()                                     // though a listener threw: the requests that wait return
+    }
   }
   await loss.reported
 }

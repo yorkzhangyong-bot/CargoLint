@@ -3,9 +3,9 @@
 // has ended: one that is on its way in the lost session, which finds the loss and goes again in the new one, and one
 // sent in the new session before the report. No answer of the new session returns before the report; a read never holds
 // it back; a request whose "session not found" comes later does not report again. A write has a time limit, so that its
-// wait ends: one that gets no answer in that time is ended, fails and counts as answered; the read of /api/health that
-// then decides how the failure shows has a shorter limit of its own (the author's decisions of 2026-12-13 and
-// 2026-12-14).
+// wait ends: one whose answer has not come whole in that time is ended, fails and counts as answered; the read of
+// /api/health that then decides how the failure shows has a shorter limit of its own (the author's decisions of
+// 2026-12-13 and 2026-12-14). A listener of the report that throws does not keep the waiting answers back.
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import health from "@/test/fixtures/health.json"
@@ -40,6 +40,16 @@ function held<T = void>() {
     release = done
   })
   return { promise, release: (value: T) => release(value) }
+}
+
+/** An answer that starts at once, with its status, and whose body never ends. */
+function unending(status = 200): ReplySpec {
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("{"))
+    },
+  })
+  return { status, bytes: body as unknown as Uint8Array }             // mockApi gives `bytes` to the answer as they are
 }
 
 /** Lets the client take the answers that have arrived. */
@@ -269,10 +279,42 @@ describe("one report per lost session (FR-004, FR-009)", () => {
     expect(await read).toBe("answered")
     expect(losses).toBe(1)
   })
+
+  it("returns the answers that wait for the report though a listener of it throws", async () => {
+    const readAnswered = held()
+    const answer = held<ReplySpec>()
+    mockApi({
+      "POST /api/sessions": opened,
+      "GET /api/session": (r) => {
+        if (old(r)) return lost
+        readAnswered.release()
+        return json({ ok: true })
+      },
+      "POST /api/session/checks/text": (r) => (old(r) ? lost : answer.promise),
+    })
+    onSessionLost(() => {
+      throw new Error("a listener failed")
+    })
+    const returned: string[] = []
+    void api("/session").then(() => returned.push("read"))
+    const checked = ending(api("/session/checks/text", check))
+    await readAnswered.promise
+    await taken()                                         // the read's resend is answered, and waits with the report
+    answer.release(started)
+    expect(await checked).toBe("Error")                   // the request that sent the report fails with the listener's error
+    await taken()
+    expect(returned).toEqual(["read"])
+  })
 })
 
 describe("the time limit of a write (FR-037)", () => {
   const origin = { method: "PUT", json: { origin: "VN" } }
+
+  // data-model.md §5 names the limits: 30 s for a write, 120 s for a file's upload, 5 s for the read of /health that
+  // decides (the author's decision of 2026-12-14)
+  it("has the limits that the data model names: 30 s, 120 s for a file's upload, and 5 s for the read of /api/health that decides", () => {
+    expect([WRITE_TIMEOUT_MS, UPLOAD_TIMEOUT_MS, HEALTH_TIMEOUT_MS]).toEqual([30_000, 120_000, 5_000])
+  })
 
   it("ends a write that gets no answer as a request that failed, marked as timed out; a file's upload has longer, and a read has no limit", async () => {
     vi.useFakeTimers()
@@ -328,5 +370,31 @@ describe("the time limit of a write (FR-037)", () => {
     expect(ended).toEqual(["read ApiUnreachable"])
     await vi.advanceTimersByTimeAsync(1)                  // the write had its time, and then /api/health its own
     expect(ended).toEqual(["read ApiUnreachable", "write ApiUnreachable"])
+  })
+
+  it("ends a write whose answer starts but never ends: the limit runs until the answer's body has been read", async () => {
+    vi.useFakeTimers()
+    sessionStorage.setItem(SESSION_KEY, NEW)
+    mockApi({ "GET /api/health": json(health), "PUT /api/session/origin": () => unending() })
+    const ended: string[] = []
+    void ending(api("/session/origin", origin)).then((how) => ended.push(`write ${how}`))
+    // whether the client has ended the request: the signal it gave the browser's fetch
+    const stopped = () => vi.mocked(fetch).mock.calls.find(([url]) => url === "/api/session/origin")?.[1]?.signal?.aborted
+    await vi.advanceTimersByTimeAsync(WRITE_TIMEOUT_MS - 1)
+    expect({ ended, stopped: stopped() }).toEqual({ ended: [], stopped: false })
+    await vi.advanceTimersByTimeAsync(1)
+    expect({ ended, stopped: stopped() }).toEqual({ ended: ["write RequestFailed, timed out"], stopped: true })
+  })
+
+  it("ends the read of /api/health that decides when its answer starts but never ends: the failure ends as ApiUnreachable", async () => {
+    vi.useFakeTimers()
+    sessionStorage.setItem(SESSION_KEY, NEW)
+    mockApi({ "GET /api/health": () => unending(), "GET /api/session/lines": { reject: true } })
+    const ended: string[] = []
+    void ending(api("/session/lines")).then((how) => ended.push(`read ${how}`))
+    await vi.advanceTimersByTimeAsync(HEALTH_TIMEOUT_MS - 1)
+    expect(ended).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(ended).toEqual(["read ApiUnreachable"])
   })
 })
