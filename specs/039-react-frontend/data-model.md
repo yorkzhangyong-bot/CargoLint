@@ -88,8 +88,8 @@ kept origin applies, never the lost shipment's), the clerk's picked origin when 
 loss once the resent request is answered, so the new session is first read with what that request did and the picker
 never shows another origin in between. It also waits until no other write is on its way: a write sent in the lost
 session whose "session not found" comes later is first sent again and answered, and a write sent in the new session
-before the report is first answered. Each write's time limit (§5) bounds that wait; a read never holds the report
-back.
+before the report is first answered. The time limits of §5, which apply to each request a write sends, bound that
+wait; a read never holds the report back.
 
 ## 5. The wire types (`web/src/api/types.ts`)
 
