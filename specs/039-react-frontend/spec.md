@@ -205,7 +205,8 @@ outputs.
 6. **Given** a `.docx`, or a file over the 20 MB limit, **When** the clerk starts its check, **Then** the reason shows
    beside the upload and nothing else changes: the API's own sentence; or, for a file so large (25 MB) that the API
    stops reading it and answers with no sentence of its own, "The file is too large to check."; or, when that answer
-   does not reach the page, "The file could not be sent. It may be over the upload limit."
+   does not reach the page, "The file could not be sent. It may be over the upload limit.", unless the front end ended
+   the upload at its time limit (data-model.md §5): then "The request failed: no answer came back."
 7. **Given** a running check, **When** the clerk types one more description and presses "Check lines", **Then** it is
    shown as waiting and is checked when the running job ends.
 8. **Given** a check that ends with an error, **When** the clerk looks at the screen, **Then** the error sentence
@@ -478,19 +479,19 @@ hostile text shows as text; the Streamlit tests pass unchanged; the feature's wh
   and size are checked by the API when the check starts, and its message shows beside the upload. A file over the
   upload limit, which the API stops reading and refuses with no sentence of its own, reads "The file is too large to
   check." there; when that refusal does not reach the page, it reads "The file could not be sent. It may be over the
-  upload limit."
+  upload limit.", unless the front end ended the upload at its time limit (data-model.md §5): it then reads "The
+  request failed: no answer came back."
 - **FR-009**: An origin picker MUST sit beside the check button in both tabs, pre-selected with the origin the session
   keeps (CN at first). A check that opens a shipment takes the picked origin; a check carries the origin only while no
   shipment is open, since with one open the API keeps the open shipment's. A check that the front end sends again in a
   new session, after the API answered that the session is not found, carries the origin the picker shows: none when the
   lost session had a shipment, so that the new session's kept origin applies and never the lost shipment's; the clerk's
-  picked origin when it had none, and, when only one request finds the loss, the picker keeps showing that origin
-  throughout. When two requests find the same loss, the picker can show the new session's origin between their two
-  reports (backlog item 41). Picking another origin while a shipment is open re-applies the tariff rules with no model
-  call and shows the API's message; with no shipment the origin is kept for the next one, with the API's message. A
-  refused origin shows the API's reason and the picker returns to the kept origin. A running job does not block the
-  change. The picker lists the origin codes the API serves, the codes of the Streamlit Origin box, each with the
-  browser's English name of the country and the code alone where the browser has none, and narrows as the clerk types.
+  picked origin when it had none, and the picker keeps showing that origin throughout. Picking another origin while a
+  shipment is open re-applies the tariff rules with no model call and shows the API's message; with no shipment the
+  origin is kept for the next one, with the API's message. A refused origin shows the API's reason and the picker
+  returns to the kept origin. A running job does not block the change. The picker lists the origin codes the API serves,
+  the codes of the Streamlit Origin box, each with the browser's English name of the country and the code alone where
+  the browser has none, and narrows as the clerk types.
 - **FR-010**: When the API refuses a file or sample check because a checked shipment is open, the front end MUST show
   a confirm with the API's question, the open shipment's counts as the API returns them (lines, accepted, ready to
   accept, needing action), and three buttons: "Download CSV first", "Cancel" and "Replace". Only "Replace" repeats

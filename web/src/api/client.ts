@@ -7,13 +7,22 @@
 // the API's JSON detail included); or, when no answer of the API's came (the request failed, or a status of 500 or above
 // whose body is not the API's JSON detail, as the web server answers for a stopped API), a read of /api/health decides:
 // ApiUnreachable when that gets no answer of the API's either, RequestFailed when it is answered. That read only decides
-// where a failure is shown; no rule of the product depends on it.
+// where a failure is shown; no rule of the product depends on it. A write that gets no answer within its time limit is
+// ended and counts as a request that failed.
 import type { ConfirmData, SessionOpened } from "./types"
 
 const SESSION_KEY = "cargolint.session"
 const SESSION_HEADER = "X-CargoLint-Session"
 const PASSWORD_HEADER = "X-CargoLint-Password"
 const SESSION_NOT_FOUND = "session not found"
+
+/** How long a request waits for its answer (the author's decisions of 2026-12-13 and 2026-12-14; issue #37). A write
+ * that gets none in its time is ended and counts as a request that failed, so nothing waits for it for good; a file's
+ * upload gets longer. A read has no limit, except the read of /api/health that decides how a failure shows. The time
+ * runs until the answer's body has been read. */
+export const WRITE_TIMEOUT_MS = 30_000
+export const UPLOAD_TIMEOUT_MS = 120_000
+export const HEALTH_TIMEOUT_MS = 5_000
 
 export class ApiError extends Error {
   status: number
@@ -36,14 +45,17 @@ export class ApiUnreachable extends Error {
   }
 }
 
-/** A request that got no answer of the API's while the API itself answers: `status` is the answer that came, if any. */
+/** A request that got no answer of the API's while the API itself answers: `status` is the answer that came, if any;
+ * `timedOut` says that the client ended it at its time limit. */
 export class RequestFailed extends Error {
   status: number | null
+  timedOut: boolean
 
-  constructor(status: number | null) {
+  constructor(status: number | null, timedOut = false) {
     super(status === null ? "no answer came back" : `the API answered ${status}`)
     this.name = "RequestFailed"
     this.status = status
+    this.timedOut = timedOut
   }
 }
 
@@ -59,23 +71,51 @@ let opening: Promise<string> | null = null
 let healthRead: Promise<boolean> | null = null
 const lostListeners = new Set<() => void>()
 
+/** What the client keeps of a lost reference, for its one report: that reference, the session opened in its place,
+ * and a promise that settles with the report. */
+interface Loss {
+  lost: string
+  fresh: string
+  sent: boolean
+  reported: Promise<void>
+  release: () => void
+}
+// By the lost reference; kept, so that a request that finds the same loss later does not report it again.
+const losses = new Map<string, Loss>()
+// By the new session's reference, until the loss is reported.
+const unreported = new Map<string, Loss>()
+// How many writes are on their way, by the session reference each was first sent with. A write counts from the moment
+// it is sent until it has ended: one that finds its session lost and goes again in the new one counts with the lost
+// reference until that resend is answered, or ended by its time limit.
+const writing = new Map<string, number>()
+
 export function setPassword(value: string | null): void {
   password = value
 }
 
-/** Called when the API answered "session not found" and a new session was opened in its place, once the request has
- * been sent again in the new session and answered. */
+/** Called once for a lost session: the API answered "session not found" and a new session was opened in its place.
+ * The call waits for the writes on their way: one sent in the lost session, which finds the loss, goes again in the
+ * new session and is answered there, and one sent in the new session, which is answered. It comes when the last of
+ * them has ended, or with the first answer in the new session when there is none; no answer of the new session
+ * returns to its caller before it. */
 export function onSessionLost(listener: () => void): () => void {
   lostListeners.add(listener)
   return () => lostListeners.delete(listener)
 }
 
-/** For the tests: forget the password, the shared reads and the listeners. */
+/** For the tests: forget the password, the shared reads, the losses and the listeners. */
 export function resetClient(): void {
   password = null
   opening = null
   healthRead = null
+  losses.clear()
+  unreported.clear()
+  writing.clear()
   lostListeners.clear()
+}
+
+function isWrite(options: RequestOptions): boolean {
+  return (options.method ?? "GET") !== "GET"
 }
 
 function needsSession(path: string): boolean {
@@ -119,8 +159,8 @@ function healthAnswers(): Promise<boolean> {
   if (healthRead === null) {
     healthRead = (async () => {
       try {
-        const response = await fetch("/api/health", { headers: headers() })
-        return (await apiAnswer(response)).ok
+        return await within(HEALTH_TIMEOUT_MS, async (signal) =>
+          (await apiAnswer(await fetch("/api/health", { headers: headers(), signal }))).ok)
       } catch {
         return false
       } finally {
@@ -133,9 +173,9 @@ function healthAnswers(): Promise<boolean> {
   return healthRead
 }
 
-async function noAnswer(path: string, status: number | null): Promise<never> {
+async function noAnswer(path: string, status: number | null, timedOut = false): Promise<never> {
   if (path === "/health") throw new ApiUnreachable()
-  if (await healthAnswers()) throw new RequestFailed(status)
+  if (await healthAnswers()) throw new RequestFailed(status, timedOut)
   throw new ApiUnreachable()
 }
 
@@ -168,12 +208,44 @@ function urlOf(path: string, query?: Record<string, string | undefined>): string
   return `/api${path}${search ? `?${search}` : ""}`
 }
 
-async function fetchOrNoAnswer(path: string, url: string, init: RequestInit): Promise<Response> {
+/** What a request with a time limit fails with when the client ends it. */
+class TimedOut extends Error {}
+
+/** A request within its time limit, the reading of its answer included, since an answer whose body never ends is no
+ * answer either: when `request` has not ended after `limit` ms, the client ends it through `signal` and it fails as
+ * timed out. Without a limit the request just runs. */
+function within<T>(limit: number | null, request: (signal?: AbortSignal) => Promise<T>): Promise<T> {
+  if (limit === null) return request()
+  const ending = new AbortController()
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      ending.abort()
+      reject(new TimedOut(`no answer within ${limit} ms`))
+    }, limit)
+    request(ending.signal).then(resolve, reject).finally(() => clearTimeout(timer))
+  })
+}
+
+/** What came back to a request, read within the request's time limit: the response and what its body says, the body
+ * left unread when the caller takes a download's bytes itself. A request that failed, or that the client ended at its
+ * limit, got no answer. */
+async function answered(path: string, url: string, init: RequestInit, limit: number | null, raw: boolean) {
+  let got: { response: Response; answer: { ok: boolean; body: unknown } | null } | null
   try {
-    return await fetch(url, init)
-  } catch {
-    return noAnswer(path, null)
+    got = await within(limit, async (signal) => {
+      let response: Response
+      try {
+        response = await fetch(url, signal === undefined ? init : { ...init, signal })
+      } catch {
+        return null                                      // the request failed
+      }
+      return { response, answer: raw && response.ok ? null : await apiAnswer(response) }
+    })
+  } catch (error) {
+    if (!(error instanceof TimedOut)) throw error
+    return noAnswer(path, null, true)                    // ended at its limit: no answer had come, or not all of it
   }
+  return got ?? noAnswer(path, null)
 }
 
 async function send<T>(path: string, options: RequestOptions, session: string | null, raw = false): Promise<T> {
@@ -186,21 +258,54 @@ async function send<T>(path: string, options: RequestOptions, session: string | 
     body = options.form
   }
   const init: RequestInit = { method: options.method ?? "GET", headers: headers(extra), body }
-  const response = await fetchOrNoAnswer(path, urlOf(path, options.query), init)
-  if (response.ok) {
-    if (raw) return response as T
-    return (await jsonOf(response)) as T
-  }
-  const answer = await apiAnswer(response)
+  const limit = !isWrite(options) ? null : options.form !== undefined ? UPLOAD_TIMEOUT_MS : WRITE_TIMEOUT_MS
+  const { response, answer } = await answered(path, urlOf(path, options.query), init, limit, raw)
+  if (answer === null) return response as T
+  if (response.ok) return answer.body as T
   if (!answer.ok) return noAnswer(path, response.status)
   const detail = detailOf(answer.body)
   const confirm = (answer.body as { confirm?: ConfirmData | null } | undefined)?.confirm ?? null
   throw new ApiError(response.status, detail ?? (response.statusText || String(response.status)), confirm)
 }
 
+/** The loss of a reference, made when the first request finds it. */
+function lossOf(lost: string, fresh: string): Loss {
+  let loss = losses.get(lost)
+  if (loss === undefined) {
+    let release: () => void = () => undefined
+    const reported = new Promise<void>((done) => {
+      release = done
+    })
+    loss = { lost, fresh, sent: false, reported, release }
+    losses.set(lost, loss)
+    unreported.set(fresh, loss)
+  }
+  return loss
+}
+
+/** After a request that a loss concerns has ended: the loss is reported to the listeners, once, unless a write is
+ * still on its way in the lost session or in the new one; the request returns only after that report. So one lost
+ * reference gets one report, and what the listeners then drop (the reads, the tracked jobs, the alerts) is the lost
+ * session's only. */
+async function afterReport(loss: Loss): Promise<void> {
+  if (!loss.sent && !writing.has(loss.lost) && !writing.has(loss.fresh)) {
+    loss.sent = true
+    unreported.delete(loss.fresh)
+    try {
+      for (const listener of lostListeners) listener()
+    } finally {
+      loss.release()                                     // though a listener threw: the requests that wait return
+    }
+  }
+  await loss.reported
+}
+
 async function withSession<T>(path: string, options: RequestOptions, raw: boolean): Promise<T> {
   if (!needsSession(path)) return send<T>(path, options, null, raw)
   const used = await sessionRef()
+  const write = isWrite(options)
+  if (write) writing.set(used, (writing.get(used) ?? 0) + 1)
+  let found: Loss | undefined
   try {
     return await send<T>(path, options, used, raw)
   } catch (error) {
@@ -210,12 +315,26 @@ async function withSession<T>(path: string, options: RequestOptions, raw: boolea
     const stored = sessionStorage.getItem(SESSION_KEY)
     if (stored === used) sessionStorage.removeItem(SESSION_KEY)
     const fresh = stored !== null && stored !== used ? stored : await openSession()
-    // The request goes again in the new session, and the listeners run once it is answered: the screen then starts over
-    // on a session that already holds what that request did, such as a resent check's shipment with its origin.
+    // The request goes again in the new session. A write holds the loss's report back from the moment it was sent, in
+    // the lost session or in the new one, until it has ended (`writing`): the screen then starts over on a session
+    // that already holds what that write did, such as a resent check's shipment with its origin, and not while a
+    // control still waits for its write. A read never holds the report back.
+    found = lossOf(used, fresh)
+    return await send<T>(path, options, fresh, raw)
+  } finally {
+    if (write) {
+      const others = (writing.get(used) ?? 1) - 1
+      if (others > 0) writing.set(used, others)
+      else writing.delete(used)
+      // a write that ended in the lost session without finding the loss held its report back as well
+      found ??= losses.get(used)
+    }
     try {
-      return await send<T>(path, options, fresh, raw)
+      if (found !== undefined) await afterReport(found)
     } finally {
-      for (const listener of lostListeners) listener()
+      // though a listener of that report threw: the requests that wait for the other report return as well
+      const replaced = unreported.get(used)
+      if (replaced !== undefined) await afterReport(replaced)
     }
   }
 }

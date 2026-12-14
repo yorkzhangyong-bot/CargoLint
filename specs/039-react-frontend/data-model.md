@@ -85,9 +85,11 @@ cannot be reached", the password field and a visit to Admin. The input of a chec
 lost, which the client then sends in the new session, is cleared as after any 202, and a refusal of it shows at its
 control. That check carries the origin the picker shows: none when the lost session had a shipment (the new session's
 kept origin applies, never the lost shipment's), the clerk's picked origin when it had none. The client reports the
-loss once the resent request is answered, so, when only one request finds the loss, the new session is first read with
-what that request did and the picker never shows another origin in between. When two requests find the same loss, the
-picker can show the new session's origin between their two reports (backlog item 41).
+loss once the resent request is answered, so the new session is first read with what that request did and the picker
+never shows another origin in between. It also waits until no other write is on its way: a write sent in the lost
+session whose "session not found" comes later is first sent again and answered, and a write sent in the new session
+before the report is first answered. The time limits of §5, which apply to each request a write sends, bound that
+wait; a read never holds the report back.
 
 ## 5. The wire types (`web/src/api/types.ts`)
 
@@ -121,10 +123,13 @@ sentence for it (contracts/ui.md §3.1).
 
 | Case | Why |
 |---|---|
-| the request fails (`fetch` rejects) | nothing listens, or the connection broke |
+| the request fails (`fetch` rejects, or the client ends the request at its limit) | nothing listens, or the connection broke, or the client ended a write whose answer did not come whole within its limit (30 s; 120 s for a file's upload) |
 | the answer's status is 500 or above and its body is not JSON with a text `detail` | the browser talks to the web server, not to the API (plan, decision 1): while the API is stopped, or still loads the knowledge base before it opens its port, the web server's proxy answers by itself with an error of its own. The rule does not name the proxy's status: any 5xx without the API's body counts |
 
 A status of 500 or above whose body is the API's `{"detail": …}` is an `ApiError`, like every refusal.
+
+Every write the client sends has such a limit, the opening of a session included; a read has none, except the `/health`
+read that decides (below), which has its own limit of 5 s (the author's decisions of 2026-12-13 and 2026-12-14).
 
 Neither case says by itself that the API is gone. The API registers no handler for an unexpected error, so one inside
 a route is answered by its framework with a plain-text 500 ("Internal Server Error", no `detail`), which reads like
@@ -136,7 +141,7 @@ share that read), and throw one of two errors:
 | The `/health` read | Thrown | Shown |
 |---|---|---|
 | gets no answer of the API's either | **`ApiUnreachable`** | the notice of contracts/ui.md §2; `health` is then read every 2 s, and the first answer (200 or 401) removes the notice and starts the reads again |
-| is answered (200 or 401) | **`RequestFailed`**, with the `status` of the answer that came, or none after a request that failed | the API is there, so the failure is that request's: the front end's sentence for it, at the control of an action and in the shell's box for a read (contracts/ui.md §2, "A request that failed"; §3.1 for a file's upload). No notice shows. After an unexpected error the API's terminal holds the traceback |
+| is answered (200 or 401) | **`RequestFailed`**, with the `status` of the answer that came, or none after a request that failed, and `timedOut` when the client ended the request at its limit | the API is there, so the failure is that request's: the front end's sentence for it, at the control of an action and in the shell's box for a read (contracts/ui.md §2, "A request that failed"; §3.1 for a file's upload). No notice shows. After an unexpected error the API's terminal holds the traceback |
 
 The `/health` read only decides where a failure is shown. It is no rule of the product: no route, gate, threshold,
 floor, lock or code check depends on it (spec FR-034).

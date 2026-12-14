@@ -106,14 +106,12 @@ kept in the page's memory only.
   are still there; the password is asked again. Closing the tab drops the reference; the API's session stays until
   its process ends, as feature 035 has it (no idle expiry at stage 1).
 - When the API answers 404 "session not found" (it was restarted), the client drops the reference, opens a new
-  session, sends the request again in it and, once that is answered, shows the notice of spec FR-004, so, when only
-  one request finds the loss, the new session is first read with what the request did (a resent check's shipment and
-  its origin). When two requests find the same loss, the picker can show the new session's origin between their two
-  reports (backlog item 41). One lost reference gets one new session: requests that find the loss while the new
-  session opens share that open, and a request whose 404 comes after the new session was stored drops nothing and goes
-  again in it. Dropping whatever reference was stored would drop the new session and open a second one: a check resent
-  in the first would run there unseen while the screen showed the second, empty one (code review round 3b; the
-  author's answer of 2026-12-12).
+  session, sends the request again in it and, once that is answered, shows the notice of spec FR-004, so the new
+  session is first read with what the request did (a resent check's shipment and its origin). One lost reference gets
+  one new session: requests that find the loss while the new session opens share that open, and a request whose 404
+  comes after the new session was stored drops nothing and goes again in it. Dropping whatever reference was stored
+  would drop the new session and open a second one: a check resent in the first would run there unseen while the
+  screen showed the second, empty one (code review round 3b; the author's answer of 2026-12-12).
 - Neither value enters an address, the history or a log line (spec SC-010). The API key never reaches the browser:
   no endpoint returns it.
 
@@ -508,9 +506,10 @@ justified by hand in `traceability.md` (the tests exist; let the script read the
   the connection. When it does not, the request fails or the proxy answers with an error of its own, which is "no
   answer" by the rule of R-01; `/api/health` is answered then, so the failure is the upload's and shows under the drop
   zone as "The file could not be sent. It may be over the upload limit.", not as "The API cannot be reached"
-  (data-model.md §5). The session is read again then, as after every failed write (R-01). The component test covers
-  this sentence too. The browser test uploads a 25 MB file and accepts either sentence under the drop zone, and never
-  the notice; which of the two showed is reported to the coordinator.
+  (data-model.md §5), unless the front end ended the upload at its time limit (data-model.md §5): it then shows "The
+  request failed: no answer came back." there. The session is read again then, as after every failed write (R-01). The
+  component test covers this sentence too. The browser test uploads a 25 MB file and accepts either sentence under the
+  drop zone, and never the notice; which of the two showed is reported to the coordinator.
 - **Country names**: `Intl.DisplayNames(["en"], { type: "region" })` gives the English name for an ISO code; where
   it returns the code itself (TARIC's XC, XI, XL, XS, XU) the picker shows the code alone (the author's answer to
   question 3).
