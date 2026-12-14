@@ -1,8 +1,9 @@
 // The goods-description tab (spec FR-007; contracts/ui.md §3.1): one description per line, "Check lines" sending each
 // non-empty line as one description (the origin only while no shipment is open), the "Try:" chips that fill the box and
 // send nothing, the notice line. A refusal or a failed request shows under the box until the next edit or check, and the
-// box keeps its text; after a 202 the box is emptied, unless the clerk typed in it while the request ran. A taken slot
-// does not disable it: the lines wait in the queue.
+// box keeps its text; after a 202 the box is emptied, unless the clerk typed in it while the request ran, and so it is
+// after a 202 whose answer broke off on its way, which shows its sentence as well. A taken slot does not disable it:
+// the lines wait in the queue.
 import { useLayoutEffect, useRef } from "react"
 
 import { useCheckText } from "@/api/mutations"
@@ -17,7 +18,7 @@ import {
   TRY_EXAMPLES,
   tryLabel,
 } from "@/lib/copy"
-import { sentenceOf } from "@/lib/errors"
+import { sentenceOf, startedAnyway } from "@/lib/errors"
 
 import { OriginPicker } from "./OriginPicker"
 import { FIELD, PRIMARY } from "./styles"
@@ -50,12 +51,15 @@ export function GoodsBox({ session, snapshotCaption }: { session: SessionView; s
 
   function submit() {
     const sent = text
+    const empty = () => setText((current) => (current === sent ? "" : current))
     setError(null)
     // Through the promise, not callbacks of this box: a check whose request found the session lost runs in the new
     // session while the screen starts over, so the text it sent must not stay, and the refusal it got shows here.
     check.mutateAsync(session.shipment ? { descriptions } : { descriptions, origin: session.origin })
-      .then(() => setText((current) => (current === sent ? "" : current)),
-        (e: unknown) => setError(sentenceOf(e, { tooLarge: TEXT_TOO_LONG })))
+      .then(empty, (e: unknown) => {
+        if (startedAnyway(e)) empty()                    // the 202 came, so the check runs: as after any 202
+        setError(sentenceOf(e, { tooLarge: TEXT_TOO_LONG }))
+      })
   }
 
   return (

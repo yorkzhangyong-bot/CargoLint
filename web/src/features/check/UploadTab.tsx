@@ -21,7 +21,7 @@ import {
   UPLOAD_FAILED,
   WAIT,
 } from "@/lib/copy"
-import { sentenceOf } from "@/lib/errors"
+import { sentenceOf, startedAnyway } from "@/lib/errors"
 import { cn } from "@/lib/utils"
 
 import { OriginPicker } from "./OriginPicker"
@@ -68,6 +68,7 @@ export function UploadTab({ session, snapshotCaption }: { session: SessionView; 
         setConfirm({ question: e.detail, counts: e.confirm })
         return
       }
+      if (startedAnyway(e)) setWaiting(null)             // the 202 came, so the check runs: as after any 202
       setError(sentenceOf(e, { tooLarge: FILE_TOO_LARGE, failed: isFile ? UPLOAD_FAILED : undefined }))
     })
   }

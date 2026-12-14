@@ -67,8 +67,8 @@ else none. The API then asks what `actions.ask_action` named (contracts/api-addi
 |---|---|---|
 | Screen | `check`, `admin` | from the address (`/`, `/admin`), switched with the browser's history |
 | Input tab | `goods`, `upload` | |
-| Goods text | text | kept after a refusal or a failed request, cleared after a 202; kept when the session is lost, through "The API cannot be reached", the password field and a visit to Admin |
-| Waiting file | none, an uploaded file (name, bytes), the sample | cleared when its check starts or the file is removed; kept as the goods text is |
+| Goods text | text | kept after a refusal or a failed request, cleared after a 202, also after a 202 whose body broke off on its way (§5), since its check started; kept when the session is lost, through "The API cannot be reached", the password field and a visit to Admin |
+| Waiting file | none, an uploaded file (name, bytes), the sample | cleared when its check starts, also when the 202 of that start broke off on its way (§5), or when the file is removed; kept as the goods text is |
 | Refusal of the last check | none, or the sentence under the box or under the zone | from the check's answer, also when the check was sent again in a new session; cleared by the next edit, the next file or the next check; kept as the goods text is |
 | Replace confirm | closed, or open with the API's question and counts | from a 409 that carries `confirm` |
 | Open line | a line number or none | closed when the line is deleted or gone from `lines` |
@@ -114,12 +114,13 @@ The additions of [contracts/api-additions.md](contracts/api-additions.md):
 Names from a fixed set (`route`, `colour`, `kind`, `state`, `accept_action`, `ask_action`, `level`) are `string`, as
 the API declares them; each table that maps one has a fallback (research R-05).
 
-**`ApiError`**: what the request function throws for an answer of the API that is not 2xx: `status`, `detail` (the
-body's `detail` when it is text, else the status text), and `confirm` when the body carries one. A 413 carries
-FastAPI's own body, not a sentence of the product, so the control that sent the request shows the front end's
-sentence for it (contracts/ui.md §3.1).
+**`ApiError`**: what the request function throws for an answer of the API that is not 2xx and whose body came whole
+(below: an answer whose body breaks off): `status`, `detail` (the body's `detail` when it is text, else the status
+text), and `confirm` when the body carries one. A 413 carries FastAPI's own body, not a sentence of the product, so
+the control that sent the request shows the front end's sentence for it (contracts/ui.md §3.1).
 
-**No answer of the API's.** Two cases count, and no other:
+**No answer of the API's.** Two cases count, and no other, but for an answer to `/health` whose body breaks off
+(below):
 
 | Case | Why |
 |---|---|
@@ -140,11 +141,28 @@ share that read), and throw one of two errors:
 
 | The `/health` read | Thrown | Shown |
 |---|---|---|
-| gets no answer of the API's either | **`ApiUnreachable`** | the notice of contracts/ui.md §2; `health` is then read every 2 s, and the first answer (200 or 401) removes the notice and starts the reads again |
-| is answered (200 or 401) | **`RequestFailed`**, with the `status` of the answer that came, or none after a request that failed, and `timedOut` when the client ended the request at its limit | the API is there, so the failure is that request's: the front end's sentence for it, at the control of an action and in the shell's box for a read (contracts/ui.md §2, "A request that failed"; §3.1 for a file's upload). No notice shows. After an unexpected error the API's terminal holds the traceback |
+| gets no answer of the API's either | **`ApiUnreachable`** | the notice of contracts/ui.md §2; `health` is then read every 2 s, and the first whole answer (200 or 401) removes the notice and starts the reads again |
+| is answered whole (200 or 401) | **`RequestFailed`**, with the `status` of the answer that came, or none after a request that failed, and `timedOut` when the client ended the request at its limit | the API is there, so the failure is that request's: the front end's sentence for it, at the control of an action and in the shell's box for a read (contracts/ui.md §2, "A request that failed"; §3.1 for a file's upload). No notice shows. After an unexpected error the API's terminal holds the traceback |
 
 The `/health` read only decides where a failure is shown. It is no rule of the product: no route, gate, threshold,
 floor, lock or code check depends on it (spec FR-034).
+
+**An answer whose body breaks off** (issue #39; the author's decisions of 2026-12-14). The status came, and the body
+broke off on its way, as when the web server's proxy ends an answer before the length it declared. The body cannot be
+read, so such an answer is no `ApiError`, whatever its status. Nor is it the answer that did not come whole within a
+write's limit: the client ends that request itself (the first case above). What follows depends on the request and on
+the status:
+
+| The answer whose body breaks off | Thrown | Shown |
+|---|---|---|
+| to a `/health` read, whatever its status: at the start, after the password field's "Continue", every 2 s under the notice, and the read that decides | no answer of the API's: **`ApiUnreachable`**, as for every `/health` read that gets none | the notice of contracts/ui.md §2; `health` is read every 2 s, and the first whole answer (200 or 401) removes the notice |
+| to another request, with a status of 500 or above | no answer of the API's, as in the second case above: `/health` decides, read once, at once | what the table above says: the notice, or the request's sentence with the status, and for a file's upload its own (contracts/ui.md §3.1) |
+| to another request, with a status under 500 that is not 2xx | **`RequestFailed`** with the `status`; `/health` is not read, since the API answered | "The request failed: the API answered {status}. Its terminal shows the error." at the control of an action and in the shell's box for a read; a file's upload shows "The file could not be sent. It may be over the upload limit." (contracts/ui.md §3.1). A 413 shows so too, not the sentence of a whole 413, and a 404 is no lost session, since its `detail` cannot be read |
+| to another request, with a status of 2xx (a 202 that starts a check among them) | **`RequestFailed`** with the `status`; `/health` is not read, and the API had no error | at the control of an action, a file's upload and the sample's check included: "The answer broke off on its way. The page shows what the API stored."; in the shell's box for a read: "The answer broke off on its way." |
+| the bytes of a download (the CSV, "Download CSV first", the audit trail), after a 2xx | the download fails with an error of its own (`DownloadBrokeOff`); `/health` is not read | "The download broke off. Try again." at the download's control; no file is saved |
+
+After a write whose answer broke off, the reads that follow a failed write run (below), so the page shows what the API
+stored.
 
 **After a failed write** (the author's decision of 2026-12-11; spec FR-037). A write is a request of the clerk's that
 changes something: a check start, "Accept", "Accept all", the decision of a pick, "Ask shipper", a re-check, a reply,
