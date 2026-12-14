@@ -164,7 +164,7 @@ Item 43 comes from the bug fix of item 41 (PR #38, 2026-12-14).
 43. **Follow-ups of the one loss report (PR #38).** What PR #38 left open in the React UI's request function (`web/src/api/client.ts`), its listener and its tests, from that PR's section "Follow-ups, not in this PR".
 
     - **Reads have no time limit**, as the author decided. A read that hangs alone gives no loss report until another request is answered in the new session. After "The API cannot be reached", the 2 s read of `/api/health` has no limit either.
-    - **A timed-out check may still have started at the API.** The screen reads the session again and shows it, but the check's job is not tracked, so its end shows no alert. The same held for every failed write before PR #38.
+    - **A timed-out check may still have started at the API.** The screen reads the session again and shows it, but the check's job is not tracked, so its end shows no alert. The same held for every failed write before PR #38. Issue #39 found the same gap for an answer that broke off: after a 202 whose body breaks off, a job that ends before the session read, or while still queued, shows no alert and opens no line.
     - **No browser test for a timed-out write.** The component tests cover the screen; `web/e2e` has no such test.
     - **A resend that meets a second loss** throws "session not found" and leaves that reference stored. It was there before PR #38.
     - **A session that cannot be opened** leaves the loss unreported. It was there before PR #38.
