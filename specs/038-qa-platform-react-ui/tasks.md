@@ -141,7 +141,7 @@ search, the label and the branch are the ones of c82a2ae and no label step runs.
   `TEST_DIR`: the local check holds so far; the platform's CI, on Linux with the engine versions the workflows
   install, decides. **If a case fails there, the work stops and the author is asked** (the fallback of answer 2: the
   choice by the app's address) (FR-005, FR-007, FR-008, SC-004)
-- [ ] T013 [US2] Wait for the author's merge. Then read the platform PR's merge commit from the pull request itself,
+- [x] T013 [US2] Wait for the author's merge. Then read the platform PR's merge commit from the pull request itself,
   with `gh pr view <n> --repo yorkzhangyong-bot/agentic-qa-platform --json mergeCommit`, and that commit's
   committer date (quickstart.md §6): these are `<sha>` and `<date>` of every caller. The head of the platform's
   `main` is the same commit only while nothing else has merged after it. Start no run of another consumer (FR-010)
@@ -159,34 +159,34 @@ tests, and on a `038-…` branch the traceability check would ask for the whole 
 **Independent Test**: the pin PR's Test & heal run is green, and its diff of the two Streamlit callers holds the
 pin, the scratch paths and the bytecode switch, with their comments, and nothing else.
 
-- [ ] T014 [US2] Create the branch `pin-qa-platform` from the current `main` of CargoLint, in a worktree of its own
+- [x] T014 [US2] Create the branch `pin-qa-platform` from the current `main` of CargoLint, in a worktree of its own
   as the coordinator sets it up, with the environment of T002 (FR-047)
-- [ ] T015 [US2] Write `tests/unit/test_qa_callers.py` (new, `FEATURE = "038"`, offline), with helpers that take the
+- [x] T015 [US2] Write `tests/unit/test_qa_callers.py` (new, `FEATURE = "038"`, offline), with helpers that take the
   workflows' folder as a parameter, and the three tests of contracts/callers.md §6: every caller of the platform
   names one full SHA with its date; the Streamlit callers switch bytecode off and name their scratch paths; the
   Streamlit callers are otherwise as they were, the expected command being today's text. The second fails on the
   unchanged callers. The first and the third pin what holds: add for each a test on a planted folder (two different
   SHAs; a caller with a changed trigger) that the helper must refuse. The file names no requirement of another
   feature (FR-016)
-- [ ] T016 [US2] In `.github/workflows/test-and-heal.yml` and `.github/workflows/generate-tests.yml`: the pin
+- [x] T016 [US2] In `.github/workflows/test-and-heal.yml` and `.github/workflows/generate-tests.yml`: the pin
   `@<sha> # main <date>`, `PYTHONDONTWRITEBYTECODE=1` before `pipx run`, `scratch_paths: store/, data/taric.jsonl`,
   and the comments beside them. Nothing else. T015's tests pass, and `tests/unit/test_qa_workflows.py` passes
   unchanged (FR-010, FR-011, FR-012, FR-013)
-- [ ] T017 [US2] The dry run of the workspace check around the Streamlit app (quickstart.md §4, the Streamlit case),
+- [x] T017 [US2] The dry run of the workspace check around the Streamlit app (quickstart.md §4, the Streamlit case),
   with the platform's script at `<sha>`, taken from T003's working copy after a fetch there and never from the
   author's clone, in a worktree that has no knowledge base of its own. It must end "as recorded", with the scratch
   files deleted. Bytecode named: the switch is missing from the command. Another fixed path named: **stop and ask
   the author** before it is added. Keep the script's last lines for the description (FR-012)
-- [ ] T018 [P] [US2] `docs/qa-platform.md`, the pin PR's part: "The app in CI" (the bytecode switch; the workspace
+- [x] T018 [P] [US2] `docs/qa-platform.md`, the pin PR's part: "The app in CI" (the bytecode switch; the workspace
   check, what it stops and what the scratch paths are; the demo knowledge base fetched a second time in a job that
   runs agents), "Reviewing the platform's pull requests" (what the workspace check now stops, and what a reviewer
   still checks), "Updating the platform" (the new pin in the example; `tests/unit/test_qa_callers.py` beside the
   existing test) (FR-015)
-- [ ] T019 [US2] Run the offline suite whole: the pass count of T002 plus the new tests. `git diff public/main --stat
+- [x] T019 [US2] Run the offline suite whole: the pass count of T002 plus the new tests. `git diff public/main --stat
   -- tests` names `tests/unit/test_qa_callers.py` only. Read what changed on the platform between e078619 and
   `<sha>` from the compare view, as "Updating the platform" says, and write the list of what a CargoLint run can
   meet, starting from research R-09 (FR-010, FR-016, SC-006)
-- [ ] T020 [US5] **Gate, paid.** Ask the author through the coordinator: for C, unless it was given; and for the one
+- [x] T020 [US5] **Gate, paid.** Ask the author through the coordinator: for C, unless it was given; and for the one
   approval that covers every push of the pin PR (the author's answer of 2026-12-15). Each push may spend up to one
   triage run: 0.59 × C (7.5 of the reference run's 12.65 agent minutes, research R-14), with a cap of 1.18 × C. The
   request names the rule: the Streamlit run of each push is watched and cancelled as soon as its test job has
