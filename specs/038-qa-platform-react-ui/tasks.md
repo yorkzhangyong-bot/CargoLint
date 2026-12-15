@@ -106,7 +106,7 @@ search, the label and the branch are the ones of c82a2ae and no label step runs.
   the two messages in "Look for an open auto-heal pull request"; the two expressions of "Open or update pull
   request" (contracts/platform.md §1 and §2). T004's and T005's tests pass; `healer-input-wiring` still passes
   (FR-001, FR-002, FR-003)
-- [ ] T007 [US3] In `tests/run-tests.sh`, add the replay `heal-label-exists` (contracts/platform.md §4), for
+- [x] T007 [US3] In `tests/run-tests.sh`, add the replay `heal-label-exists` (contracts/platform.md §4), for
   `auto-heal-react`: the label listed, listed with capitals, not listed, the list failing; and that after a failed
   check no step that opens, updates or comments on a pull request runs. Add to `heal-label-wiring` the place of the
   label check, right after "Check the platform checkout", its `if`, word for word, its `GH_TOKEN`, and that `gh label`
@@ -115,7 +115,7 @@ search, the label and the branch are the ones of c82a2ae and no label step runs.
   is false, and the stand-in `gh` gets the one search and no `label` call. Run the three and see them fail. In the
   platform PR's first round this task tested a step that created the label; fix round 1, after the review of
   2026-12-15, put the check in its place (FR-005)
-- [ ] T008 [US3] In `.github/workflows/test-and-heal.yml`, add the step "Check that the heal label exists" right after
+- [x] T008 [US3] In `.github/workflows/test-and-heal.yml`, add the step "Check that the heal label exists" right after
   "Check the platform checkout", with its `if`: the label not being `auto-heal` (contracts/platform.md §2). No step
   creates a label. T007's tests pass (FR-004)
 - [x] T009 [P] [US2] In `tests/run-tests.sh`, add the static test `test-dir-wiring` for both workflows
@@ -127,7 +127,7 @@ search, the label and the branch are the ones of c82a2ae and no label step runs.
   existing case keeps its marker and passes. Where the engines are installed, run `python3
   tests/engine-permissions/check.py claude <work folder>` and the same for `opencode`, and once more with another
   value in the engine's environment, which the stand-ins must then show (FR-007)
-- [ ] T011 [P] [US2] The platform's documents (contracts/platform.md §6): `README.md` (the row for `heal_label`; the
+- [x] T011 [P] [US2] The platform's documents (contracts/platform.md §6): `README.md` (the row for `heal_label`; the
   two `test_dir` rows; "Pull request."; the diagram of "How it works"; onboarding steps 4, 7 and 9; the part "Two
   suites in one repository"; the new tests in "Development"), the header comment of
   `.github/workflows/test-and-heal.yml`, `templates/caller-test-and-heal.yml` (the commented `heal_label` line; the
