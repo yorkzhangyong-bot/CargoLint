@@ -47,7 +47,8 @@ The workflows start the app themselves (`app_start_command`): `uv` installs the 
 3.13, as the cloud demo runs), then Streamlit listens on 127.0.0.1:8501 only (`--server.address 127.0.0.1`), which the
 tests and agents reach as `http://localhost:8501` (`app_url`). The command is printed in the log, so it holds settings
 only: the demo knowledge base, release `demo-store-v1`, with its checksum (`CARGOLINT_DEMO_STORE_URL`,
-`CARGOLINT_DEMO_STORE_SHA256`), and the two telemetry switches. `app_ready_timeout` (600 s) covers the install.
+`CARGOLINT_DEMO_STORE_SHA256`), the two telemetry switches, and `PYTHONDONTWRITEBYTECODE=1` (below).
+`app_ready_timeout` (600 s) covers the install.
 
 A fresh runner has no `store/`, so the first page load downloads the 150 MB demo store and opens it, about half a
 minute. `playwright.global-setup.ts` makes that load before the tests start and waits for it, up to five minutes; the
@@ -62,6 +63,26 @@ workflow's own test runs classify lines. The key's value never appears on a comm
 prints the command as written, and bash expands the key into the app's environment only. Without the
 `CI_APP_OPENROUTER_API_KEY` secret the test runs get the placeholder too (the platform warns about the empty `APP_ENV`
 value), and a test that checks lines fails.
+
+In such a job the platform's workspace check (`scripts/check-workspace.sh`, since its pull request #16) records every
+file of the workspace, git-ignored ones included, right after the agents' app has started, and compares them right
+after the last agent step, before any step with `APP_ENV` (the app's second start and the test run). A file outside
+the test folder, `results/` and `PR_BODY.md` that was added, changed or removed in between stops the job, and the log
+names it. The app itself writes two kinds of files while the agents work, and the callers keep both from stopping the
+job:
+
+- **Python's bytecode.** Modules imported at the first page load and the first check would write `__pycache__` folders
+  all over the source tree. A scratch path is an exact path or folder, with no pattern, so they can't be listed; the
+  start command sets `PYTHONDONTWRITEBYTECODE=1` instead, and Python writes none.
+- **The demo knowledge base.** The app fetches it at its first page load, after the record, into `store/` and
+  `data/taric.jsonl`. The callers name these two fixed paths in `scratch_paths`: at the check their untracked files
+  are deleted instead of compared. The app started for the test run then finds no `store/` and fetches the 150 MB a
+  second time, about half a minute more in such a job.
+
+The list was checked without a paid run: the platform's script, run on the author's machine around a session of the
+app and the smoke test, named no file but the scratch files it deleted (the description of the pin's pull request). It
+ran on Windows, so the first heal or generate job on a runner is the last word. If the check names another file there,
+a fixed path the app writes may become a scratch path after a review.
 
 ## Browser tests
 
@@ -111,6 +132,13 @@ The platform's anti-cheat check forbids changes to `src/` and its built-in paths
 change. Until the platform offers a caller input for forbidden or allowed paths, check every `auto-heal` and
 `auto-generate` pull request for files outside `tests/e2e-browser` before you merge it.
 
+Since the platform's pull request #16 the heal and generate jobs stop before any step with `APP_ENV` when the agents
+changed a file outside the test folder, `results/` and `PR_BODY.md` (the workspace check in [The app in
+CI](#the-app-in-ci)). That stops what an agent can only write, through a tool such as the browser server's file
+options. It doesn't stop code an agent writes and runs: a test it runs while exploring or healing can change files,
+the workflow's own test run executes the agents' tests with `APP_ENV` by design, and the pull request commits every
+change. So the review above stays.
+
 ## Labels
 
 | Label | Meaning |
@@ -138,7 +166,7 @@ change. Until the platform offers a caller input for forbidden or allowed paths,
 ## Updating the platform
 
 Both callers name the platform by a full commit SHA, with the date of that commit on the platform's `main` as a comment
-(`@e07861991797b0b36ea95a3ce1bbf42c1c1e0227 # main 2026-11-16`); the platform's scripts, agents and settings come from
+(`@b0748c1998b0c2b154b83451e8b2f48aa978df12 # main 2026-12-15`); the platform's scripts, agents and settings come from
 the same commit. `@main` would run whatever is pushed there next, with this repository's write token and both keys,
 before anyone reviews it. Bump the pin deliberately, in a pull request of its own:
 
@@ -148,8 +176,9 @@ before anyone reviews it. Bump the pin deliberately, in a pull request of its ow
 2. Take the new commit and its date:
    `gh api repos/yorkzhangyong-bot/agentic-qa-platform/commits/main --jq '.sha + " " + .commit.committer.date'`.
 3. Put the full SHA and the date into both `test-and-heal.yml` and `generate-tests.yml`
-   (`tests/unit/test_qa_workflows.py` checks that the two pins are one full SHA), and merge only after the pull
-   request's Test & heal run passes.
+   (`tests/unit/test_qa_workflows.py` checks that the two pins are one full SHA, and `tests/unit/test_qa_callers.py`
+   that every caller of the platform names the same SHA and date), and merge only after the pull request's Test &
+   heal run passes.
 
 ## Traceability
 
