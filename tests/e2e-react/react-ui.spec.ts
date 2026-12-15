@@ -288,8 +288,9 @@ test.describe('Check shipment (US1)', () => {
       await page.setViewportSize({ width, height: 900 });
       for (const [tab, button] of [['tab-goods', 'check-lines'], ['tab-upload', 'check-all']] as const) {
         await page.getByTestId(tab).click();
-        // the places are measured once the tab's panel shows: a button in a hidden panel has no box
-        await expect(page.getByTestId(button)).toBeVisible();
+        // the places are measured once the switch has ended: for a moment after the click the other tab's panel
+        // still shows, and the first picker shown would be that panel's
+        await expect(page.getByTestId('origin-picker').filter({ visible: true })).toHaveCount(1);
         const place = await page.evaluate((id) => {
           const visible = (el: Element) => el.getClientRects().length > 0;
           const picker = [...document.querySelectorAll('[data-testid="origin-picker"]')].find(visible)!.getBoundingClientRect();
