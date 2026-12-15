@@ -2,11 +2,15 @@
 caller names the platform by one full commit SHA with its date (FR-010); the Streamlit callers switch Python's
 bytecode off (FR-011) and name the demo knowledge base's two fixed paths as scratch paths (FR-012); and nothing else
 of theirs changes (FR-013). Written before the callers change (FR-016). The helpers take the workflows' folder as a
-parameter, so that a planted copy of the folder shows what each check refuses."""
+parameter, so that a planted copy of the folder shows what each check refuses. The root Playwright setup picks the
+suite by TEST_DIR, and the React suite retries nothing, with or without CI set (FR-031, FR-044)."""
 from __future__ import annotations
 
+import json
+import os
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -22,6 +26,13 @@ STREAMLIT_CALLERS = ("test-and-heal.yml", "generate-tests.yml")
 CALLER_FILES = {"test-and-heal.yml", "generate-tests.yml"}       # every workflow here that calls the platform
 SWITCH = "PYTHONDONTWRITEBYTECODE=1"
 SCRATCH_PATHS = ["store/", "data/taric.jsonl"]       # the demo knowledge base, which the app fetches at its first load
+ROOT = Path(__file__).resolve().parents[2]
+CONFIG = ROOT / "playwright.config.ts"
+PLAYWRIGHT_CLI = ROOT / "node_modules" / "@playwright" / "test" / "cli.js"      # the root's Playwright (npm ci)
+REPORTER = "reporter: [['list'], ['junit', { outputFile: 'results/junit.xml' }]],"
+STREAMLIT_LINES = ("testDir: 'tests/e2e-browser',", "globalSetup: './playwright.global-setup.ts',", REPORTER,
+                   "command: `streamlit run app.py --server.headless true --server.port "
+                   "${new URL(streamlitURL).port || '8501'}`,", "reuseExistingServer: true,")
 
 # The Streamlit callers as they were on main at 70cb51d, but for the pin and the two new settings: the start command
 # before the bytecode switch, and every other setting of the workflow.
@@ -179,3 +190,63 @@ def test_the_comparison_refuses_a_caller_with_a_changed_trigger(tmp_path):
                     newline="\n")
     found = differences(tmp_path)
     assert len(found) == 1 and found[0].startswith("test-and-heal.yml: the triggers:"), found
+
+
+def config_block(text: str, name: str) -> str:
+    """The text of `const <name> = defineConfig({ ... });` in the root Playwright setup."""
+    start = text.index(f"const {name} = defineConfig({{")
+    return text[start:text.index("\n});", start) + 4]
+
+
+def test_the_root_playwright_setup_picks_the_suite_by_test_dir_and_the_react_suite_retries_nothing():
+    # FR-031: the React suite when TEST_DIR names its folder, today's Streamlit suite otherwise; the setup reads no CI
+    text = CONFIG.read_text(encoding="utf-8")
+    assert "process.env.TEST_DIR" in text and "'tests/e2e-react'" in text
+    assert text.rstrip().endswith("export default reactSuite ? react : streamlit;")
+    streamlit, react = config_block(text, "streamlit"), config_block(text, "react")
+    assert [line for line in STREAMLIT_LINES if line not in streamlit] == []
+    react_lines = ("workers: 1,", "fullyParallel: false,", "retries: 0,", REPORTER)
+    assert [line for line in react_lines if line not in react] == []
+    assert "globalSetup" not in react and "webServer" not in react
+    assert not re.search(r"env\s*(\.\s*CI\b|\[\s*['\"]CI['\"]\s*\])", text) and text.count("retries") == 1
+
+
+def playwright_list(**variables: str) -> dict:
+    """What the root's Playwright lists and resolves (`playwright test --list --reporter=json`), with TEST_DIR and CI
+    taken from `variables` only."""
+    env = {key: value for key, value in os.environ.items() if key not in ("TEST_DIR", "CI")}
+    env.update(variables)
+    done = subprocess.run([shutil.which("node") or "node", str(PLAYWRIGHT_CLI), "test", "--list", "--reporter=json"],
+                          cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", timeout=180)
+    assert done.returncode == 0, done.stderr[-2000:]
+    return json.loads(done.stdout)
+
+
+def listed_files(report: dict) -> set[str]:
+    def walk(suite: dict):
+        if suite.get("specs"):
+            yield suite["file"]
+        for inner in suite.get("suites", []):
+            yield from walk(inner)
+    return {file for suite in report["suites"] for file in walk(suite)}
+
+
+def resolved(report: dict) -> list[tuple[str, int]]:
+    """Each project's test folder, relative to the repository, and its retries."""
+    return [(Path(project["testDir"]).resolve().relative_to(ROOT).as_posix(), project["retries"])
+            for project in report["config"]["projects"]]
+
+
+@pytest.mark.skipif(not PLAYWRIGHT_CLI.exists(), reason="the root's Node packages are not installed (npm ci)")
+def test_playwright_runs_one_suite_by_test_dir_with_no_retry_in_the_react_suite_whether_or_not_ci_is_set():
+    # FR-031: asked of Playwright itself, where the root's packages are installed (the offline suite's CI job has none)
+    streamlit = playwright_list()
+    assert resolved(streamlit) == [("tests/e2e-browser", 0)] and listed_files(streamlit)
+    assert all((ROOT / "tests" / "e2e-browser" / name).is_file() for name in listed_files(streamlit))
+    assert resolved(playwright_list(TEST_DIR="tests/e2e-browser")) == resolved(streamlit)
+    with_ci, without_ci = (playwright_list(TEST_DIR="tests/e2e-react", CI=ci) for ci in ("true", ""))
+    for report in (with_ci, without_ci):
+        assert resolved(report) == [("tests/e2e-react", 0)] and report["config"]["workers"] == 1
+        files = listed_files(report)
+        assert files and all((ROOT / "tests" / "e2e-react" / name).is_file() for name in files)
+    assert listed_files(with_ci) == listed_files(without_ci)
