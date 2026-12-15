@@ -473,6 +473,15 @@ was, and a second one, labelled `auto-heal-react`, holds the repair.
   `python -m api` and why; the heal proof's result; what stage 3 takes over) and item 33's sentence on the items
   that come before stage 3. Item 38 is not marked done here: the documents PR does that when the generate proof
   has succeeded (T061). `docs/qa-platform.md`: the measured times of T046 (FR-045)
+- [ ] T062 [P] `docs/qa-platform.md`, the five documentation nits of the pin PR's review (pull request #42, review
+  round 1, findings 2 to 6; the author's decision of 2026-12-15): "Required checks" names `qa / Verdict` too among the
+  platform's checks that are skipped while the tests pass; "Reviewing the platform's pull requests" says, in this
+  order, that the workspace check runs before the steps with `APP_ENV`, that the agents' tests run in those steps, and
+  that the pull request then commits what they changed, so the review stays; "The app in CI" says what the dry run
+  covered (a page load that fetched the demo knowledge base, and the smoke test), cites pull request #42, and says
+  that bytecode would land in `.venv/` as well as in the source tree; "Secrets" names the public artifact
+  `locator-record-<sha>` beside the JUnit report and the `test-results` artifact; "Generating tests" says that the
+  agents cannot upload a file while they explore (FR-015)
 - [ ] T057 Run the offline suite, `scripts/check_spec.py specs/038-qa-platform-react-ui` and the traceability check
   as CI runs it (quickstart.md §7). Write the feature PR's description: `Spec-PR: #n` and the `spec-change:` line;
   the 53 tests with their outcome, from `kept-tests.md`, each corrected expectation and each corrected input with
