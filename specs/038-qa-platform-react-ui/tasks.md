@@ -287,16 +287,16 @@ programs, and `npx playwright test --list` without `TEST_DIR` lists the Streamli
   `description,quantity` with its two descriptions. Repeat until the suite passes three times in a row, each test
   on its first attempt. **Stop and ask the author** when a test can be made to pass only by changing a file under
   `web/` or `api/`, or by none of the three ways (FR-033, FR-034, FR-035)
-- [ ] T033 [US6] Write `specs/038-qa-platform-react-ui/kept-tests.md`: one row for each of the 53 tests with its
+- [x] T033 [US6] Write `specs/038-qa-platform-react-ui/kept-tests.md`: one row for each of the 53 tests with its
   number, its title, its outcome (unchanged, corrected, `test.fixme`), for each corrected expectation and each
   corrected input the clause it follows, and for a marked test its issue; and the totals. Each title stands in a
   code span, because the titles carry feature 039's ids in brackets, and a clause of feature 039 is written with
   its feature ("feature 039's FR-026"): the spec check would read a bare id as this feature's. Run
   `scripts/check_spec.py specs/038-qa-platform-react-ui` afterwards: it passes with no warning (FR-032, SC-002)
-- [ ] T034 [P] [US6] Write `tests/e2e-react/README.md` (contracts/suites.md §2): the app under test and its recorded
+- [x] T034 [P] [US6] Write `tests/e2e-react/README.md` (contracts/suites.md §2): the app under test and its recorded
   answers, the inputs that have answers, the test routes and the fixture's helpers, the rules of contracts/suites.md
   §3, how to run the suite by hand (FR-034)
-- [ ] T035 [US6] Run `tests/unit/test_react_suite.py`, `tests/unit/test_qa_callers.py` and the suite once more;
+- [x] T035 [US6] Run `tests/unit/test_react_suite.py`, `tests/unit/test_qa_callers.py` and the suite once more;
   `git status` shows nothing changed under `tests/e2e-browser/`, `web/` or `api/` (FR-030, SC-002)
 
 **Checkpoint**: the React suite is green on the author's machine and the Streamlit suite's list is what it was.
