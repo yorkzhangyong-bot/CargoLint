@@ -11,8 +11,9 @@ tests, scripts and data, gets the spec check of scripts/check_spec.py. An implem
    014a/FR-001 (or 014a-FR-001) anywhere in a test, or a bare FR-001 in a test file with a module-level marker
    FEATURE = "014a" (const FEATURE = '014a' in TypeScript). Or it is justified in specs/<label>-*/traceability.md by a
    line "014a/FR-001: <reason>". The tests are tests/**/*.py, the Playwright tests of the Streamlit pages,
-   tests/e2e-browser/**/*.ts, and the React UI's tests (feature 039): web/src/**/*.test.ts, web/src/**/*.test.tsx and
-   web/e2e/**/*.ts. A branch without a feature label skips this check.
+   tests/e2e-browser/**/*.ts, the Playwright tests of the React UI that the QA platform runs (feature 038),
+   tests/e2e-react/**/*.ts, and the React UI's own tests (feature 039): web/src/**/*.test.ts, web/src/**/*.test.tsx
+   and web/e2e/**/*.ts. A branch without a feature label skips this check.
 2. The pull-request body rules: a pull request that changes the app (app.py, agent/, tools/, rag/, ui/, api/, web/)
    carries a "Spec-PR: #<n>" line, whatever its branch; one that also changes a file under specs/ carries a
    "spec-change: <reason>" line.
@@ -32,6 +33,7 @@ import check_spec
 
 ROOT = check_spec.ROOT
 PLAYWRIGHT_DIR = "tests/e2e-browser"
+REACT_SUITE_DIR = "tests/e2e-react"                                     # the React suite (feature 038)
 WEB_DIR = "web"                                                         # the React UI (feature 039)
 APP_PATHS = ("app.py", "agent/", "tools/", "rag/", "ui/", "api/", "web/")   # the app: a change needs a Spec-PR line
 CODE_PATHS = APP_PATHS + ("tests/", "scripts/", "data/")       # a pull request that changes none of these is spec-only
@@ -71,10 +73,11 @@ def spec_ids(spec: Path) -> list[str]:
 
 
 def scanned_files(root: Path = ROOT) -> list[Path]:
-    """The Python tests under tests/, the Playwright tests of the Streamlit pages, and the React UI's component and
-    browser tests."""
+    """The Python tests under tests/, the Playwright tests of the Streamlit pages and of the React UI (the React suite),
+    and the React UI's component and browser tests."""
     web = root / WEB_DIR
     return (sorted((root / "tests").rglob("*.py")) + sorted((root / PLAYWRIGHT_DIR).rglob("*.ts"))
+            + sorted((root / REACT_SUITE_DIR).rglob("*.ts"))
             + sorted([*(web / "src").rglob("*.test.ts"), *(web / "src").rglob("*.test.tsx")])
             + sorted((web / "e2e").rglob("*.ts")))
 
