@@ -92,9 +92,10 @@ in the main checkout `C:\ai\CargoLint` is written.
 search, the label and the branch are the ones of c82a2ae and no label step runs.
 
 - [x] T004 [US2] In `tests/run-tests.sh`, add the section "test-and-heal.yml, heal_label input" with the static test
-  `heal-label-wiring` (contracts/platform.md §4, first row, without the place and the `if` of the label's creation,
-  which T007 adds), written like `healer-input-wiring`, and describe the new tests in the file's header comment.
-  It also pins that the check step's own text sets `LC_ALL=C` where it compares. Run it and see it fail (FR-005)
+  `heal-label-wiring` (contracts/platform.md §4, first row, without the place, the `if` and the token of the label
+  check, which T007 adds), written like `healer-input-wiring`, and describe the new tests in the file's header
+  comment. It also pins that the check step's own text sets `LC_ALL=C` where it compares. Run it and see it fail
+  (FR-005)
 - [x] T005 [US2] In `tests/run-tests.sh`, add the replays `heal-label-check`, `heal-label-default-search` and
   `heal-label-own-search` (contracts/platform.md §4): each takes the step's own `run` block from the workflow and
   runs it with a stand-in `gh` on the path, a script in the test's work folder that logs its arguments and answers
@@ -105,15 +106,18 @@ search, the label and the branch are the ones of c82a2ae and no label step runs.
   the two messages in "Look for an open auto-heal pull request"; the two expressions of "Open or update pull
   request" (contracts/platform.md §1 and §2). T004's and T005's tests pass; `healer-input-wiring` still passes
   (FR-001, FR-002, FR-003)
-- [x] T007 [US3] In `tests/run-tests.sh`, add the replay `heal-label-created` (contracts/platform.md §4), for
-  `auto-heal-react`: the label listed, not listed, the list failing, the creation failing. Add to
-  `heal-label-wiring` the place of the label's creation, right before the search, and its `if`, word for word. Add
-  to `heal-label-default-search` the part that shows that the default path runs no label step: for a caller
-  without the setting, for an empty value and for `auto-heal` written out, the creation step's `if` is false, and
-  the stand-in `gh` gets the one search and no `label` call. Run the three and see them fail (FR-005)
-- [x] T008 [US3] In `.github/workflows/test-and-heal.yml`, add the step "Create the heal label if it is missing"
-  right before the search, with its `if`: the search's condition and the label not being `auto-heal`
-  (contracts/platform.md §2). T007's tests pass (FR-004)
+- [ ] T007 [US3] In `tests/run-tests.sh`, add the replay `heal-label-exists` (contracts/platform.md §4), for
+  `auto-heal-react`: the label listed, listed with capitals, not listed, the list failing; and that after a failed
+  check no step that opens, updates or comments on a pull request runs. Add to `heal-label-wiring` the place of the
+  label check, right after "Check the platform checkout", its `if`, word for word, its `GH_TOKEN`, and that `gh label`
+  stands in no other `run` block. Add to `heal-label-default-search` the part that shows that the default path runs no
+  label step: for a caller without the setting, for an empty value and for `auto-heal` written out, the check's `if`
+  is false, and the stand-in `gh` gets the one search and no `label` call. Run the three and see them fail. In the
+  platform PR's first round this task tested a step that created the label; fix round 1, after the review of
+  2026-12-15, put the check in its place (FR-005)
+- [ ] T008 [US3] In `.github/workflows/test-and-heal.yml`, add the step "Check that the heal label exists" right after
+  "Check the platform checkout", with its `if`: the label not being `auto-heal` (contracts/platform.md §2). No step
+  creates a label. T007's tests pass (FR-004)
 - [x] T009 [P] [US2] In `tests/run-tests.sh`, add the static test `test-dir-wiring` for both workflows
   (contracts/platform.md §4). It passes on the unchanged workflows, since it pins what holds; see it fail once on a
   copy of a workflow with one job's `TEST_DIR` taken out (FR-007)
@@ -123,10 +127,12 @@ search, the label and the branch are the ones of c82a2ae and no label step runs.
   existing case keeps its marker and passes. Where the engines are installed, run `python3
   tests/engine-permissions/check.py claude <work folder>` and the same for `opencode`, and once more with another
   value in the engine's environment, which the stand-ins must then show (FR-007)
-- [x] T011 [P] [US2] The platform's documents (contracts/platform.md §6): `README.md` (the row for `heal_label`; the
-  two `test_dir` rows; "Pull request."; onboarding steps 4 and 7; the part "Two suites in one repository"; the new
-  tests in "Development"), `templates/caller-test-and-heal.yml` (the commented `heal_label` line; the comment on its
-  `test_dir` line) and `BACKLOG.md` (one ticked line) (FR-006, FR-008)
+- [ ] T011 [P] [US2] The platform's documents (contracts/platform.md §6): `README.md` (the row for `heal_label`; the
+  two `test_dir` rows; "Pull request."; the diagram of "How it works"; onboarding steps 4, 7 and 9; the part "Two
+  suites in one repository"; the new tests in "Development"), the header comment of
+  `.github/workflows/test-and-heal.yml`, `templates/caller-test-and-heal.yml` (the commented `heal_label` line; the
+  comment on its `test_dir` line) and `BACKLOG.md` (one ticked line). No text says that the heal job creates a label
+  (FR-006, FR-008)
 - [x] T012 [US2] Run `bash tests/run-tests.sh` whole. Check with `git diff origin/main -- tests` that no assertion
   of an existing test changed: additions, and the three changes to the stand-ins of T010. Commit, push and open the
   platform PR; its description says what the input does, that nothing changes without it, how it is tested, and
@@ -340,9 +346,9 @@ programs, and `npx playwright test --list` without `TEST_DIR` lists the Streamli
   React UI in CI (the two programs and why they are the offline API and the built React UI, the command, the ready
   address, Node 24, the two suites and the choice by `TEST_DIR`), "Browser tests" (the React suite and how to run it
   by hand), "Generating tests" (the React generate caller, and what an agent can explore on recorded answers),
-  "Reviewing the platform's pull requests" and "Labels" (`auto-heal-react`, created by the heal job), "Cost" (a
-  React run: free while green; the events that start an agent), "Updating the platform" (four callers),
-  "Traceability" (the React suite's folder) (FR-026, FR-045)
+  "Reviewing the platform's pull requests" and "Labels" (`auto-heal-react`, created by hand once before the key's
+  commit; the heal job checks it and creates none), "Cost" (a React run: free while green; the events that start an
+  agent), "Updating the platform" (four callers), "Traceability" (the React suite's folder) (FR-026, FR-045)
 - [ ] T042 [P] [US1] `README.md` (the paragraph on the QA platform: the React callers, their suite and check) and
   `CLAUDE.md` (the command of the React suite beside the browser-test commands). Check each file's line endings
   before the edit and keep them (FR-045)
@@ -403,13 +409,16 @@ spend.
   the React callers. Wait for the approval (FR-050, FR-052)
 - [ ] T049 [US5] In `tests/unit/test_qa_callers.py`, add the test that the React callers pass only the agents' key.
   Run it and see it fail (FR-044)
-- [ ] T050 [US5] The key's commit: the `secrets:` block with `DEEPSEEK_API_KEY` in
+- [ ] T050 [US5] Before this commit the coordinator creates the label `auto-heal-react` in CargoLint, once, with `gh
+  label create auto-heal-react --repo yorkzhangyong-bot/CargoLint` (the author's approval of 2026-12-15); this task
+  confirms with `gh label list --repo yorkzhangyong-bot/CargoLint` that it exists before the push, and T057 records it
+  in the feature PR's description. The key's commit: the `secrets:` block with `DEEPSEEK_API_KEY` in
   `.github/workflows/test-and-heal-react.yml` and `.github/workflows/generate-tests-react.yml`, with T049's test and
-  nothing else. Push, and watch both runs of this push and of every later push of the feature PR until the merge:
-  the Streamlit run as before, and now the React run too, with `watch_run <id> "qa-react / Triage"`. A failing
-  React test job is cancelled in the same way, and the author is asked; the heal proof keeps its own approval
-  (T051). After the merge the approved cost statement applies, except the fifth docs PR (T061). The React run is
-  green again and no agent ran (FR-025, FR-051, SC-007)
+  nothing else. Push, and watch both runs of this push and of every later push of the feature PR until the merge: the
+  Streamlit run as before, and now the React run too, with `watch_run <id> "qa-react / Triage"`. A failing React test
+  job is cancelled in the same way, and the author is asked; the heal proof keeps its own approval (T051). After the
+  merge the approved cost statement applies, except the fifth docs PR (T061). The React run is green again and no
+  agent ran (FR-025, FR-051, SC-007)
 
 ---
 
@@ -443,9 +452,8 @@ was, and a second one, labelled `auto-heal-react`, holds the repair.
   runs, then the healer and the pull-request writer; note each agent step's minutes and cancel at the cap. The
   proof holds when `gh pr list --base proof/038-heal --state open` shows the stand-in, with no new commit and no
   comment, and a second pull request labelled `auto-heal-react`, on a branch `auto-heal-react/<run_id>`, that
-  changes `tests/e2e-react/pages/GatePage.ts` only; and when the label `auto-heal-react` exists, created by the
-  job. Triage read the plant as a real bug: close the issue it opened, write the outcome down, and stop (FR-054,
-  SC-008)
+  changes `tests/e2e-react/pages/GatePage.ts` only, and when the heal job's label check passed. Triage read the plant
+  as a real bug: close the issue it opened, write the outcome down, and stop (FR-054, SC-008)
 - [ ] T054 [US3] Clean up: close the three pull requests of the proof unmerged and delete their branches
   (`proof/038-heal`, `proof/038-standin`, `auto-heal-react/<run_id>`); the label stays. Write down the run's
   number, the agents' minutes, the outcome and the run's own cost as the author reads it, next to the estimate
@@ -471,9 +479,9 @@ was, and a second one, labelled `auto-heal-react`, holds the repair.
   the clause it follows; each approval with its estimate, cap, run and cost, among them what the pushes ran under
   (T044: the author's answer of 2026-12-15 and the figure approved at T020), with whether a triage started in any
   push; the measured times; the two dry runs' results; the Linux run of T039, with what was installed in WSL and
-  where; what the pull request does not change; the choices of plan "The plan's questions". Tick the tasks, push,
-  mark the pull request ready, list every check again and hand it to the author (FR-046, FR-047, SC-006, SC-007,
-  SC-011)
+  where; the label `auto-heal-react`, created by the coordinator before T050, with its date; what the pull request
+  does not change; the choices of plan "The plan's questions". Tick the tasks, push, mark the pull request ready, list
+  every check again and hand it to the author (FR-046, FR-047, SC-006, SC-007, SC-011)
 
 ---
 

@@ -52,7 +52,8 @@ A run executes exactly one suite.
 | Base branch | the branch the failing run tested |
 | Branch | the open pull request's own, or `<label>/<run_id>` for a new one |
 | Reused when | it is open, has the caller's label and has the same base branch |
-| Label created by the heal job | only a label other than `auto-heal`, when the repository does not have it: `auto-heal-react` |
+| Who creates the label | the caller, by hand, before the first heal run: `auto-heal` as the platform's README says, `auto-heal-react` by the coordinator before the key's commit (T050); the heal job creates none |
+| Checked by the heal job | only a label other than `auto-heal`, early, right after the platform's checkout, before anything is installed and before any agent runs: when the repository does not have it, or its labels cannot be read, the job fails with an `::error::` message and opens no pull request |
 
 ## 4. The React callers' two states
 
@@ -90,7 +91,7 @@ started in any push; a run in which one started is recorded like any paid run.
 | Order | Pull request | Repository, branch | Holds | Needs first |
 |---|---|---|---|---|
 | 1 | spec PR | CargoLint, `038-qa-platform-react-ui` | `specs/038-qa-platform-react-ui/` only | nothing |
-| 2 | platform PR | agentic-qa-platform, `feat/heal-label` | `heal_label`, the creation of a label of the caller's own, `TEST_DIR` documented, their tests | the spec PR's number, for its description |
+| 2 | platform PR | agentic-qa-platform, `feat/heal-label` | `heal_label`, the check that a label of the caller's own exists, `TEST_DIR` documented, their tests | the spec PR's number, for its description |
 | 3 | pin PR | CargoLint, `pin-qa-platform` | the new pin, the bytecode switch and the scratch paths of the Streamlit callers, their tests, the document | the platform PR merged; the author's one approval for its pushes, each up to one triage run's worst case |
 | 4 | feature PR | CargoLint, `038-qa-platform-react-ui` | the React callers and suite, the root setup, the traceability script, the guard, the documents | the pin PR merged and taken into the branch; for its pushes no gate: the author's answer of 2026-12-15 and the figure approved for the pin PR's pushes, cited |
 | 5 | documents PR | CargoLint, a branch without a feature label | `docs/backlog.md` only: the generate proof's result and its own cost next to the estimate; item 38 marked done and noted in item 33's stage-2 paragraph when the proof succeeded | the feature PR merged; the generate proof run on `main` |

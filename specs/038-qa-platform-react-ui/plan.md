@@ -14,11 +14,13 @@ answers of the same day after the spec's first review (one approval for all push
 figure for those of the feature PR, each push watched; the generate proof estimated at the agents' limits; no label
 step on the default path; the stand-in pull request with `[skip ci]`; the documents PR) and three more on the fix
 round's readings (no gate of its own for the feature PR's pushes; the React run watched from the key's commit
-until the merge; user-level installs in WSL for the Linux run). The facts behind each decision are in
-[research.md](research.md); the exact settings in [contracts/platform.md](contracts/platform.md),
-[contracts/callers.md](contracts/callers.md) and [contracts/suites.md](contracts/suites.md); the configuration as a
-table in [data-model.md](data-model.md); the commands in [quickstart.md](quickstart.md); the generate proof's input
-in [proof/generate-spec.md](proof/generate-spec.md).
+until the merge; user-level installs in WSL for the Linux run). After the platform PR's first review the author
+dropped the label's creation (2026-12-15): a caller creates a label of its own, and the heal job checks that it
+exists. The facts behind each decision are in [research.md](research.md); the exact settings in
+[contracts/platform.md](contracts/platform.md), [contracts/callers.md](contracts/callers.md) and
+[contracts/suites.md](contracts/suites.md); the configuration as a table in [data-model.md](data-model.md); the
+commands in [quickstart.md](quickstart.md); the generate proof's input in
+[proof/generate-spec.md](proof/generate-spec.md).
 
 ## Summary
 
@@ -28,11 +30,13 @@ documents PR, records the generate proof's result afterwards. None changes the a
 
 - **The platform PR** (`yorkzhangyong-bot/agentic-qa-platform`, spec FR-001 to FR-008). `test-and-heal.yml` gets one
   optional input, `heal_label`, default `auto-heal`: the heal job searches for that label, sets it, starts its
-  branch name with it, and, for a label other than the default, creates it when the repository has none. Left out,
-  every value is the one of c82a2ae and no label step runs. `TEST_DIR`, which the workflows already give every test
-  run and agent step, becomes a documented value. Tests first, in the platform's own suite: static checks of the
-  workflow, replays of the steps with a stand-in `gh`, and four cases per engine that show `TEST_DIR` in a test run
-  an agent starts ([contracts/platform.md](contracts/platform.md)).
+  branch name with it, and, for a label other than the default, checks early, right after the platform's checkout,
+  before anything is installed and before any agent runs, that the repository has it, failing with an `::error::`
+  message and opening no pull request when it does not or when its labels cannot be read; the caller creates its
+  label. Left out, every value is the one of c82a2ae and no label step runs. `TEST_DIR`, which the workflows already
+  give every test run and agent step, becomes a documented value. Tests first, in the platform's own suite: static
+  checks of the workflow, replays of the steps with a stand-in `gh`, and four cases per engine that show `TEST_DIR` in
+  a test run an agent starts ([contracts/platform.md](contracts/platform.md)).
 - **The pin PR** (CargoLint, branch `pin-qa-platform`, spec FR-010 to FR-016). Both Streamlit callers name the
   commit that merged the platform PR, set `PYTHONDONTWRITEBYTECODE=1` in their command and name
   `store/, data/taric.jsonl` as scratch paths; nothing else in them changes but the comments beside these. Tests
@@ -142,14 +146,14 @@ Repository `yorkzhangyong-bot/agentic-qa-platform`, a branch `feat/heal-label` f
 - **Order inside it**, tests before the lines they test, as tasks.md has it: the static test `heal-label-wiring` and
   the replays `heal-label-check`, `heal-label-default-search` and `heal-label-own-search` first, seen failing; then
   the workflow's input, the check step, the heal job's value, the search and the two expressions of the
-  pull-request step. Then the replay `heal-label-created`, the creation step's place and `if` in the wiring test and
-  the "no label step" part of the default path's replay, seen failing; then the creation step. Then
-  `test-dir-wiring`, which pins what holds and is seen to fail on a copy of a workflow with one job's `TEST_DIR`
-  taken out, and the engine cases with the three changes to the stand-ins. Then the README, the template and the
-  backlog.
-- **The default path runs no label step** (the author's answer of 2026-12-15): the creation step's `if` adds the
-  condition that the label is not `auto-heal`, and the replay of the default path shows that the stand-in `gh` gets
-  the one search and no `label` call.
+  pull-request step. Then the replay `heal-label-exists`, the label check's place, `if` and token in the wiring test
+  and the "no label step" part of the default path's replay, seen failing; then the label check. The first round had a
+  step that created the label here; fix round 1 replaced it, tests first, after the review of 2026-12-15. Then
+  `test-dir-wiring`, which pins what holds and is seen to fail on a copy of a workflow with one job's `TEST_DIR` taken
+  out, and the engine cases with the three changes to the stand-ins. Then the README, the template and the backlog.
+- **The default path runs no label step** (the author's answer of 2026-12-15): the label check's `if` is the condition
+  that the label is not `auto-heal`, and the replay of the default path shows that the stand-in `gh` gets the one
+  search and no `label` call.
 - **Its own CI** is the judge of the engine cases: it installs Claude Code 2.1.283 and OpenCode 1.19.5 on Linux and
   runs them on a fake model. The local check holds so far; the platform's CI, on Linux with the engine versions the
   workflows install, decides. If a case fails there, the work stops and the author is asked (the fallback of answer
@@ -377,8 +381,8 @@ specs/038-qa-platform-react-ui/
 
 ```text
 # yorkzhangyong-bot/agentic-qa-platform (the platform PR)
-.github/workflows/test-and-heal.yml        # the input heal_label; the check step; the heal job's value, search, label
-                                           # creation and pull-request step
+.github/workflows/test-and-heal.yml        # the input heal_label; the check step; the heal job's value, label check,
+                                           # search and pull-request step
 tests/run-tests.sh                         # heal-label-wiring, the four replays, test-dir-wiring
 tests/engine-permissions/check.py          # TEST_DIR in the engine's environment; four cases per engine
 tests/playwright-healer/fake_mcp.py        # the stand-in server reports TEST_DIR
@@ -507,6 +511,13 @@ until the merge a failing React test job is cancelled too, and the heal proof ke
 merge the approved cost statement applies, except the fifth docs PR (T061), whose two runs are both watched; and
 the Linux run of the start command may install software in WSL, at user level only: Node 24 through nvm or fnm,
 `uv` into `~/.local/bin`, and `pipx` with `uv tool install pipx`.
+
+**Decided by the author after the platform PR's first review** (2026-12-15; spec, Clarifications): the heal job
+creates no label, because GitHub refuses that to a token without `issues: write`; a caller with a label of its own
+creates it first; for a label other than `auto-heal` the heal job checks, early, right after the platform's checkout,
+before anything is installed and before any agent runs, that the repository has it, and fails with an `::error::`
+message, opening no pull request, when it does not or when the labels cannot be read; and the coordinator creates
+`auto-heal-react` in CargoLint once, before the key's commit.
 
 **Decided by the author, not by this plan** (2026-12-14): the back end, the side-by-side callers, the build and the
 preview, the pin's own pull request, the bytecode switch and the scratch paths (the four decisions); the label, the

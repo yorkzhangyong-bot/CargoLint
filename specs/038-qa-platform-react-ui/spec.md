@@ -125,7 +125,8 @@ allows: the author's rule is that every open point goes to the author and none i
   unchanged and is pinned by a test. The heal job creates the label when the repository does not have it, which the
   same test covers. The label may hold only lowercase letters, digits and hyphens, since it becomes the start of a
   branch name. On 2026-12-15 the author narrowed the creation to a label other than `auto-heal` (below), so that the
-  default path runs no label step.
+  default path runs no label step. After the platform pull request's first review, the same day, the author dropped
+  the creation (below): a caller creates its own label, and the heal job checks that the repository has it.
 - Q: How does a run execute its own caller's tests, when the platform always runs the root Playwright setup? → A: The
   root setup chooses by `TEST_DIR` (option B), and the platform's pull request documents `TEST_DIR` and pins it with
   a test, provided that `TEST_DIR` is also set in the test runs the agents start themselves, while they explore and
@@ -178,7 +179,8 @@ allows: the author's rule is that every open point goes to the author and none i
   pull request; the pin pull request comes from a branch without a feature label and still carries the Spec-PR line;
   the React suite runs with one worker. The seventh is replaced: the heal job creates `auto-heal-react` when it is
   missing, and the author adds `browser-tests-react` to the required checks themselves, after the key's commit and a
-  green run.
+  green run. Its first half changed on 2026-12-15 (below): the heal job creates no label, and the coordinator creates
+  `auto-heal-react` once, by hand.
 
 ### Session 2026-12-15
 
@@ -222,7 +224,9 @@ the other 25 were corrected as the review directed.
 - Q: The heal job creates a missing label. Does a caller that does not use `heal_label` then behave exactly as
   before? → A: Yes, because the step that creates the label runs only when `heal_label` is set to something other
   than `auto-heal`. Callers without the setting behave exactly as today. `auto-heal-react` is still created when it
-  is missing. The platform's test of the default path also shows that the default path runs no label step.
+  is missing. The platform's test of the default path also shows that the default path runs no label step. After the
+  platform pull request's first review the creation was dropped (below); the rule holds for the label check that
+  replaced it.
 - Q: The generate proof's result is known only after the feature pull request has merged. Where does it go? → A:
   Into a fifth pull request, the documents pull request, which option A of question 8 already named ("its result
   goes into backlog item 38 in a small docs pull request"): in CargoLint, from a branch without a feature label,
@@ -255,6 +259,24 @@ request.
 - Q: After the merge the cost statement applies, and the documents pull request comes after the merge. Is its React
   run still watched? → A: Yes. In the author's words: "T061 wins for the docs PR: both its runs are watched and any
   starting triage is cancelled. Add "except the fifth docs PR (T061)" to FR-051's last sentence."
+
+The platform pull request's first review (2026-12-15) found that GitHub has refused, since about April 2025, to create
+a label for a token without `issues: write`, although its documentation still names `pull-requests: write` as enough.
+The heal job's token has `contents: write` and `pull-requests: write` only. So the job could not create
+`auto-heal-react`, and its pull-request step would open the pull request and then fail to add the missing label, on
+every run. The question went to the author through the coordinator, and the author answered the same day:
+
+- Q: How does a heal label of the caller's own come to exist, when the heal job may not create it? → A: The caller
+  creates it, and the heal job checks it. In the author's words: "Drop the platform's label-creation step. The input
+  description and README say a caller with its own heal_label creates it first. The heal job checks the label exists
+  before opening the PR and fails with a clear message if not (no unlabelled PR). I approve the coordinator running
+  `gh label create auto-heal-react` on CargoLint once, before the key commit." On the three points this left open, in
+  the author's words: "The label-exists check runs only for a heal_label other than auto-heal; default callers see
+  c82a2ae's steps unchanged."; "If the labels can't be read: clear ::error:: message, the job fails, no PR opened.";
+  and "Run the label-exists check early, right after the checkouts and 'Check the platform checkout', before any
+  install or agent." The author approved the wording "provided FR-004 says: the caller creates its own heal_label; the
+  check runs only for a non-default heal_label, early, before any install or agent; a missing or unreadable label
+  fails the job with a clear ::error:: and opens no PR."
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -299,8 +321,8 @@ two programs, the suite runs, and the check `browser-tests-react` is green with 
 ### User Story 2 - Nothing changes for the callers that exist (Priority: P1)
 
 The platform gains one setting and documents one value it already passes. Kestrel, the benchmark and CargoLint's
-Streamlit callers do not use the setting and see no difference: the one new step of the heal job, which creates a
-missing label, runs only for a caller that set a label of its own. CargoLint then moves its pin to the new platform
+Streamlit callers do not use the setting and see no difference: the one new step of the heal job, which checks that
+the label exists, runs only for a caller that set a label of its own. CargoLint then moves its pin to the new platform
 commit in a pull request of its own, and its Streamlit callers get the two settings the newer platform needs.
 
 **Why this priority**: three other repositories run the platform at `@main`, and CargoLint's Streamlit pages are the
@@ -316,9 +338,10 @@ and the bytecode switch, with their comments.
 1. **Given** a caller that does not set the new setting, **When** its heal job looks for an open heal pull request
    and opens or updates one, **Then** the label, the search, the branch name, the title and the comment are what they
    were at c82a2ae, and the job reads and creates no label.
-2. **Given** a caller that set a heal label of its own, which the repository does not have yet, **When** its heal job
-   is about to look for its pull request, **Then** the label is created first; where the label exists, nothing is
-   created.
+2. **Given** a caller that set a heal label of its own, which the repository does not have, **When** its heal job
+   starts, **Then** the job fails early, right after the platform's checkout, before anything is installed and before
+   any agent runs, with an `::error::` message that names the label and says how to create it, and opens and updates
+   no pull request; where the label exists, the job goes on. The job creates no label.
 3. **Given** the platform's pull request has merged, **When** CargoLint's pin pull request is opened, **Then** both
    Streamlit callers name the new commit by its full SHA with its date, and nothing else in them differs from `main`
    but the scratch paths and `PYTHONDONTWRITEBYTECODE=1`, with their comments.
@@ -340,9 +363,9 @@ never lands in the Streamlit one.
 **Why this priority**: without it the two suites' repairs mix in one pull request, and a reviewer can no longer tell
 which run produced which change. It needs the caller of User Story 1 first.
 
-**Independent Test**: with an open pull request labelled `auto-heal` for a branch, a React heal for the same branch
-opens a second pull request labelled `auto-heal-react` and leaves the first untouched; a second React heal updates
-the React one.
+**Independent Test**: with the label `auto-heal-react` created in the repository beforehand and an open pull request
+labelled `auto-heal` for a branch, a React heal for the same branch opens a second pull request labelled
+`auto-heal-react` and leaves the first untouched; a second React heal updates the React one.
 
 **Acceptance Scenarios**:
 
@@ -477,9 +500,12 @@ passes on the author's machine and in the React test-and-heal run.
   listed.
 - **No test folder named, or another one.** Run from a developer's machine with no `TEST_DIR`, or with any value but
   the React suite's folder, the root Playwright setup runs the Streamlit suite, as today.
-- **A heal label the repository does not have.** For a label of the caller's own, the heal job creates it before it
-  looks for its pull request; a label it cannot create is a warning, and the pull request step goes on. With the
-  default label no label step runs, as today.
+- **A heal label the repository does not have.** For a label of the caller's own, the heal job checks that the
+  repository has it, early, right after the platform's checkout, before anything is installed and before any agent
+  runs. When it does not, or when the labels cannot be read, the job fails at that check with an `::error::` message
+  that names the label and says how to create it, so no pull request is opened without its label. The job creates no
+  label: GitHub refuses that to a token without `issues: write`, which the heal job does not have. With the default
+  label no label step runs, as today.
 - **Two runs for one branch.** The platform queues runs per caller workflow and branch. The React and the Streamlit
   callers have different workflow names, so they do not wait for each other.
 - **A pull request the platform opened.** GitHub starts no workflow for it, so neither check runs on a heal or
@@ -523,15 +549,20 @@ is spec PR, platform PR, pin PR, feature PR, documents PR.
 - **FR-003** (platform PR): The label MAY hold only lowercase letters, digits and hyphens, since it becomes the start
   of a branch name: 1 to 50 characters, the first not a hyphen. An empty value counts as left out. Any other value
   MUST stop the run before a test runs, with a message that names the setting.
-- **FR-004** (platform PR): When the caller set a label other than `auto-heal`, the heal job MUST create that label
-  when the repository does not have it, before it looks for its pull request; where the label exists, it MUST create
-  nothing. With the default label, also when a caller wrote `auto-heal` out or left the setting empty, the job MUST
-  run no label step: it reads and creates no label, as at c82a2ae.
+- **FR-004** (platform PR): The heal job MUST create no label. A caller that sets a label other than `auto-heal`
+  creates it in its repository before its first heal run, and for such a label the heal job MUST check, early, right
+  after the platform's checkout, before anything is installed and before any agent runs, that the repository has it.
+  When the repository does not have the label, or its labels cannot be read, the job MUST fail there, with an
+  `::error::` message that names the label and says how to create it, and MUST open and update no pull request. With
+  the default label, also when a caller wrote `auto-heal` out or left the setting empty, the job MUST run no label
+  step: it reads no label, as at c82a2ae.
 - **FR-005** (platform PR): The platform's test suite (`tests/run-tests.sh`) MUST prove FR-001 to FR-004: that the
   setting defaults to `auto-heal`; that with the default the search, the label and the branch are the ones of
   c82a2ae and no label step runs; that with another label the search asks for that label only, so a pull request
-  labelled `auto-heal` is not found, and the other way round, and a missing label is created while an existing one
-  is left alone; and that an invalid label stops the run before the tests.
+  labelled `auto-heal` is not found, and the other way round; that with another label the label check passes when the
+  repository has the label and fails with its `::error::` message when the repository does not have it or its labels
+  cannot be read, and that after a failed check no step that opens, updates or comments on a pull request runs; and
+  that an invalid label stops the run before the tests.
 - **FR-006** (platform PR): Every test run the two workflows start and every agent step MUST get the caller's test
   folder as `TEST_DIR` (the framework's default folder when the caller names none), as they do at c82a2ae, and the
   platform's README MUST say so, so that a consumer's test setup may choose its tests by it.
@@ -539,11 +570,12 @@ is spec PR, platform PR, pin PR, feature PR, documents PR.
   or agents sets `TEST_DIR` for all its steps; and on both engines, driven by a fake model, a test run that an agent
   starts sees the same value, through the shell tool for the platform's own agents and through Playwright's test
   server for Playwright's own healer, planner and generator.
-- **FR-008** (platform PR): The platform's README (the workflow reference, the paragraph on the heal pull request,
-  the onboarding steps on labels and on the values the workflows export) and the caller template MUST describe the
-  setting and `TEST_DIR`. `generate-tests.yml`, the other jobs of `test-and-heal.yml`, the scripts, the agents and
-  the settings MUST NOT change in behaviour, no assertion of the platform's existing tests changes, and the
-  platform's CI MUST pass.
+- **FR-008** (platform PR): The input's description, the platform's README (the workflow reference, the paragraph on
+  the heal pull request, the onboarding steps on labels and on the values the workflows export) and the caller
+  template MUST describe the setting, that a caller creates a label of its own in its repository before the first heal
+  run, and `TEST_DIR`. `generate-tests.yml`, the other jobs of `test-and-heal.yml`, the scripts, the agents and the
+  settings MUST NOT change in behaviour, no assertion of the platform's existing tests changes, and the platform's CI
+  MUST pass.
 
 **CargoLint: the pin and the Streamlit callers (pin PR)**
 
@@ -803,8 +835,9 @@ is spec PR, platform PR, pin PR, feature PR, documents PR.
   brought up to date in the feature pull request, with the heal proof's result. The generate proof's result, and
   the mark "done" when that proof succeeded, follow in the documents pull request.
 - **The required checks are the author's.** The author adds `browser-tests-react` to the required checks of `main`
-  themselves, after the key's commit and a green run; the documents say when. The React caller's heal label needs no
-  setting up: the heal job creates `auto-heal-react` when it is missing.
+  themselves, after the key's commit and a green run; the documents say when. The React caller's heal label is created
+  by hand, once: the coordinator creates `auto-heal-react` in CargoLint before the key's commit (T050), as the author
+  approved on 2026-12-15. The heal job creates no label.
 - **GitHub's rules stand.** A workflow can be started by hand only once it is on `main`, and a pull request the
   platform opens starts no workflow.
 - **A consumer's own variables.** The platform lets a consumer's `APP_ENV` set variables for the workflow's own test
