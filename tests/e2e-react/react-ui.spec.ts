@@ -105,10 +105,13 @@ test.describe('Check shipment (US1)', () => {
     const order = await page.getByTestId('line-row').evaluateAll((rows) =>
       rows.map((line) => [line.getAttribute('data-line-no'), line.getAttribute('data-route')]),
     );
+    // data-route is the API's route (feature 039's contracts/ui.md §3.2, Table: "Each row carries data-line-no and
+    // data-route (API)"), which is store.effective_route(line) (feature 035's contracts/api.md §5): ask_shipper,
+    // review or auto_accept; line 10 has the route auto_accept and stands among the review lines by its status
     expect(order).toEqual([
-      ['1', 'ask'], ['4', 'ask'], ['7', 'ask'], ['9', 'ask'],
-      ['2', 'review'], ['5', 'review'], ['6', 'review'], ['8', 'review'], ['10', 'review'], ['11', 'review'], ['12', 'review'],
-      ['3', 'ready'],
+      ['1', 'ask_shipper'], ['4', 'ask_shipper'], ['7', 'ask_shipper'], ['9', 'ask_shipper'],
+      ['2', 'review'], ['5', 'review'], ['6', 'review'], ['8', 'review'], ['10', 'auto_accept'], ['11', 'review'], ['12', 'review'],
+      ['3', 'auto_accept'],
     ]);
   });
 
@@ -118,13 +121,26 @@ test.describe('Check shipment (US1)', () => {
     await check.goto();
     await check.tabUpload.click();
     await check.loadSampleButton.click();
+    const started = page.waitForResponse(
+      (response) => response.url().endsWith('/api/session/checks/sample') && response.request().method() === 'POST',
+    );
     await check.checkAllButton.click();
+    const { job_id: job } = await (await started).json();
     await expect(check.progress).toContainText(/ s/, { timeout: 10_000 });
     await expect(check.downloadCsv).toBeDisabled();
     await expect(check.acceptAll).toHaveCount(0);
     await expect(page.getByTestId('download-reason')).toHaveText('Wait for the running check');
-    // each finished step appears within two seconds of the previous one
+    // each finished step appears within two seconds of finishing (feature 039's SC-007: "During a check, a finished
+    // step shows on screen within two seconds"): the two seconds run from the moment the API's job lists the step
+    // among its steps (feature 035's contracts/api.md §4), not from the step before it, whose own 1.5 s they would
+    // otherwise include
     for (const finished of [1, 2, 3]) {
+      await expect
+        .poll(async () => ((await (await apiGet(page, `/session/jobs/${job}`)).json()).steps ?? []).length, {
+          intervals: [50],
+          timeout: 10_000,
+        })
+        .toBeGreaterThanOrEqual(finished);
       await expect(page.getByTestId('progress-step')).toHaveCount(finished, { timeout: 2_000 });
     }
     const checking = page.locator('[data-testid="line-row"]').filter({ has: page.locator('[data-look="checking"]') }).first();
@@ -160,10 +176,13 @@ test.describe('Check shipment (US1)', () => {
     await check.checkSample();
     await expect(page.getByTestId('line-row')).toHaveCount(12, { timeout: 60_000 });
     await check.tabUpload.click();
+    // a packing list of the two descriptions: the parser takes a row as the header only when at least two known
+    // column names match (feature 001's contracts/tools.md §1.1), and the API's check of an uploaded file reads it
+    // with that parser (feature 035's contracts/api.md §3), so the file names a quantity beside the description
     await check.uploadInput.setInputFiles({
       name: 'other.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('description\nCeramic coffee mugs\nWooden chopsticks\n'),
+      buffer: Buffer.from('description,quantity\nCeramic coffee mugs,10\nWooden chopsticks,20\n'),
     });
     await check.checkAllButton.click();
     await expect(page.getByTestId('replace-confirm')).toBeVisible();
@@ -261,12 +280,16 @@ test.describe('Check shipment (US1)', () => {
   test('13. shows the origin picker beside the check button in both tabs [FR-009]', async ({ page }) => {
     const check = new CheckShipmentPage(page);
     await check.goto();
-    await expect(page.getByRole('combobox', { name: 'Origin' }).first()).toHaveValue('CN');
-    await expect(check.snapshotCaption).toHaveText(/^TARIC snapshot \d{4}-\d{2}-\d{2} · EBTI rulings/);
+    // each code shows as "{code} · {English name}" (feature 039's contracts/ui.md §3.1, Origin picker)
+    await expect(page.getByRole('combobox', { name: 'Origin' }).first()).toHaveValue('CN · China');
+    // each tab has its own picker and caption, and only the open tab's shows
+    await expect(check.snapshotCaption.filter({ visible: true })).toHaveText(/^TARIC snapshot \d{4}-\d{2}-\d{2} · EBTI rulings/);
     for (const width of [1440, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       for (const [tab, button] of [['tab-goods', 'check-lines'], ['tab-upload', 'check-all']] as const) {
         await page.getByTestId(tab).click();
+        // the places are measured once the tab's panel shows: a button in a hidden panel has no box
+        await expect(page.getByTestId(button)).toBeVisible();
         const place = await page.evaluate((id) => {
           const visible = (el: Element) => el.getClientRects().length > 0;
           const picker = [...document.querySelectorAll('[data-testid="origin-picker"]')].find(visible)!.getBoundingClientRect();
@@ -303,8 +326,11 @@ test.describe('The line panel (US2)', () => {
     await expect(panel.head.getByTestId('status-chip')).toHaveText('Review');
     await expect(panel.description).toContainText('LED');
     await expect(panel.levelBoxes).toHaveCount(5);
+    // the label is matched whole: "Subheading" holds "heading"
     for (const label of ['Chapter', 'Heading', 'Subheading', 'EU CN', 'TARIC']) {
-      await expect(page.locator('[data-testid="level-box"]').filter({ hasText: label })).toHaveCount(1);
+      await expect(
+        page.locator('[data-testid="level-box"]').filter({ has: page.getByText(label, { exact: true }) }),
+      ).toHaveCount(1);
     }
     expect(await panel.decidedLevels()).toEqual(['false', 'false', 'false', 'false', 'false']);
     await expect(page.getByText(LEGEND)).toBeVisible();
@@ -320,13 +346,14 @@ test.describe('The line panel (US2)', () => {
   test('16. shows solid and dashed levels and copies the code digits [FR-017]', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const check = new CheckShipmentPage(page);
+    // openLine only clicks the row, so the level boxes are read until the opened line's panel shows them
     const ready = await check.openLine(3);
-    expect(await ready.decidedLevels()).toEqual(['true', 'true', 'true', 'true', 'true']);
+    await expect.poll(() => ready.decidedLevels()).toEqual(['true', 'true', 'true', 'true', 'true']);
     await expect(ready.copyCode).toHaveText('Copy 9617 00 00 00');
     await ready.copyCode.click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('9617000000');
     const review = await check.openLine(2);
-    expect(await review.decidedLevels()).toEqual(['false', 'false', 'false', 'false', 'false']);
+    await expect.poll(() => review.decidedLevels()).toEqual(['false', 'false', 'false', 'false', 'false']);
   });
 
   test('18. accepts a typed HS-6 and sends the code in the field [FR-020] [FR-023]', async ({ page }) => {
@@ -448,12 +475,17 @@ test.describe('The line panel (US2)', () => {
   test('29. shows a failed Accept\'s sentence and re-reads the line [FR-037]', async ({ page }) => {
     const check = new CheckShipmentPage(page);
     const panel = await check.openLine(3);
-    await page.route('**/api/session/lines/3/decision', (route) => route.abort('failed'));
+    // line 3 is ready, and "Accept" on a ready line sends the plain acceptance (feature 039's contracts/ui.md §4,
+    // "Accept" sends what the API names: accept_ready), POST /session/lines/{n}/accept (feature 035's
+    // contracts/api.md §7)
+    await page.route('**/api/session/lines/3/accept', (route) => route.abort('failed'));
     await panel.accept.click();
-    await expect(page.getByTestId('request-failed')).toHaveText('The request failed: no answer came back.');
+    // an action's failed request shows its sentence at its control, by itself, in the place of "Not confirmed"
+    // (feature 039's contracts/ui.md §4, Foot; §2, A request that failed: request-failed is the box of a read)
+    await expect(page.getByTestId('not-confirmed')).toHaveText('The request failed: no answer came back.');
     // the front end re-reads the line, so no control is left looking successful
     await expect(row(page, 3).getByTestId('status-chip')).not.toHaveText('Accepted');
-    await page.unroute('**/api/session/lines/3/decision');
+    await page.unroute('**/api/session/lines/3/accept');
   });
 });
 
@@ -533,7 +565,9 @@ test.describe('Edits, replies and deletion (US3)', () => {
     });
     await panel.recheck.click();
     await expect(panel.recheckError).toHaveText('Write the goods description first.');
-    expect(sent).toBe(0);
+    // the front end sends the field's text and shows the API's refusal at the field (feature 039's FR-026): the
+    // refusal is the API's, so one request goes
+    expect(sent).toBe(1);
     await expect(row(page, 2).getByTestId('status-chip')).toHaveText('Review');
   });
 
@@ -827,7 +861,9 @@ test.describe('Guard, session and hostile text (US6)', () => {
     const before = await sessionRef(page);
     await deleteSession(before!);
     await row(page, 2).getByRole('button').first().click();
-    await expect(page.getByTestId('session-lost')).toHaveText(
+    // the notice holds its sentence and the "Dismiss" button (feature 039's contracts/ui.md §2, Session lost), so the
+    // sentence is read from the notice's text, not from the button's label
+    await expect(page.getByTestId('session-lost').getByText(/^The session was lost/)).toHaveText(
       'The session was lost because the API was restarted. The earlier shipment is gone; this is a new session.',
     );
     await expect(page.getByTestId('empty-state')).toBeVisible();
@@ -905,7 +941,11 @@ test.describe('Guard, session and hostile text (US6)', () => {
     const check = new CheckShipmentPage(page);
     const panel = await check.openLine(3);
     await panel.copyCode.click();
-    await expect(page.getByTestId('copy-failed')).toHaveText('Copying failed. Select the text and copy it by hand.');
+    // the sentence (feature 039's contracts/ui.md §2, Short messages) and, to select by hand, the digits that the copy
+    // button puts on the clipboard (feature 039's FR-017)
+    await expect(page.getByTestId('copy-failed')).toHaveText(
+      'Copying failed. Select the text and copy it by hand. 9617000000',
+    );
     await expect(panel.copyCode).toBeVisible();
   });
 
@@ -936,8 +976,18 @@ test.describe('Guard, session and hostile text (US6)', () => {
       await expect(page.getByTestId('detail-panel')).toBeVisible();
       const origin = check.linesTable.locator('th').last();
       await expect(origin).toHaveText('Origin');
-      await expect.poll(() => origin.evaluate((th) => th.scrollWidth - th.clientWidth), { message: `Origin at ${width} px` })
-        .toBeLessThanOrEqual(0);
+      if (width === 1024) {
+        // with the panel open, the "Origin" header ends in "…" in a window narrower than about 1120 px (feature 039's
+        // contracts/ui.md §6, the author's answer of 2026-12-12)
+        await expect
+          .poll(() => origin.evaluate((th) => th.scrollWidth > th.clientWidth && getComputedStyle(th).textOverflow), {
+            message: `Origin at ${width} px`,
+          })
+          .toBe('ellipsis');
+      } else {
+        await expect.poll(() => origin.evaluate((th) => th.scrollWidth - th.clientWidth), { message: `Origin at ${width} px` })
+          .toBeLessThanOrEqual(0);
+      }
     }
   });
 });

@@ -192,7 +192,7 @@ pin, the scratch paths and the bytecode switch, with their comments, and nothing
   request names the rule: the Streamlit run of each push is watched and cancelled as soon as its test job has
   failed, and past the cap the author is asked again. Wait. No push of this branch before the answer (FR-014,
   FR-050)
-- [ ] T021 [US2] Commit, push and open the pin PR. Its description: `Spec-PR: #n`; the three settings; the list of
+- [x] T021 [US2] Commit, push and open the pin PR. Its description: `Spec-PR: #n`; the three settings; the list of
   T019; the dry run's result of T017; the approval of T020. Watch the Streamlit run of this push from its start
   with `watch_run <id> "qa / Triage"` (quickstart.md §5). The test job ends green also when a test failed; the
   sign of a failed test is the job "qa / Triage" queued or in progress instead of skipped. Skipped, and the run
@@ -201,7 +201,7 @@ pin, the scratch paths and the bytecode switch, with their comments, and nothing
   before any further paid step, and report what the triage agent did if it had started. Every further push of the
   pin PR, after a review for example, is watched in the same way under the approval of T020 (FR-014, FR-047,
   SC-003)
-- [ ] T022 [US2] Wait for the author's merge of the pin PR
+- [x] T022 [US2] Wait for the author's merge of the pin PR
 
 **Checkpoint**: `main` of CargoLint runs the Streamlit suite on the new platform; a later heal or generate job of a
 Streamlit caller passes the workspace check.
@@ -213,16 +213,16 @@ Streamlit caller passes the workspace check.
 **Purpose**: the new pin on the feature branch, the traceability script and the guard on the test routes. From here
 to Phase 10 every path is a path of CargoLint, on the feature branch.
 
-- [ ] T023 Take `public/main`, with the pin PR, into the branch `038-qa-platform-react-ui`. Run the offline suite:
+- [x] T023 Take `public/main`, with the pin PR, into the branch `038-qa-platform-react-ui`. Run the offline suite:
   `tests/unit/test_qa_callers.py` passes there (FR-020)
-- [ ] T024 [P] [US4] In `tests/unit/test_check_traceability.py`, add one function, with a made-up feature label, for
+- [x] T024 [P] [US4] In `tests/unit/test_check_traceability.py`, add one function, with a made-up feature label, for
   the React suite's folder (contracts/suites.md §4): two `.ts` files under `tests/e2e-react/` of a temporary folder
   are scanned, a `README.md` beside them is not, and a bare id under the marker is traced. Run it and see it fail.
   No existing function of the file changes (FR-036)
-- [ ] T025 [US4] In `scripts/check_traceability.py`: a constant for `tests/e2e-react`, its `*.ts` files in
+- [x] T025 [US4] In `scripts/check_traceability.py`: a constant for `tests/e2e-react`, its `*.ts` files in
   `scanned_files`, and the folder in the module's description. T024's function passes; the file's other tests and
   `tests/web/test_web_static.py` pass unchanged (FR-036)
-- [ ] T026 [P] [US1] Write `tests/api/test_test_routes.py` (new, `FEATURE = "038"`, offline) with the three tests of
+- [x] T026 [P] [US1] Write `tests/api/test_test_routes.py` (new, `FEATURE = "038"`, offline) with the three tests of
   contracts/suites.md §5: no path of the product application starts with `/__test__`, and each of the three routes
   is answered 404 there; nothing under `api/` imports from `tests`, with the scanner of
   `tests/api/test_guardrails.py`, and a planted package that does import from `tests` is refused; the offline API's
@@ -241,7 +241,7 @@ one checked (contracts/suites.md §1 to §3; research R-06, R-10)
 **Independent Test**: `TEST_DIR=tests/e2e-react npx playwright test` passes on the author's machine against the two
 programs, and `npx playwright test --list` without `TEST_DIR` lists the Streamlit suite's tests as before.
 
-- [ ] T027 [US1] In `tests/unit/test_qa_callers.py`, add the test of the root Playwright setup (contracts/suites.md
+- [x] T027 [US1] In `tests/unit/test_qa_callers.py`, add the test of the root Playwright setup (contracts/suites.md
   §1): on the file's text, the choice by `TEST_DIR`, the `streamlit` block with each of today's lines, the `react`
   block with one worker, `retries: 0` and neither a global setup nor a web server, and no `process.env.CI` and no
   other `retries` in the whole file; and, where `node_modules/@playwright/test` exists, what `npx playwright test
@@ -249,14 +249,14 @@ programs, and `npx playwright test --list` without `TEST_DIR` lists the Streamli
   (`--list --reporter=json`), which are the same with `CI=true` and with `CI` empty: no retry in any project, one
   worker. Before the change, note the list of the Streamlit suite's tests that the unchanged setup gives. Run the
   test and see it fail (FR-031, FR-044)
-- [ ] T028 [US1] `playwright.config.ts` as contracts/suites.md §1, the React settings with `retries: 0` and the file
+- [x] T028 [US1] `playwright.config.ts` as contracts/suites.md §1, the React settings with `retries: 0` and the file
   without a read of `CI`. T027's text part passes; `npx playwright test --list` without `TEST_DIR`, and with
   `TEST_DIR=tests/e2e-browser`, gives the list noted in T027 (FR-031)
-- [ ] T029 [US6] Create `tests/e2e-react/` from the six files of `public/auto-generate/49033728049`, each taken with
+- [x] T029 [US6] Create `tests/e2e-react/` from the six files of `public/auto-generate/49033728049`, each taken with
   `git show` into its place (contracts/suites.md §2), with the three changes of that section: the four imports,
   `const FEATURE = '039';`, the notes at the top of the spec file and the fixture file. `TEST_DIR=tests/e2e-react npx
   playwright test --list` lists 53 tests in one file, and T027's test passes whole (FR-030, FR-032, FR-036)
-- [ ] T030 [US6] Write `tests/unit/test_react_suite.py` (new, `FEATURE = "038"`, offline), on the files' text: the
+- [x] T030 [US6] Write `tests/unit/test_react_suite.py` (new, `FEATURE = "038"`, offline), on the files' text: the
   numbers of the 53 kept tests are all there; no `.only`, no `.skip`; `test.fixme` only under a comment `// blocked
   by #<n>: …`; no `waitForTimeout`, no bare `setTimeout`, no `test.slow`, no `test.describe.configure`, no time
   limit above 60 000 ms; no `try` or `catch` within five lines of an assertion, counted as the platform's
@@ -267,10 +267,10 @@ programs, and `npx playwright test --list` without `TEST_DIR` lists the Streamli
   writes none of them out, in a string or in a comment: with this file's marker each such token would count for
   feature 038. Each rule has a planted copy in a temporary folder that the same check refuses (FR-032, FR-033,
   FR-034, FR-035, FR-036, SC-002)
-- [ ] T031 [US6] Start the two programs (quickstart.md §3) and run all 53 tests with `TEST_DIR=tests/e2e-react npx
+- [x] T031 [US6] Start the two programs (quickstart.md §3) and run all 53 tests with `TEST_DIR=tests/e2e-react npx
   playwright test`. Write down for each failing test its number, its title and the first lines of its error, and
   compare with research R-10 (42 passed and 11 failed on 2026-12-14) (FR-032)
-- [ ] T032 [US6] Handle each failing test by hand, one at a time (contracts/suites.md §3; spec FR-033), reading the
+- [x] T032 [US6] Handle each failing test by hand, one at a time (contracts/suites.md §3; spec FR-033), reading the
   test, the screen and the clause in `specs/039-react-frontend/spec.md`, `specs/039-react-frontend/contracts/ui.md`,
   `specs/039-react-frontend/contracts/api-additions.md` and `specs/035-api-layer/contracts/api.md`: correct the
   locator or the wait; or correct the expectation, with the clause in a comment at the corrected line; or correct
