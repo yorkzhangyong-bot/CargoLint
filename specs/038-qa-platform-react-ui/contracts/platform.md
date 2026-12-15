@@ -10,7 +10,7 @@ A new optional input of `.github/workflows/test-and-heal.yml`, beside `healer`:
 
 ```yaml
       heal_label:
-        description: Label of this caller's heal pull requests, and the start of their branch names (<heal_label>/<run_id>). The heal job reuses an open pull request only when it has this label and the same base branch. Create a label other than auto-heal in the repository before the first heal run: the heal job checks it early, right after the platform's checkout, before anything is installed and before any agent runs, and without it the job fails and opens no pull request. Give each test-and-heal caller of a repository its own label, so that their heal pull requests never mix. Lowercase letters, digits and hyphens, at most 50, and not the name of a branch of the repository; empty means auto-heal.
+        description: "Label of this caller's heal pull requests, and the start of their branch names (<heal_label>/<run_id>). The heal job reuses an open pull request only when it has this label and the same base branch. Create a label other than auto-heal in the repository before the first heal run: the heal job checks it early, right after the platform's checkout, before anything is installed and before any agent runs, and without it the job fails and opens no pull request. Give each test-and-heal caller of a repository its own label, so that their heal pull requests never mix. Lowercase letters, digits and hyphens, at most 50, and not the name of a branch of the repository; empty means auto-heal."
         type: string
         default: auto-heal
 ```

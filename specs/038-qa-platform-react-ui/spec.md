@@ -502,10 +502,11 @@ passes on the author's machine and in the React test-and-heal run.
   the React suite's folder, the root Playwright setup runs the Streamlit suite, as today.
 - **A heal label the repository does not have.** For a label of the caller's own, the heal job checks that the
   repository has it, early, right after the platform's checkout, before anything is installed and before any agent
-  runs. When it does not, or when the labels cannot be read, the job fails at that check with an `::error::` message
-  that names the label and says how to create it, so no pull request is opened without its label. The job creates no
-  label: GitHub refuses that to a token without `issues: write`, which the heal job does not have. With the default
-  label no label step runs, as today.
+  runs. When it does not, the job fails at that check with an `::error::` message that names the label and says how to
+  create it; when the labels cannot be read, it fails there with an `::error::` message that names the label and says
+  that the read failed. Either way no pull request is opened without its label. The job creates no label: GitHub
+  refuses that to a token without `issues: write`, which the heal job does not have. With the default label no label
+  step runs, as today.
 - **Two runs for one branch.** The platform queues runs per caller workflow and branch. The React and the Streamlit
   callers have different workflow names, so they do not wait for each other.
 - **A pull request the platform opened.** GitHub starts no workflow for it, so neither check runs on a heal or
@@ -552,10 +553,11 @@ is spec PR, platform PR, pin PR, feature PR, documents PR.
 - **FR-004** (platform PR): The heal job MUST create no label. A caller that sets a label other than `auto-heal`
   creates it in its repository before its first heal run, and for such a label the heal job MUST check, early, right
   after the platform's checkout, before anything is installed and before any agent runs, that the repository has it.
-  When the repository does not have the label, or its labels cannot be read, the job MUST fail there, with an
-  `::error::` message that names the label and says how to create it, and MUST open and update no pull request. With
-  the default label, also when a caller wrote `auto-heal` out or left the setting empty, the job MUST run no label
-  step: it reads no label, as at c82a2ae.
+  When the repository does not have the label, the job MUST fail there, with an `::error::` message that names the
+  label and says how to create it. When its labels cannot be read, the job MUST fail there, with an `::error::`
+  message that names the label and says that the read failed. In both cases it MUST open and update no pull request.
+  With the default label, also when a caller wrote `auto-heal` out or left the setting empty, the job MUST run no
+  label step: it reads no label, as at c82a2ae.
 - **FR-005** (platform PR): The platform's test suite (`tests/run-tests.sh`) MUST prove FR-001 to FR-004: that the
   setting defaults to `auto-heal`; that with the default the search, the label and the branch are the ones of
   c82a2ae and no label step runs; that with another label the search asks for that label only, so a pull request
