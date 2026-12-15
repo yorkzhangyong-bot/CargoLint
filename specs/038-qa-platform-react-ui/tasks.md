@@ -67,15 +67,15 @@ in the main checkout `C:\ai\CargoLint` is written.
 
 **Purpose**: the spec pull request's number and two working copies
 
-- [ ] T001 Take from the coordinator the number of the merged spec pull request; it is the `n` of every
+- [x] T001 Take from the coordinator the number of the merged spec pull request; it is the `n` of every
   `Spec-PR: #n` line and of the platform PR's link. Confirm that `main` holds `specs/038-qa-platform-react-ui/`
   (FR-047)
-- [ ] T002 [P] Create the CargoLint worktree's environment (quickstart.md §1): `uv venv .venv --python 3.13`, the
+- [x] T002 [P] Create the CargoLint worktree's environment (quickstart.md §1): `uv venv .venv --python 3.13`, the
   version of CI's offline suite, `uv pip install -e ".[dev]"`, `npm ci`, `PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright
   install chromium`, `npm --prefix web ci`; run `env -u OPENROUTER_API_KEY -u CARGOLINT_APP_PASSWORD
   .venv/Scripts/python -m pytest -q` on the unchanged branch and note the pass count as the starting point (2308
   passed on 2026-12-15, at 70cb51d with this folder, on Python 3.12). No knowledge base is built or copied (SC-006)
-- [ ] T003 [P] Get a working copy of `yorkzhangyong-bot/agentic-qa-platform` for the platform PR, in the place the
+- [x] T003 [P] Get a working copy of `yorkzhangyong-bot/agentic-qa-platform` for the platform PR, in the place the
   coordinator names, on a branch `feat/heal-label` from its `main`; the author's clone `C:\ai\agentic-qa-platform`
   is read only. Run `bash tests/run-tests.sh` on the unchanged branch and note the result, and which engines
   (`claude`, `opencode`) are installed for the engine cases. This working copy is also where the dry runs of T017
@@ -91,43 +91,43 @@ in the main checkout `C:\ai\CargoLint` is written.
 **Independent Test**: `bash tests/run-tests.sh` passes with the new tests, and with `heal_label` left out the
 search, the label and the branch are the ones of c82a2ae and no label step runs.
 
-- [ ] T004 [US2] In `tests/run-tests.sh`, add the section "test-and-heal.yml, heal_label input" with the static test
+- [x] T004 [US2] In `tests/run-tests.sh`, add the section "test-and-heal.yml, heal_label input" with the static test
   `heal-label-wiring` (contracts/platform.md §4, first row, without the place and the `if` of the label's creation,
   which T007 adds), written like `healer-input-wiring`, and describe the new tests in the file's header comment.
   It also pins that the check step's own text sets `LC_ALL=C` where it compares. Run it and see it fail (FR-005)
-- [ ] T005 [US2] In `tests/run-tests.sh`, add the replays `heal-label-check`, `heal-label-default-search` and
+- [x] T005 [US2] In `tests/run-tests.sh`, add the replays `heal-label-check`, `heal-label-default-search` and
   `heal-label-own-search` (contracts/platform.md §4): each takes the step's own `run` block from the workflow and
   runs it with a stand-in `gh` on the path, a script in the test's work folder that logs its arguments and answers
   `pr list` by the `--label` it was given. The default search is compared word for word with the command of
   c82a2ae; its part on the label step comes with T007. Run them and see them fail (FR-005)
-- [ ] T006 [US2] In `.github/workflows/test-and-heal.yml`: the input `heal_label` after `healer`; the step "Check
+- [x] T006 [US2] In `.github/workflows/test-and-heal.yml`: the input `heal_label` after `healer`; the step "Check
   the heal label" as the test job's second step; `HEAL_LABEL` in the heal job's `env`; `--label "$HEAL_LABEL"` and
   the two messages in "Look for an open auto-heal pull request"; the two expressions of "Open or update pull
   request" (contracts/platform.md §1 and §2). T004's and T005's tests pass; `healer-input-wiring` still passes
   (FR-001, FR-002, FR-003)
-- [ ] T007 [US3] In `tests/run-tests.sh`, add the replay `heal-label-created` (contracts/platform.md §4), for
+- [x] T007 [US3] In `tests/run-tests.sh`, add the replay `heal-label-created` (contracts/platform.md §4), for
   `auto-heal-react`: the label listed, not listed, the list failing, the creation failing. Add to
   `heal-label-wiring` the place of the label's creation, right before the search, and its `if`, word for word. Add
   to `heal-label-default-search` the part that shows that the default path runs no label step: for a caller
   without the setting, for an empty value and for `auto-heal` written out, the creation step's `if` is false, and
   the stand-in `gh` gets the one search and no `label` call. Run the three and see them fail (FR-005)
-- [ ] T008 [US3] In `.github/workflows/test-and-heal.yml`, add the step "Create the heal label if it is missing"
+- [x] T008 [US3] In `.github/workflows/test-and-heal.yml`, add the step "Create the heal label if it is missing"
   right before the search, with its `if`: the search's condition and the label not being `auto-heal`
   (contracts/platform.md §2). T007's tests pass (FR-004)
-- [ ] T009 [P] [US2] In `tests/run-tests.sh`, add the static test `test-dir-wiring` for both workflows
+- [x] T009 [P] [US2] In `tests/run-tests.sh`, add the static test `test-dir-wiring` for both workflows
   (contracts/platform.md §4). It passes on the unchanged workflows, since it pins what holds; see it fail once on a
   copy of a workflow with one job's `TEST_DIR` taken out (FR-007)
-- [ ] T010 [US2] The engine cases for `TEST_DIR` (contracts/platform.md §5): in `tests/engine-permissions/check.py`
+- [x] T010 [US2] The engine cases for `TEST_DIR` (contracts/platform.md §5): in `tests/engine-permissions/check.py`
   start the engine with `TEST_DIR=tests`, let the stand-in for `npx playwright` print its second line, and add the
   four cases for both engines; in `tests/playwright-healer/fake_mcp.py` add `TEST_DIR` to each tool's answer. Every
   existing case keeps its marker and passes. Where the engines are installed, run `python3
   tests/engine-permissions/check.py claude <work folder>` and the same for `opencode`, and once more with another
   value in the engine's environment, which the stand-ins must then show (FR-007)
-- [ ] T011 [P] [US2] The platform's documents (contracts/platform.md §6): `README.md` (the row for `heal_label`; the
+- [x] T011 [P] [US2] The platform's documents (contracts/platform.md §6): `README.md` (the row for `heal_label`; the
   two `test_dir` rows; "Pull request."; onboarding steps 4 and 7; the part "Two suites in one repository"; the new
   tests in "Development"), `templates/caller-test-and-heal.yml` (the commented `heal_label` line; the comment on its
   `test_dir` line) and `BACKLOG.md` (one ticked line) (FR-006, FR-008)
-- [ ] T012 [US2] Run `bash tests/run-tests.sh` whole. Check with `git diff origin/main -- tests` that no assertion
+- [x] T012 [US2] Run `bash tests/run-tests.sh` whole. Check with `git diff origin/main -- tests` that no assertion
   of an existing test changed: additions, and the three changes to the stand-ins of T010. Commit, push and open the
   platform PR; its description says what the input does, that nothing changes without it, how it is tested, and
   names CargoLint's spec pull request (`yorkzhangyong-bot/CargoLint#n`). List its checks after the push (`ci.yml`,
