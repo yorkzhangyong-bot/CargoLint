@@ -124,9 +124,9 @@ search, the label and the branch are the ones of c82a2ae and no label step runs.
   tests/engine-permissions/check.py claude <work folder>` and the same for `opencode`, and once more with another
   value in the engine's environment, which the stand-ins must then show (FR-007)
 - [ ] T011 [P] [US2] The platform's documents (contracts/platform.md §6): `README.md` (the row for `heal_label`; the
-  two `test_dir` rows; "Pull request."; onboarding steps 4 and 7; the part "Two suites in one repository"),
-  `templates/caller-test-and-heal.yml` (the commented `heal_label` line) and `BACKLOG.md` (one ticked line) (FR-006,
-  FR-008)
+  two `test_dir` rows; "Pull request."; onboarding steps 4 and 7; the part "Two suites in one repository"; the new
+  tests in "Development"), `templates/caller-test-and-heal.yml` (the commented `heal_label` line; the comment on its
+  `test_dir` line) and `BACKLOG.md` (one ticked line) (FR-006, FR-008)
 - [ ] T012 [US2] Run `bash tests/run-tests.sh` whole. Check with `git diff origin/main -- tests` that no assertion
   of an existing test changed: additions, and the three changes to the stand-ins of T010. Commit, push and open the
   platform PR; its description says what the input does, that nothing changes without it, how it is tested, and
@@ -253,12 +253,14 @@ programs, and `npx playwright test --list` without `TEST_DIR` lists the Streamli
 - [ ] T030 [US6] Write `tests/unit/test_react_suite.py` (new, `FEATURE = "038"`, offline), on the files' text: the
   numbers of the 53 kept tests are all there; no `.only`, no `.skip`; `test.fixme` only under a comment `// blocked
   by #<n>: …`; no `waitForTimeout`, no bare `setTimeout`, no `test.slow`, no `test.describe.configure`, no time
-  limit above 60 000 ms; no day count of the freshness warning; the spec file's `afterEach` resets the delay and
-  the password and drops the session; `scripts/check_traceability.py` scans the folder's `.ts` files and reads
-  feature 039's ids from the spec file. For that last check the test computes feature 039's ids, from the bracketed
-  ids of the spec file's titles, and writes none of them out, in a string or in a comment: with this file's marker
-  each such token would count for feature 038. Each rule has a planted copy in a temporary folder that the same
-  check refuses (FR-032, FR-033, FR-034, FR-035, FR-036, SC-002)
+  limit above 60 000 ms; no `try` or `catch` within five lines of an assertion, counted as the platform's
+  anti-cheat script counts it, so not inside a string or a comment (the test id `try-chip` is no hit); no day count
+  of the freshness warning; the spec file's `afterEach` resets the delay and the password and drops the session;
+  `scripts/check_traceability.py` scans the folder's `.ts` files and reads feature 039's ids from the spec file.
+  For that last check the test computes feature 039's ids, from the bracketed ids of the spec file's titles, and
+  writes none of them out, in a string or in a comment: with this file's marker each such token would count for
+  feature 038. Each rule has a planted copy in a temporary folder that the same check refuses (FR-032, FR-033,
+  FR-034, FR-035, FR-036, SC-002)
 - [ ] T031 [US6] Start the two programs (quickstart.md §3) and run all 53 tests with `TEST_DIR=tests/e2e-react npx
   playwright test`. Write down for each failing test its number, its title and the first lines of its error, and
   compare with research R-10 (42 passed and 11 failed on 2026-12-14) (FR-032)

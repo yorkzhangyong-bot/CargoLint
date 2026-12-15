@@ -166,9 +166,10 @@ feature PR's description takes its list from there.
 **What the unit test pins** (`tests/unit/test_react_suite.py`, offline, with `FEATURE = "038"`, on the files' text):
 the numbers of the 53 kept tests are all in the spec file; rules 1, 2 and 4 hold for every `.ts` file of the folder
 (no `.only`, no `.skip`, `test.fixme` only under its issue comment, no fixed sleep, no time limit above 60 000 ms,
-no `test.slow`, no `test.describe.configure`, no day count of the freshness warning); the spec file's `afterEach`
-resets the delay and the password and drops the session; and the traceability script scans the folder's `.ts`
-files and reads feature 039's ids from the spec file (§4). Each rule is also run on a planted copy that breaks it.
+no `try` or `catch` within five lines of an assertion, no `test.slow`, no `test.describe.configure`, no day count
+of the freshness warning); the spec file's `afterEach` resets the delay and the password and drops the session; and
+the traceability script scans the folder's `.ts` files and reads feature 039's ids from the spec file (§4). Each
+rule is also run on a planted copy that breaks it.
 
 **Ids of another feature.** A Python test file of this feature, marked `FEATURE = "038"`, holds no id of another
 feature, in any spelling, comments included. With the marker the traceability script counts every `FR-###` and

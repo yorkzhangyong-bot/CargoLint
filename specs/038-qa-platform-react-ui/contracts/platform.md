@@ -181,7 +181,11 @@ the work stops and the author is asked (the fallback of answer 2: the choice by 
 - `README.md`, a short part "Two suites in one repository" after "Starting the app in the workflow": one caller per
   suite, each with its own `test_dir`, its own `heal_label` and its own workflow name (the runs queue by that name);
   a test setup that runs from the repository root picks its suite by `TEST_DIR`; `APP_ENV` should not set it.
-- `templates/caller-test-and-heal.yml`: a commented `heal_label` line with one sentence.
+- `README.md`, "Development": the list of what `bash tests/run-tests.sh` checks gains the `heal_label` tests (the
+  wiring test and the four replays) and `test-dir-wiring`, and its entry on the agent permissions names the
+  `TEST_DIR` cases.
+- `templates/caller-test-and-heal.yml`: a commented `heal_label` line with one sentence, and a comment on its
+  `test_dir` line that the folder is given to every test run and agent step as `TEST_DIR`.
 - `BACKLOG.md`: one ticked line for the change.
 
 ## 7. What does not change
