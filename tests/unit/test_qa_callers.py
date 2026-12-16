@@ -328,6 +328,12 @@ def test_the_react_callers_name_no_scratch_path_or_fixed_ones_only(tmp_path):
     assert scratch_problems(tmp_path) == ["test-and-heal-react.yml: tests/**/__pycache__/"]
 
 
+@pytest.mark.parametrize("name", REACT_CALLERS)
+def test_the_react_callers_pass_only_the_agents_key(name):
+    # FR-025, FR-051: from the key's commit, after the author's approval, the agents' key and no other secret
+    assert caller(WORKFLOWS, name).get("secrets") == {"DEEPSEEK_API_KEY": SECRETS["DEEPSEEK_API_KEY"]}
+
+
 def config_block(text: str, name: str) -> str:
     """The text of `const <name> = defineConfig({ ... });` in the root Playwright setup."""
     start = text.index(f"const {name} = defineConfig({{")

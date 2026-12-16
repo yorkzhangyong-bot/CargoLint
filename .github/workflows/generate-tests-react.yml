@@ -39,3 +39,5 @@ jobs:
       app_ready_timeout: 600
       node_version: "24"
       engine: opencode
+    secrets:
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}

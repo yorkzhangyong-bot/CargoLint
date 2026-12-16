@@ -52,6 +52,8 @@ jobs:
       # It is created by hand, once, in the repository: the heal job checks that it exists and creates none
       # (docs/qa-platform.md, "Labels").
       heal_label: auto-heal-react
+    secrets:
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
 
   # The check to require on main (docs/qa-platform.md, "Required checks"): green only when the React browser tests ran
   # and passed, as browser-tests is for the Streamlit caller.
