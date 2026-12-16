@@ -34,15 +34,6 @@ const NOTICE_LINE =
   'Describe the goods only: no names, prices or customer details. The text is sent to an AI model. The results are suggestions, not customs advice.';
 const LEGEND = 'Solid: decided · dashed: still to pick';
 
-// Every test cleans up what it created: the API controls (delay, gate) and the tab's session are reset even when a
-// later assertion fails, so a failing test cannot affect another.
-test.afterEach(async ({ page }) => {
-  await setDelay({ step: 0, call: 0 });
-  const ref = await sessionRef(page);
-  if (ref) await deleteSession(ref);
-  await setGate(null);
-});
-
 async function apiGet(page: Page, path: string) {
   const ref = await sessionRef(page);
   return page.request.get(`/api${path}`, { headers: ref ? { 'X-CargoLint-Session': ref } : {} });
@@ -133,7 +124,8 @@ test.describe('Check shipment (US1)', () => {
     // each finished step appears within two seconds of finishing (feature 039's SC-007: "During a check, a finished
     // step shows on screen within two seconds"): the two seconds run from the moment the API's job lists the step
     // among its steps (feature 035's contracts/api.md §4), not from the step before it, whose own 1.5 s they would
-    // otherwise include
+    // otherwise include; within them at least that many steps show, since the screen, read once a second, may show the
+    // next step too before the two seconds end
     for (const finished of [1, 2, 3]) {
       await expect
         .poll(async () => ((await (await apiGet(page, `/session/jobs/${job}`)).json()).steps ?? []).length, {
@@ -141,7 +133,9 @@ test.describe('Check shipment (US1)', () => {
           timeout: 10_000,
         })
         .toBeGreaterThanOrEqual(finished);
-      await expect(page.getByTestId('progress-step')).toHaveCount(finished, { timeout: 2_000 });
+      await expect
+        .poll(() => page.getByTestId('progress-step').count(), { intervals: [50], timeout: 2_000 })
+        .toBeGreaterThanOrEqual(finished);
     }
     const checking = page.locator('[data-testid="line-row"]').filter({ has: page.locator('[data-look="checking"]') }).first();
     await expect(checking).toBeVisible();
@@ -942,8 +936,9 @@ test.describe('Guard, session and hostile text (US6)', () => {
     const check = new CheckShipmentPage(page);
     const panel = await check.openLine(3);
     await panel.copyCode.click();
-    // the sentence (feature 039's contracts/ui.md §2, Short messages) and, to select by hand, the digits that the copy
-    // button puts on the clipboard (feature 039's FR-017)
+    // the sentence: feature 039's contracts/ui.md §2, Short messages; the digits, to select by hand: the box
+    // copy-failed of feature 039's web/src/features/detail/Summary.tsx, pinned by its component test Summary.test.tsx;
+    // feature 039's FR-017 names which digits
     await expect(page.getByTestId('copy-failed')).toHaveText(
       'Copying failed. Select the text and copy it by hand. 9617000000',
     );

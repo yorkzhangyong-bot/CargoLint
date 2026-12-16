@@ -11,7 +11,7 @@ change a test here.
 The built React UI, served by `vite preview` on `http://127.0.0.1:4173`. It forwards every request under `/api/` to
 the offline API, `python -m tests.web.offline_api --port 8010`, so the page talks to one origin. The offline API is
 the real API (`api/`) on recorded answers. It runs behind a guard that removes the key and refuses every model call:
-no key, no model, no cost.
+no key, no model, nothing spent by the app.
 
 The tests open `BASE_URL` or `APP_URL`, else `http://127.0.0.1:4173`; the React callers set
 `http://127.0.0.1:4173`. The helpers reach the offline API directly at `CARGOLINT_API_URL`, else
@@ -49,22 +49,28 @@ The other helpers:
 - `checkSample(page)` checks the sample through the screen's own buttons and waits for the 12 lines.
 - `checkLines(page, ...descriptions)` types descriptions into the goods box and presses "Check lines".
 - `row(page, n)` is the row of line `n`; `openLine(page, n)` opens it in the panel.
-- `test` adds a request guard: it fails a test whose browser sent a request to another origin than the page's.
+- `test` adds two automatic fixtures: the request guard, which fails a test whose browser sent a request to another
+  origin than the page's, and the cleanup of rule 3.
 
-Every test resets the delay and the password and drops its session in the spec file's `afterEach`, also after a
-failed assertion, so a failing test cannot affect the next one.
+Every spec file imports `test` (and `expect`) from `react-fixtures.ts`, never from `@playwright/test`, so that both
+fixtures run for its tests. The cleanup runs after every test, also after a failed assertion: it clears the password
+first, while it still knows it, then resets the delay and drops the tab's session, so a failing test cannot affect the
+next one.
 
 ## The rules
 
 These hold for every test here, written by hand or by an agent. The platform's anti-cheat script checks an agent's
-change on top, and `tests/unit/test_react_suite.py` pins rules 1, 2 and 4 and the `afterEach`.
+change on top, and `tests/unit/test_react_suite.py` pins rules 1 to 4: rule 3 by the cleanup fixture, its order and
+every spec file's import of `test`.
 
 1. No focused test (`.only`) and no skipped test (`.skip`). `test.fixme` stands on a test only when a defect of the
    React UI blocks it, under a comment that names the issue: `// blocked by #<n>: <one sentence>`.
 2. No fixed sleep (`waitForTimeout`, `setTimeout`), no wait above 60 000 ms, no `try` or `catch` around an
-   assertion, no `test.describe.configure` and no `test.slow`.
-3. Every test resets the offline API's delay and password and drops its session in `afterEach`, also after a failed
-   assertion.
+   assertion, no `test.describe.configure` and no `test.slow`. The test limit stays 30 s, so a wait above 30 s inside
+   a test is cut by it; 60 s is the anti-cheat ceiling, not the allowance.
+3. Every test leaves the offline API as it found it: the automatic cleanup fixture of `react-fixtures.ts` clears the
+   password first, then resets the delay and drops the session, after every test, also after a failed assertion. So
+   every spec file imports `test` from `react-fixtures.ts`, never from `@playwright/test`.
 4. No assertion on a value that changes with the date or the machine, such as the day count of the knowledge base's
    freshness warning.
 5. A request that the test waits for is awaited before the assertion on its result.
@@ -107,4 +113,5 @@ TEST_DIR=tests/e2e-react npx playwright test
 ```
 
 Unset `BASE_URL` and `APP_URL` in the third shell unless they name the React UI. A run takes two to four minutes.
-After a run that was stopped, look for a program still listening on 8010 or 4173 before the next start.
+After a run that was stopped, look for a program still listening on 8010 or 4173 before the next start. After a run
+that was stopped in the middle, restart the offline API before the next run: it may still hold the demo password.

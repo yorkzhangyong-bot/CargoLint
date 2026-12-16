@@ -1,8 +1,9 @@
 // Shared parts of the React UI's browser tests (feature 039). The React UI reaches the API through its own server
 // only (web/vite.config.ts): every browser request under /api/ is forwarded to the offline API, so the page talks to
-// one origin. The helpers below call the offline API's test controls from Node, read the tab's session reference,
-// check the bundled sample through the screen, and drop the session between tests. The request guard adds every
-// test's browser requests and fails when one goes to an origin other than the page's (FR-006, SC-008).
+// one origin. The helpers below call the offline API's test controls from Node, read the tab's session reference and
+// check the bundled sample through the screen. Two automatic fixtures run for every test of every spec file, since each
+// imports `test` from here: the request guard adds every test's browser requests and fails when one goes to an origin
+// other than the page's (FR-006, SC-008), and the cleanup leaves the offline API as the test found it.
 //
 // The React suite (tests/e2e-react/README.md): the root playwright.config.ts runs these specs when TEST_DIR is
 // tests/e2e-react, against the React UI at BASE_URL or APP_URL (the React callers set http://127.0.0.1:4173).
@@ -87,12 +88,15 @@ export async function openLine(page: Page, n: number): Promise<void> {
   await expect(page.getByTestId('detail-head')).toContainText(`Line ${n} ·`);
 }
 
-interface GuardFixture {
+interface SuiteFixtures {
   requestGuard: void;
+  apiCleanup: void;
 }
 
-/** A page-scoped recorder that fails a test whose browser sent a request to another origin than the page's. */
-export const test = base.extend<GuardFixture>({
+/** The suite's `test`: every spec file of tests/e2e-react imports it from here, never from @playwright/test, so that
+ * both automatic fixtures run for each of its tests (tests/e2e-react/README.md, rule 3). */
+export const test = base.extend<SuiteFixtures>({
+  /** A page-scoped recorder that fails a test whose browser sent a request to another origin than the page's. */
   requestGuard: [
     async ({ page }, use) => {
       let origin: string | null = null;
@@ -106,6 +110,19 @@ export const test = base.extend<GuardFixture>({
       });
       await use();
       expect(foreign, 'requests to another origin than the page').toEqual([]);
+    },
+    { auto: true },
+  ],
+  /** After every test, a failed one too, the offline API as the test found it: the password cleared first, while this
+   * module still knows it, so that the steps after it need none and a step that fails cannot leave it set for the
+   * tests that follow; then the delay reset and the tab's session dropped. */
+  apiCleanup: [
+    async ({ page }, use) => {
+      await use();
+      await setGate(null);
+      await setDelay({ step: 0, call: 0 });
+      const ref = await sessionRef(page);
+      if (ref) await deleteSession(ref);
     },
     { auto: true },
   ],

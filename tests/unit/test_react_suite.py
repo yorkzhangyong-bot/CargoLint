@@ -2,10 +2,11 @@
 (FR-032, SC-002); no focused or skipped test, `test.fixme` only under the comment that names its issue (FR-033); no
 fixed sleep, no time limit above 60 000 ms, no try or catch near an assertion, no test.slow and no
 test.describe.configure, counted as the platform's anti-cheat script counts them (FR-034); no day count of the
-freshness warning (FR-035); every test resets the offline API's delay and password and drops its session (FR-034);
-and the traceability check reads the folder and the kept tests' requirements (FR-036). Each rule is also run on a
-planted copy that breaks it. The ids the kept tests cite are another feature's, so this file computes them and never
-writes one out."""
+freshness warning (FR-035); every test leaves the offline API as it found it: the fixture file's automatic cleanup
+clears the password first, then resets the delay and drops the session, and every spec file imports `test` from the
+fixture file, not from @playwright/test (FR-034); and the traceability check reads the folder and the kept tests'
+requirements (FR-036). Each rule is also run on a planted copy that breaks it. The ids the kept tests cite are another
+feature's, so this file computes them and never writes one out."""
 from __future__ import annotations
 
 import re
@@ -21,6 +22,11 @@ FEATURE = "038"
 ROOT = Path(__file__).resolve().parents[2]
 SUITE = ROOT / "tests" / "e2e-react"
 SPEC = "react-ui.spec.ts"
+FIXTURES = "react-fixtures.ts"
+CLEANUP = {"the password cleared": "await setGate(null)",              # in this order, after `await use()`
+           "the delay reset": "await setDelay({ step: 0, call: 0 })",
+           "the session dropped": "await deleteSession("}
+IMPORT = re.compile(r"""import\s+(type\s+)?\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]""")
 KEPT = set(range(1, 58)) - {17, 30, 31, 53}             # the 53 tests of pull request #32, numbered 1 to 57 with gaps
 
 # As the platform's scripts/anti-cheat.sh reads a line: comment lines are skipped, strings blanked, a trailing comment
@@ -88,16 +94,42 @@ def rule_problems(folder: Path) -> list[str]:
     return problems
 
 
-def after_each_problems(spec_text: str) -> list[str]:
-    """What the spec file's afterEach leaves out of rule 3: the delay reset, the session dropped, the password
-    cleared."""
-    start = spec_text.find("test.afterEach(")
+def cleanup_block(fixtures_text: str) -> tuple[int, int]:
+    """Where the fixture file's cleanup fixture, `apiCleanup: [ … ],`, starts and ends; (-1, -1) when it has none."""
+    start = fixtures_text.find("apiCleanup: [")
+    return (start, fixtures_text.find("\n  ],", start)) if start >= 0 else (-1, -1)
+
+
+def cleanup_problems(fixtures_text: str) -> list[str]:
+    """What the fixture file's cleanup leaves out of rule 3: an automatic fixture whose teardown, after `await use()`,
+    clears the password first, while the module still knows it, then resets the delay and drops the session."""
+    start, end = cleanup_block(fixtures_text)
     if start < 0:
-        return ["no test.afterEach"]
-    block = spec_text[start:spec_text.find("\n});", start)]
-    wanted = {"the delay reset": "setDelay({ step: 0, call: 0 })", "the session dropped": "await deleteSession(ref)",
-              "the password cleared": "setGate(null)"}
-    return [what for what, text in wanted.items() if text not in block]
+        return ["no cleanup fixture"]
+    block = fixtures_text[start:end]
+    problems = [] if "{ auto: true }" in block else ["not automatic"]
+    teardown = block[block.find("await use()"):] if "await use()" in block else ""
+    at = {what: teardown.find(call) for what, call in CLEANUP.items()}
+    problems += [what for what, n in at.items() if n < 0]
+    first, *rest = at.values()
+    if min(at.values()) >= 0 and first > min(rest):
+        problems.append("the password cleared first")
+    return problems
+
+
+def import_problems(folder: Path) -> list[str]:
+    """Each spec file of the folder that does not import `test` from the fixture file, or that imports it from
+    @playwright/test, and so would run without the fixtures."""
+    problems = []
+    for path in sorted(folder.rglob("*.spec.ts")):
+        name = path.relative_to(folder).as_posix()
+        sources = {source for type_only, names, source in IMPORT.findall(path.read_text(encoding="utf-8"))
+                   if not type_only and "test" in {part.split(" as ")[0].strip() for part in names.split(",")}}
+        if "@playwright/test" in sources:
+            problems.append(f"{name}: test imported from @playwright/test")
+        if not any(source.removesuffix(".ts").endswith("react-fixtures") for source in sources):
+            problems.append(f"{name}: test not imported from react-fixtures.ts")
+    return problems
 
 
 def kept_numbers(spec_text: str) -> set[int]:
@@ -150,10 +182,40 @@ def test_a_marked_test_with_its_issue_and_a_string_with_try_in_it_are_no_hits(tm
     assert rule_problems(folder) == []
 
 
-def test_every_test_resets_the_delay_and_the_password_and_drops_its_session():
-    text = (SUITE / SPEC).read_text(encoding="utf-8")
-    assert after_each_problems(text) == []
-    assert after_each_problems(text.replace("setGate(null)", "setGate(gatePassword)", 1)) == ["the password cleared"]
+def test_every_test_leaves_the_api_as_it_found_it_by_the_fixture_files_automatic_cleanup():
+    assert cleanup_problems((SUITE / FIXTURES).read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize("old, new, problem", [
+    ("{ auto: true }", "{ auto: false }", "not automatic"),
+    ("await setGate(null);\n      await setDelay({ step: 0, call: 0 });",
+     "await setDelay({ step: 0, call: 0 });\n      await setGate(null);", "the password cleared first"),
+    ("      await setDelay({ step: 0, call: 0 });\n", "", "the delay reset"),
+    ("if (ref) await deleteSession(ref);", "", "the session dropped"),
+])
+def test_the_cleanup_check_refuses_a_planted_copy(old, new, problem):
+    text = (SUITE / FIXTURES).read_text(encoding="utf-8")
+    start, end = cleanup_block(text)
+    assert start >= 0 and text[start:end].count(old) == 1
+    assert cleanup_problems(text[:start] + text[start:end].replace(old, new) + text[end:]) == [problem]
+
+
+def test_every_spec_file_imports_test_from_the_fixture_file():
+    assert list(SUITE.rglob("*.spec.ts")) and import_problems(SUITE) == []
+
+
+@pytest.mark.parametrize("name, content, problems", [
+    ("extra.spec.ts", "import { test, expect } from '@playwright/test';\n",
+     ["extra.spec.ts: test imported from @playwright/test", "extra.spec.ts: test not imported from react-fixtures.ts"]),
+    ("nested/other.spec.ts", "import { expect } from '../react-fixtures';\n",
+     ["nested/other.spec.ts: test not imported from react-fixtures.ts"]),
+])
+def test_the_import_check_refuses_a_planted_spec_file(tmp_path, name, content, problems):
+    folder = tmp_path / "e2e-react"
+    shutil.copytree(SUITE, folder)
+    (folder / name).parent.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_text(content, encoding="utf-8", newline="\n")
+    assert import_problems(folder) == problems
 
 
 def test_the_traceability_check_scans_the_folder_and_reads_the_kept_tests_ids(tmp_path):

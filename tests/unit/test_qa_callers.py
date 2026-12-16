@@ -36,8 +36,10 @@ CONFIG = ROOT / "playwright.config.ts"
 PLAYWRIGHT_CLI = ROOT / "node_modules" / "@playwright" / "test" / "cli.js"      # the root's Playwright (npm ci)
 REPORTER = "reporter: [['list'], ['junit', { outputFile: 'results/junit.xml' }]],"
 STREAMLIT_LINES = ("testDir: 'tests/e2e-browser',", "globalSetup: './playwright.global-setup.ts',", REPORTER,
+                   "use: { baseURL: streamlitURL },",
+                   "projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],",
                    "command: `streamlit run app.py --server.headless true --server.port "
-                   "${new URL(streamlitURL).port || '8501'}`,", "reuseExistingServer: true,")
+                   "${new URL(streamlitURL).port || '8501'}`,", "url: streamlitURL,", "reuseExistingServer: true,")
 
 # The Streamlit callers as they were on main at 70cb51d, but for the pin and the two new settings: the start command
 # before the bytecode switch, and every other setting of the workflow.
