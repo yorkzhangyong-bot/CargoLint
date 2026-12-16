@@ -94,7 +94,7 @@ C = $2.26, the author's per-run figure for one generate run at peak prices (2026
 - 038/SC-004: the platform's suite and agentic-qa-platform#20, as for FR-002, FR-005 and FR-007; with the default
   path unchanged, no other consumer's caller had to change.
 - 038/SC-006: the offline suite green in CI (the `tests` runs of #43, 49739140557 and 49742117248) and on the
-  author's machine (2348 passed, 5 deselected, at 55d3714); `tests/unit/test_qa_workflows.py` as on `main`; no
+  author's machine (2348 passed, 5 deselected, at 4cf7b53 and again at abfe505); `tests/unit/test_qa_workflows.py` as on `main`; no
   existing assertion changed.
 - 038/SC-007: the React runs before the key cost nothing (the platform's triage job stops at its credentials check
   without a key, and none started); every Streamlit run of #42 and #43 was watched and none spent beyond its approval;
