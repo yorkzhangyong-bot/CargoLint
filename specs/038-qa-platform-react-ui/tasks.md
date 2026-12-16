@@ -373,19 +373,19 @@ run holds the agents' key
   sign being the job "qa / Triage" queued or in progress instead of skipped; from the key's commit (T050) until the
   merge the React run of each push is watched in the same way, by "qa-react / Triage". **Ask the author again**
   only if C has changed since T020 or a push would pass the cap (FR-050)
-- [ ] T045 [US1] Commit, push and open the feature PR as a draft, with `Spec-PR: #n`, a `spec-change:` line (the
+- [x] T045 [US1] Commit, push and open the feature PR as a draft, with `Spec-PR: #n`, a `spec-change:` line (the
   tasks are ticked and two records are added to the spec folder) and T044's citation. Watch both runs of the push.
   The Streamlit run: `watch_run <id> "qa / Triage"` (quickstart.md §5); either its triage job is skipped and
   `browser-tests` is green as on `main`, or the run is cancelled at the sign and **the author is asked**. The React
   run costs nothing whatever it does, since the callers pass no key: a failing React test ends its triage job at
   "Check engine credentials". The check `traceability` is red on this pull request until T055 writes
   `traceability.md`; that is expected and is no failure of this task (FR-047, FR-050, FR-051, SC-007)
-- [ ] T046 [US1] From the first React run's log, take the build time, the time from the start command to the first
+- [x] T046 [US1] From the first React run's log, take the build time, the time from the start command to the first
   answer of the ready address, the suite's time and the run's whole time, and report them to the author through the
   coordinator. When the start fails or a test fails on Linux only: correct the command or the test as T032 does,
   and push again. The React run of each such push is free; its Streamlit run is watched as in T045, under the
   approval T044 cites (FR-053, SC-010)
-- [ ] T047 [US1] The React run is green: `browser-tests-react` green; the run's report holds every test of the
+- [x] T047 [US1] The React run is green: `browser-tests-react` green; the run's report holds every test of the
   React suite and no other, all passed but those marked `test.fixme`, which it shows as skipped; its log shows no
   retry and no flaky test; no triage, heal or defect job ran; the Streamlit run's report holds the Streamlit tests
   only. List every check of the pull request again; `traceability` stays red until T055, as T045 says (FR-031,
@@ -400,7 +400,7 @@ spend.
 
 **Purpose**: the second step of going live, after the author has seen the figures
 
-- [ ] T048 [US5] **Gate, paid.** Give the author, through the coordinator, the cost statement (spec FR-052): the
+- [x] T048 [US5] **Gate, paid.** Give the author, through the coordinator, the cost statement (spec FR-052): the
   green React run of T047; the events that start a paid run of the React callers; the cost of one failing push in
   its three forms, triage plus heal (2.96 × C), triage plus defect report (1.38 × C), and both after one triage,
   when one failing test has drifted and another shows a real bug, which is the worst case of one push (3.75 × C);
