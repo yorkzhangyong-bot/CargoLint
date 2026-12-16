@@ -4,9 +4,8 @@
 # hand, with spec_path: a Spec Kit feature folder such as specs/039-react-frontend, or one markdown file. It has no
 # issue trigger, as generate-tests.yml has none. GitHub runs a workflow by hand only once it is on main.
 #
-# Cost: this caller passes no secret yet, so a run ends at the platform's credentials check, before any agent. Once the
-# agents' key is added, in a commit of its own after the author's approval, each run starts the planner, the generator
-# and the pull-request writer, and they spend API budget (docs/qa-platform.md, "Cost").
+# Cost: each run starts the planner, the generator and the pull-request writer, and they spend API budget
+# (docs/qa-platform.md, "Cost").
 #
 # Documents: docs/qa-platform.md, tests/e2e-react/README.md and specs/038-qa-platform-react-ui/ (contracts/callers.md).
 name: Generate tests (React)

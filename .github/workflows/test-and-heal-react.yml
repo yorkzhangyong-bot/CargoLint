@@ -3,10 +3,8 @@
 # code on recorded answers, no model) behind the built React UI, which the workflow starts on the runner. The Streamlit
 # suite keeps its own caller, test-and-heal.yml. A pull request that changes this file runs it as changed.
 #
-# Cost: no agent runs while the tests pass. This caller passes no secret yet: a failing test ends the platform's triage
-# job at its credentials check, before any agent, and the run spends nothing. Once the agents' key is added, in a
-# commit of its own after the author's approval, each push whose React tests fail starts the triage agent, then the
-# healer, the defect reporter or both, and they spend API budget (docs/qa-platform.md, "Cost").
+# Cost: no agent runs while the tests pass. Each push whose React tests fail starts the triage agent, then the healer,
+# the defect reporter or both, and they spend API budget (docs/qa-platform.md, "Cost").
 #
 # Permissions: contents + pull-requests for auto-heal PRs, issues for defect reports, as in test-and-heal.yml.
 #
