@@ -255,13 +255,18 @@ programs, and `npx playwright test --list` without `TEST_DIR` lists the Streamli
 - [x] T029 [US6] Create `tests/e2e-react/` from the six files of `public/auto-generate/49033728049`, each taken with
   `git show` into its place (contracts/suites.md §2), with the three changes of that section: the four imports,
   `const FEATURE = '039';`, the notes at the top of the spec file and the fixture file. `TEST_DIR=tests/e2e-react npx
-  playwright test --list` lists 53 tests in one file, and T027's test passes whole (FR-030, FR-032, FR-036)
+  playwright test --list` lists 53 tests in one file, and T027's test passes whole. After code review round 1 of the
+  feature PR (the author's answer of 2026-12-16) the spec file's `afterEach` moves into an automatic fixture of
+  `react-fixtures.ts` that clears the password first, then resets the delay and drops the session, and every spec
+  file imports `test` from it (FR-030, FR-032, FR-036)
 - [x] T030 [US6] Write `tests/unit/test_react_suite.py` (new, `FEATURE = "038"`, offline), on the files' text: the
   numbers of the 53 kept tests are all there; no `.only`, no `.skip`; `test.fixme` only under a comment `// blocked
   by #<n>: …`; no `waitForTimeout`, no bare `setTimeout`, no `test.slow`, no `test.describe.configure`, no time
   limit above 60 000 ms; no `try` or `catch` within five lines of an assertion, counted as the platform's
   anti-cheat script counts it, so not inside a string or a comment (the test id `try-chip` is no hit); no day count
-  of the freshness warning; the spec file's `afterEach` resets the delay and the password and drops the session;
+  of the freshness warning; the fixture file's automatic cleanup clears the password first, then resets the delay
+  and drops the session, and every `*.spec.ts` of the folder imports `test` from the fixture file, not from
+  `@playwright/test` (code review round 1);
   `scripts/check_traceability.py` scans the folder's `.ts` files and reads feature 039's ids from the spec file.
   For that last check the test computes feature 039's ids, from the bracketed ids of the spec file's titles, and
   writes none of them out, in a string or in a comment: with this file's marker each such token would count for

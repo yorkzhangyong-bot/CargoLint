@@ -115,8 +115,9 @@ What changes when they are taken over, before any test is corrected:
 - which inputs have recorded answers: the sample invoice through "Load sample invoice", and the descriptions the
   kept tests type; any other description comes out vague, with no code, and a file must be a packing list the parser
   accepts;
-- the three test routes and the fixture's helpers for them, and that every test resets the delay and the password
-  and drops its session in `afterEach`;
+- the three test routes and the fixture's helpers for them, and that the fixture file's automatic cleanup clears the
+  password first, then resets the delay and drops the session, after every test of every spec file, which therefore
+  imports `test` from the fixture file;
 - one worker, tests in order, no retry; no value that changes with the date (the freshness warning's day count) or
   the machine;
 - how to run the suite by hand ([quickstart.md](../quickstart.md) §3).
@@ -130,8 +131,10 @@ the platform's anti-cheat script on top.
    React UI blocks it, with a comment that names the issue, as `// blocked by #<n>: <one sentence>`.
 2. No fixed sleep (`waitForTimeout`, `setTimeout`), no wait above 60 000 ms, no `try` or `catch` around an
    assertion, no `test.describe.configure` and no `test.slow`.
-3. Every test resets the offline API's delay and password and drops its session in `afterEach`, also after a
-   failed assertion.
+3. Every test leaves the offline API as it found it: an automatic fixture of `react-fixtures.ts` clears the password
+   first, while the module still knows it, then resets the delay and drops the tab's session, after every test, also
+   after a failed assertion; every spec file imports `test` from `react-fixtures.ts`, never from `@playwright/test`,
+   so that the fixture runs for it (the author's answer of 2026-12-16, code review round 1 of the feature PR).
 4. No assertion on a value that changes with the date or the machine.
 5. A request the test waits for is awaited before the assertion on its result.
 6. No test is run a second time to make it pass: the settings retry nothing (§1), and rule 2 keeps a test file from
@@ -167,9 +170,10 @@ feature PR's description takes its list from there.
 the numbers of the 53 kept tests are all in the spec file; rules 1, 2 and 4 hold for every `.ts` file of the folder
 (no `.only`, no `.skip`, `test.fixme` only under its issue comment, no fixed sleep, no time limit above 60 000 ms,
 no `try` or `catch` within five lines of an assertion, no `test.slow`, no `test.describe.configure`, no day count
-of the freshness warning); the spec file's `afterEach` resets the delay and the password and drops the session; and
-the traceability script scans the folder's `.ts` files and reads feature 039's ids from the spec file (§4). Each
-rule is also run on a planted copy that breaks it.
+of the freshness warning); the fixture file's automatic cleanup clears the password first, then resets the delay
+and drops the session, and every `*.spec.ts` of the folder imports `test` from the fixture file and not from
+`@playwright/test`; and the traceability script scans the folder's `.ts` files and reads feature 039's ids from the
+spec file (§4). Each rule is also run on a planted copy that breaks it.
 
 **Ids of another feature.** A Python test file of this feature, marked `FEATURE = "038"`, holds no id of another
 feature, in any spelling, comments included. With the marker the traceability script counts every `FR-###` and

@@ -245,9 +245,10 @@ passed on a second try would be a plain pass in the report the platform reads an
 - `tests/unit/test_react_suite.py` pins, on the files' text, what a later change must not undo: the numbers of the 53
   kept tests are all there; no `.only` and no `.skip`; `test.fixme` only under a comment that names an issue; no
   fixed sleep, no `test.slow`, no `test.describe.configure`, no time limit above 60 000 ms; no `try` or `catch`
-  within five lines of an assertion; no day count of the freshness warning; the spec file's `afterEach` resets the
-  delay and the password and drops the session; the traceability script scans the folder and reads feature 039's
-  marker. The file computes feature 039's ids where it needs them and writes none out ("Traceability" below).
+  within five lines of an assertion; no day count of the freshness warning; the fixture file's automatic cleanup
+  clears the password first, then resets the delay and drops the session, and every spec file imports `test` from
+  the fixture file; the traceability script scans the folder and reads feature 039's marker. The file computes
+  feature 039's ids where it needs them and writes none out ("Traceability" below).
 
 ### Going live, and the paid runs
 
