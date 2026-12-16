@@ -8,7 +8,8 @@ The 53 tests that the generate run 49033728049 wrote against feature 039's React
 (quickstart.md §3). Each test that failed was handled by hand as FR-033 says (contracts/suites.md §3): its locator
 or its wait corrected; or its expectation or its input corrected, with the clause it follows in a comment at the
 corrected line; or, where the React UI contradicts feature 039's spec, an issue and `test.fixme`. No assertion was
-removed or weakened and no test was taken out.
+removed or weakened, except kept test 4's exact count, which follows feature 039's SC-007's wording as "at least", by
+the author's answer of 2026-12-16, and no test was taken out.
 
 ## The runs
 

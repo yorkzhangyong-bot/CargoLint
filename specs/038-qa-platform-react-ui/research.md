@@ -345,8 +345,8 @@ compare view at the time, as "Updating the platform" in `docs/qa-platform.md` as
 - **What they need.** The React UI at the base address (they open `/` and `/admin`), the offline API at
   `process.env.CARGOLINT_API_URL ?? 'http://127.0.0.1:8010'` for the test routes and for dropping the session, and
   nothing else: uploads are made from buffers, downloads are read from Playwright's own folder. Every test's
-  `afterEach` resets the delay, drops the tab's session and clears the password. Their titles cite feature 039's
-  requirements as bare ids.
+  `afterEach` in the kept branch's spec file resets the delay, drops the tab's session and clears the password. Their
+  titles cite feature 039's requirements as bare ids.
 - **The first run, 2026-12-14.** On this machine (Windows, `main` at 70cb51d, the offline API on 8010 behind
   `vite preview` on 4173, one worker, a 1280 × 720 window, Playwright 1.66.0 from `web/`, because the browser of the
   root's 1.65.1 is not installed here): 42 passed, 11 failed, 3 minutes 24 seconds.
