@@ -674,7 +674,8 @@ suite, `tests/e2e-react`, against the offline API behind the built React UI, on 
 model; it ends with the check `browser-tests-react`, and its heals carry the label `auto-heal-react`.
 `.github/workflows/generate-tests-react.yml` writes React tests from a spec (e.g. `specs/039-react-frontend`). The root
 `playwright.config.ts` runs the React suite when `TEST_DIR` names `tests/e2e-react`, and the Streamlit suite otherwise.
-Until the agents' key is added to the React callers, a failing React test starts no agent.
+A failing React test starts the triage agent, then the healer, the defect reporter or both, and they spend the agents'
+key (docs/qa-platform.md, "Cost"). The React callers hold that key; taking it out of them stops every paid React run.
 
 ## Knowledge base refresh
 

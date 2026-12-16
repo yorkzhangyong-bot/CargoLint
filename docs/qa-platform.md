@@ -11,7 +11,7 @@ request or an issue for review; they merge nothing.
 |---|---|---|
 | `.github/workflows/test-and-heal.yml` | every push to a pull request, every push to `main` | Runs the Playwright tests in `tests/e2e-browser` against the app started on the runner. No agent runs while they pass. When a test fails, the triage agent classifies each failure; selector drift goes to the healer, which opens an `auto-heal` pull request, and a real bug becomes an issue labelled `bug` and `agentic-qa`. |
 | `.github/workflows/generate-tests.yml` | a manual run with `spec_path`, nothing else | The planner and generator agents turn the spec into tests, checked against the running app; the tests run once more and come back as an `auto-generate` pull request, a draft when they fail. |
-| `.github/workflows/test-and-heal-react.yml` | every push to a pull request, every push to `main` | The same for the React UI: the Playwright tests in `tests/e2e-react` against the offline API behind the built React UI ([The React UI in CI](#the-react-ui-in-ci)); selector drift goes to an `auto-heal-react` pull request. While the caller passes no agents' key, a failing test ends the triage job at its credentials check, and no agent runs. |
+| `.github/workflows/test-and-heal-react.yml` | every push to a pull request, every push to `main` | The same for the React UI: the Playwright tests in `tests/e2e-react` against the offline API behind the built React UI ([The React UI in CI](#the-react-ui-in-ci)); selector drift goes to an `auto-heal-react` pull request, and a real bug becomes an issue labelled `bug` and `agentic-qa`. |
 | `.github/workflows/generate-tests-react.yml` | a manual run with `spec_path`, nothing else | The same for the React UI: tests in `tests/e2e-react`, explored against the offline API behind the built React UI. |
 | `.github/workflows/traceability.yml` | every pull request to `main`: opened, pushed to, reopened, or its description edited | No agent and no model: the spec check, or the tests-traceability check and the description rules ([Traceability](#traceability)). |
 
@@ -30,9 +30,10 @@ has `continue-on-error` so that triage and healing can follow, and `qa / Triage`
 such a pull request to run its checks.
 
 `browser-tests-react` (`test-and-heal-react.yml`) is the React UI's check, built the same way: a job of CargoLint's own
-after the platform's, green only when the React tests ran and passed. The author adds it to the required checks once
-the agents' key is in the React callers and the run after that commit is green. The platform's React jobs are no
-substitute either: `qa-react / Run playwright tests` stays green when a React test fails.
+after the platform's, green only when the React tests ran and passed. The author adds it to the required checks, now
+that the agents' key is in the React callers and the run after that commit was green (run 49742118752). The
+platform's React jobs are no substitute either: `qa-react / Run playwright tests` stays green when a React test
+fails.
 
 ## Secrets
 
@@ -42,11 +43,10 @@ Environment never reach the platform's reusable workflows):
 | Secret | What it is for |
 |---|---|
 | `DEEPSEEK_API_KEY` | The agents' model: OpenCode with the platform's default model, `deepseek/deepseek-flash`. A dedicated key with a low spending limit, because within an agent step it sits in the agent's environment. |
-| `CI_APP_OPENROUTER_API_KEY` | CargoLint's own key in CI, separate from the demo's and the refresh workflow's. The callers pass it to the app as `OPENROUTER_API_KEY` inside the `APP_ENV` secret, which the platform loads only into the test runs and masks in the logs, never into an agent step. Never pass it as the platform's top-level `OPENROUTER_API_KEY` secret: that one goes to the OpenCode agents. The test runs execute the generated and healed tests, code an agent wrote, with this key in their environment, so such code can read and spend it: its credit limit at OpenRouter is the real cap. A test must never log its environment, because the JUnit report, the `test-results` artifact and a green run's locator record, the artifact `locator-record-<sha>`, are public. |
+| `CI_APP_OPENROUTER_API_KEY` | CargoLint's own key in CI, separate from the demo's and the refresh workflow's. The Streamlit callers pass it to the app as `OPENROUTER_API_KEY` inside the `APP_ENV` secret, which the platform loads only into the test runs and masks in the logs, never into an agent step. Never pass it as the platform's top-level `OPENROUTER_API_KEY` secret: that one goes to the OpenCode agents. The test runs execute the generated and healed tests, code an agent wrote, with this key in their environment, so such code can read and spend it: its credit limit at OpenRouter is the real cap. A test must never log its environment, because the JUnit report, the `test-results` artifact and a green run's locator record, the artifact `locator-record-<sha>`, are public. |
 
-The React callers pass the agents' key only, `DEEPSEEK_API_KEY`, and only from the commit that adds it after the
-author's approval: until then they pass no secret, and a failing React test starts no agent. They pass no `APP_ENV`:
-the offline API calls no model and needs no key of CargoLint's.
+The React callers pass the agents' key only, `DEEPSEEK_API_KEY`, added in a commit of its own after the author's
+approval. They pass no `APP_ENV`: the offline API calls no model and needs no key of CargoLint's.
 
 Repository settings the platform needs: Settings › Actions › General › "Allow GitHub Actions to create and approve pull
 requests" is on (the auto-heal and auto-generate pull requests). The default workflow permissions stay read-only; the
@@ -87,9 +87,9 @@ job:
   scratch path is an exact path or folder, with no pattern, so they can't be listed; the start command sets
   `PYTHONDONTWRITEBYTECODE=1` instead, and Python writes none.
 - **The demo knowledge base.** The app fetches it at its first page load, after the record, into `store/` and
-  `data/taric.jsonl`. The callers name these two fixed paths in `scratch_paths`: at the check their untracked files
-  are deleted instead of compared. The app started for the test run then finds no `store/` and fetches the 150 MB a
-  second time, about half a minute more in such a job.
+  `data/taric.jsonl`. The Streamlit callers name these two fixed paths in `scratch_paths`: at the check their untracked
+  files are deleted instead of compared. The app started for the test run then finds no `store/` and fetches the
+  150 MB a second time, about half a minute more in such a job.
 
 The list was checked without a paid run: the platform's script, run on the author's machine around a page load that
 fetched the demo knowledge base and the smoke test, named no file but the scratch files it deleted (the description
@@ -135,7 +135,8 @@ The workspace check of a heal or generate job finds nothing that the two program
 record: a dry run on the author's machine, the platform's script around the two programs and a run of the React suite,
 ended "as recorded" (the description of the feature's pull request), so the React callers name no `scratch_paths`.
 The preview's lock file, `web/node_modules/.vite/lock/<hash>.json`, is written when the preview starts, before the
-record, and stays as it is. The run was on Windows, so the first heal or generate job on a runner is the last word.
+record, and stays as it is. The run was on Windows; on a runner, the heal job's check passed in the heal proof (run
+49744217184), and the generate job's check runs for the first time in the generate proof.
 
 ## Browser tests
 
@@ -187,8 +188,8 @@ For the React UI, run "Generate tests (React)" (`generate-tests-react.yml`) the 
 `gh workflow run generate-tests-react.yml -f spec_path=specs/039-react-frontend`. Its tests come back in
 `tests/e2e-react`. The agents explore the React UI over the offline API, so they see recorded answers: the sample
 invoice through "Load sample invoice", and the descriptions the kept tests type; any other description comes out vague,
-with no code ([tests/e2e-react/README.md](../tests/e2e-react/README.md)). Until the agents' key is in the React
-callers, a run ends at the platform's credentials check, before any agent.
+with no code ([tests/e2e-react/README.md](../tests/e2e-react/README.md)). Each run starts the planner, the
+generator and the pull-request writer, which spend the agents' key ([Cost](#cost)).
 
 The platform template's other trigger, an issue labelled `ready-for-tests`, is left out: the platform reads the issue
 when the job runs, so its raw text, hidden HTML comments and edits made after the label included, would become agent
@@ -235,10 +236,10 @@ workflow's own test run, by design; and the pull request then commits what they 
   generation; on OpenCode a turn is emulated as 30 s).
 - A generate run costs a planner, a generator and a pull-request writer.
 - A React run is free while its tests pass, as the Streamlit run is: runner minutes only (the installs, the build,
-  Chromium). Once the agents' key is in the React callers, each push to a pull request or to `main` whose React tests
-  fail starts the triage agent, then the healer, the defect reporter or both, and a run of "Generate tests (React)"
-  starts a planner, a generator and a pull-request writer; before that commit none of them starts. A React test never
-  spends the app's key: the offline API calls no model.
+  Chromium). Each push to a pull request or to `main` whose React tests fail starts the triage agent, then the
+  healer, the defect reporter or both, and a run of "Generate tests (React)" starts a planner, a generator and a
+  pull-request writer. Taking the agents' key out of the two React callers stops every paid React run. A React test
+  never spends the app's key: the offline API calls no model.
 - The app's key is spent by tests that check lines: about $0.002 a line, from the end-to-end evaluation's $0.27 for 120
   lines. The smoke test checks none; a generated test that checks lines spends on every run of `test-and-heal.yml`.
 - The spending limits on the two keys are the hard cap.
