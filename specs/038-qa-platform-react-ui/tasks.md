@@ -407,9 +407,9 @@ spend.
   the cost of one generate run (4.74 × C); all at the agents' time limits (research R-14), with C filled in; that
   stage 3 and backlog item 40 will bring more red runs; and that taking the key out again stops every paid run of
   the React callers. Wait for the approval (FR-050, FR-052)
-- [ ] T049 [US5] In `tests/unit/test_qa_callers.py`, add the test that the React callers pass only the agents' key.
+- [x] T049 [US5] In `tests/unit/test_qa_callers.py`, add the test that the React callers pass only the agents' key.
   Run it and see it fail (FR-044)
-- [ ] T050 [US5] Before this commit the coordinator creates the label `auto-heal-react` in CargoLint, once, with `gh
+- [x] T050 [US5] Before this commit the coordinator creates the label `auto-heal-react` in CargoLint, once, with `gh
   label create auto-heal-react --repo yorkzhangyong-bot/CargoLint` (the author's approval of 2026-12-15); this task
   confirms with `gh label list --repo yorkzhangyong-bot/CargoLint` that it exists before the push, and T057 records it
   in the feature PR's description. The key's commit: the `secrets:` block with `DEEPSEEK_API_KEY` in
@@ -429,7 +429,7 @@ spend.
 **Independent Test**: for the base branch `proof/038-heal`, an open pull request labelled `auto-heal` stays as it
 was, and a second one, labelled `auto-heal-react`, holds the repair.
 
-- [ ] T051 [US5] **Gate, paid.** Ask the author through the coordinator for the heal proof's approval: the scene
+- [x] T051 [US5] **Gate, paid.** Ask the author through the coordinator for the heal proof's approval: the scene
   (the branches `proof/038-heal` and `proof/038-standin`; the planted change of one locator in
   `tests/e2e-react/pages/GatePage.ts`; the stand-in pull request, labelled `auto-heal` by hand, in place of a
   Streamlit heal's, with `[skip ci]` in its commit, so that it starts no workflow); the event (opening the pull
@@ -440,21 +440,21 @@ was, and a second one, labelled `auto-heal-react`, holds the repair.
   the worst case of one triage (0.59 × C) beside the proof's own estimate; whether the Linux run of T039 was made,
   and if it was not, that the restart of the start command is first exercised inside this paid run; the clean-up.
   Wait (FR-050, FR-054)
-- [ ] T052 [US3] Set the scene, in this order, so that the stand-in is open before any heal job looks: create
+- [x] T052 [US3] Set the scene, in this order, so that the stand-in is open before any heal job looks: create
   `proof/038-standin` from the feature branch with one harmless line in `tests/e2e-react/README.md`, in a commit
   whose message carries `[skip ci]`, and `proof/038-heal` from the feature branch with the planted locator; push
   both branches, which starts no test-and-heal run; open the stand-in's pull request into `proof/038-heal` and
   label it `auto-heal` by hand; see with `gh run list --repo yorkzhangyong-bot/CargoLint --branch
   proof/038-standin` that no workflow started for it; then open the pull request of `proof/038-heal` into the
   feature branch (FR-054)
-- [ ] T053 [US3] Watch both runs of that pull request (quickstart.md §5). The Streamlit run: `watch_run <id>
+- [x] T053 [US3] Watch both runs of that pull request (quickstart.md §5). The Streamlit run: `watch_run <id>
   "qa / Triage"`, cancelled at the sign. The React run is the proof: the test job fails on the one test, triage
   runs, then the healer and the pull-request writer; note each agent step's minutes and cancel at the cap. The
   proof holds when `gh pr list --base proof/038-heal --state open` shows the stand-in, with no new commit and no
   comment, and a second pull request labelled `auto-heal-react`, on a branch `auto-heal-react/<run_id>`, that
   changes `tests/e2e-react/pages/GatePage.ts` only, and when the heal job's label check passed. Triage read the plant
   as a real bug: close the issue it opened, write the outcome down, and stop (FR-054, SC-008)
-- [ ] T054 [US3] Clean up: close the three pull requests of the proof unmerged and delete their branches
+- [x] T054 [US3] Clean up: close the three pull requests of the proof unmerged and delete their branches
   (`proof/038-heal`, `proof/038-standin`, `auto-heal-react/<run_id>`); the label stays. Write down the run's
   number, the agents' minutes, the outcome and the run's own cost as the author reads it, next to the estimate
   (FR-050, FR-054)
@@ -465,15 +465,15 @@ was, and a second one, labelled `auto-heal-react`, holds the repair.
 
 **Purpose**: the records, the checks and the description of the feature PR
 
-- [ ] T055 [P] Write `specs/038-qa-platform-react-ui/traceability.md`: one line `038/<id>: <reason>` for each id
+- [x] T055 [P] Write `specs/038-qa-platform-react-ui/traceability.md`: one line `038/<id>: <reason>` for each id
   of the plan's second traceability table (20 requirements and 8 criteria), with the platform PR's number and
   tests, the run numbers and the pull requests that hold the approvals. With it the feature PR's `traceability`
   check turns green (FR-046)
-- [ ] T056 [P] `docs/backlog.md`: item 38 (what was built, in which pull requests; that the offline API replaces
+- [x] T056 [P] `docs/backlog.md`: item 38 (what was built, in which pull requests; that the offline API replaces
   `python -m api` and why; the heal proof's result; what stage 3 takes over) and item 33's sentence on the items
   that come before stage 3. Item 38 is not marked done here: the documents PR does that when the generate proof
   has succeeded (T061). `docs/qa-platform.md`: the measured times of T046 (FR-045)
-- [ ] T062 [P] `docs/qa-platform.md`, the five documentation nits of the pin PR's review (pull request #42, review
+- [x] T062 [P] `docs/qa-platform.md`, the five documentation nits of the pin PR's review (pull request #42, review
   round 1, findings 2 to 6; the author's decision of 2026-12-15): "Required checks" names `qa / Verdict` too among the
   platform's checks that are skipped while the tests pass; "Reviewing the platform's pull requests" says, in this
   order, that the workspace check runs before the steps with `APP_ENV`, that the agents' tests run in those steps, and
@@ -482,7 +482,7 @@ was, and a second one, labelled `auto-heal-react`, holds the repair.
   that bytecode would land in `.venv/` as well as in the source tree; "Secrets" names the public artifact
   `locator-record-<sha>` beside the JUnit report and the `test-results` artifact; "Generating tests" says that the
   agents cannot upload a file while they explore (FR-015)
-- [ ] T057 Run the offline suite, `scripts/check_spec.py specs/038-qa-platform-react-ui` and the traceability check
+- [x] T057 Run the offline suite, `scripts/check_spec.py specs/038-qa-platform-react-ui` and the traceability check
   as CI runs it (quickstart.md §7). Write the feature PR's description: `Spec-PR: #n` and the `spec-change:` line;
   the 53 tests with their outcome, from `kept-tests.md`, each corrected expectation and each corrected input with
   the clause it follows; each approval with its estimate, cap, run and cost, among them what the pushes ran under
