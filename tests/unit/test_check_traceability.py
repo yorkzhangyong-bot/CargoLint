@@ -65,6 +65,16 @@ def test_the_react_uis_tests_are_scanned_and_trace_with_a_feature_marker(tmp_pat
     assert ct.traced_ids("997w", scanned) == {"FR-002", "SC-001", "FR-010"}
 
 
+def test_the_react_suites_folder_is_scanned_and_traces_with_a_feature_marker(tmp_path):
+    wanted = [write(tmp_path, "tests/e2e-react/react-ui.spec.ts",
+                    "const FEATURE = '997r';\ntest('1. x [FR-003]', () => {});\n"),
+              write(tmp_path, "tests/e2e-react/react-fixtures.ts", "const FEATURE = '997r';\n// SC-002\n")]
+    readme = write(tmp_path, "tests/e2e-react/README.md", "const FEATURE = '997r';\nFR-004 in the folder's notes\n")
+    scanned = ct.scanned_files(tmp_path)
+    assert [p for p in scanned if "e2e-react" in p.parts] == sorted(wanted) and readme not in scanned
+    assert ct.traced_ids("997r", scanned) == {"FR-003", "SC-002"}
+
+
 def test_the_spec_change_note_is_needed_only_with_a_spec_and_an_app_change():
     both = ["specs/998-x/spec.md", "tools/check.py"]
     assert ct.pr_rule_problems(both, "Spec-PR: #7") == [

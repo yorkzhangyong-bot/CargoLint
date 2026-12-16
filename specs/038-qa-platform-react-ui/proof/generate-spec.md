@@ -28,8 +28,9 @@ the existing tests reach the screens.
   here.
 - **One check at a time.** The API runs one check at a time for all sessions, so the tests run in order, in one
   worker.
-- **Each test cleans up.** A test that started a check drops its session afterwards, as the existing tests'
-  `afterEach` does; a test that changed the API's test controls resets them.
+- **Each test cleans up.** Import `test` and `expect` from `tests/e2e-react/react-fixtures.ts`, never from
+  `@playwright/test`: its automatic fixture clears the demo password, resets the delay and drops the tab's session
+  after every test, so a test needs no cleanup of its own.
 - **Dates.** The screen may show a warning that counts the days since the knowledge base was built. The number
   changes every day; do not assert it.
 - **Not part of this spec**: uploading a file, the password gate, a line's detail panel, accepting a line, the

@@ -81,6 +81,17 @@
   Outside spec.md: the tasks have four gates again (T044 cites the approval and asks nothing), and the run of the
   start command under Linux installs Node 24, `uv` and `pipx` in WSL at user level only. No requirement or
   criterion was added or removed: 43 FR and 11 SC.
+- Validation run 7 (2026-12-15, after the platform pull request's first review: GitHub refuses to create a label for a
+  token without `issues: write`, and the author dropped the label's creation): all items pass. The sections touched
+  were the Clarifications (the answer and its three points, with notes at answer 1, the seventh assumption and the
+  answer on the default path), User Story 2 (its introduction and scenario 2), User Story 3 (its Independent Test: the
+  label created beforehand), the Edge Cases (a heal label the repository does not have), FR-004 (the heal job creates
+  no label; for a label of the caller's own it checks early, right after the platform's checkout, before anything is
+  installed and before any agent runs, that the repository has it, and a missing or unreadable label fails the job
+  with an `::error::` message and opens no pull request), FR-005, FR-008 (the documents say that the caller creates
+  its label) and the Assumptions (the coordinator creates `auto-heal-react` once, before the key's commit). Outside
+  spec.md: contracts/platform.md §1, §2, §4 and §6, research R-07, plan.md, data-model.md §3 and §6, and tasks T004,
+  T007, T008, T011, T041, T050, T053 and T057. No requirement or criterion was added or removed: 43 FR and 11 SC.
 - "No implementation details": the feature is about build and test tooling, and the author's requirement, four
   decisions and nine answers name it (the two repositories, the offline API's command, `npm run build`,
   `vite preview`, the ports, the pin, `PYTHONDONTWRITEBYTECODE=1`, scratch paths, `heal_label`, `TEST_DIR`,

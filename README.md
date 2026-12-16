@@ -669,6 +669,14 @@ with 401 there, and only the workflow's own test runs classify lines. The secret
 `CI_APP_OPENROUTER_API_KEY` for the app's test runs only), the labels, the cost and how to run the tests locally are in
 [docs/qa-platform.md](docs/qa-platform.md).
 
+Two more callers do the same for the React UI (feature 038). `.github/workflows/test-and-heal-react.yml` runs the React
+suite, `tests/e2e-react`, against the offline API behind the built React UI, on recorded answers with no key and no
+model; it ends with the check `browser-tests-react`, and its heals carry the label `auto-heal-react`.
+`.github/workflows/generate-tests-react.yml` writes React tests from a spec (e.g. `specs/039-react-frontend`). The root
+`playwright.config.ts` runs the React suite when `TEST_DIR` names `tests/e2e-react`, and the Streamlit suite otherwise.
+A failing React test starts the triage agent, then the healer, the defect reporter or both, and they spend the agents'
+key (docs/qa-platform.md, "Cost"). The React callers hold that key; taking it out of them stops every paid React run.
+
 ## Knowledge base refresh
 
 The EBTI rulings and the TARIC snapshot the hosted demo runs on are published as GitHub releases of this repository
@@ -910,7 +918,7 @@ rag/            loader (CLI), nomenclature (SKOS), bti (EBTI), rules (ICS2 PDFs)
 scripts/        refresh_taric.py, refresh_ebti.py: the knowledge base refresh commands (feature 013); check_spec.py, check_traceability.py: the traceability job
 data/           processed knowledge base, rule lists, shipper history (synthetic), sample lists (xlsx, gbk csv, text pdf, photo), labelled set, SOURCES.md
 store/          Chroma vectors (nomenclature in chroma/, rulings in chroma-bti/), BM25 pickle, BTI document store (git-ignored; rebuilt by the loader)
-tests/          unit, integration, adversarial, live, eval (run_eval.py, make_big_list.py), fixtures, e2e-browser (Playwright, with playwright.config.ts and package.json at the root), web (the React UI's offline API, fixtures generator, Streamlit baseline and their tests)
+tests/          unit, integration, adversarial, live, eval (run_eval.py, make_big_list.py), fixtures, e2e-browser (Playwright, with playwright.config.ts and package.json at the root), e2e-react (the React suite of the QA platform), web (the React UI's offline API, fixtures generator, Streamlit baseline and their tests)
 ```
 
 ## Data attribution

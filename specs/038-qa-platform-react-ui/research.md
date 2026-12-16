@@ -240,26 +240,40 @@ React settings retry nothing, with or without `CI` set (R-02).
   hold at most 50 characters. So the pattern is `^[a-z0-9][a-z0-9-]{0,49}$`, checked in the test job before anything
   is installed. The platform's own test requires "Check the healer input" to be that job's first step
   (`tests/run-tests.sh`, "healer-input-wiring"), so the new check is the second step.
-- **A label of the caller's own is created when missing.** The author's answer, narrowed on 2026-12-15 after the
-  review: the step runs only when `heal_label` is set to something other than `auto-heal`. The heal job has
-  `pull-requests: write`, which allows listing and creating labels. A new step right before the search lists the
-  repository's labels and creates the label when it is not there, as `scripts/report-defects.sh` does for the defect
-  labels; so neither the search nor the pull-request step meets a label the repository does not have. A label that
-  cannot be created is a warning, and the two steps go on as today. With the default label the step does not run:
-  such a caller would otherwise get one more read of the repository's labels in each heal job, a description on a
-  newly created `auto-heal` label, and a warning when the read or the creation failed, which is not "exactly as
-  before". The platform's README keeps telling a consumer to create `auto-heal` by hand, as it does today.
+- **A label of the caller's own is created by the caller; the heal job checks it.** The platform PR's first round
+  created the label in a step of the heal job. Its review (2026-12-15) found that this cannot work: GitHub has
+  refused, since about April 2025, to create a label for a token without `issues: write`, although its REST reference
+  still names `pull-requests: write` (googleapis/release-please-action#1105; actions/labeler#870 and its README;
+  shogo82148/actions-commit-and-create-pr#96). The heal job has `contents: write` and `pull-requests: write`, and a
+  job's own permissions replace what the caller grants; `scripts/report-defects.sh` creates its labels in a job with
+  `issues: write`. The author decided the same day: the heal job creates no label; the input's description and the
+  README say that a caller with a label of its own creates it first; for a label other than `auto-heal` the heal job
+  checks that the repository has it and fails with an `::error::` message when it does not, so no pull request is
+  opened without its label. The check runs early, right after the platform's checkout, before anything is installed
+  and before any agent runs, and it fails in the same way when the labels cannot be read. The read: `gh label list` is
+  a GraphQL query on `repository.labels` (cli/cli, `pkg/cmd/label/http.go`); GitHub's REST reference names `issues:
+  read` or `pull-requests: read` for the label endpoints, and neither for a public repository; on a private repository
+  a GitHub App with only metadata and pull-request access read the labels through the same GraphQL field (cli/cli
+  discussion #5307, 2022). No report of a refused label read was found, but none after April 2025 shows the read with
+  `pull-requests` alone on a private repository; CargoLint and the platform are public. Adding a label that exists to
+  a pull request needs `pull-requests: write` only. CargoLint's `auto-heal-react` is created once by the coordinator,
+  before the key's commit (T050). With the default label the check does not run: such a caller would otherwise get one
+  more read of the repository's labels in each heal job and a new way to fail, which is not "exactly as before". The
+  platform's README keeps telling a consumer to create `auto-heal` by hand, as today.
 - **"Exactly as before" as a test.** No test of the platform reads the search, the label or the branch today, so the
   platform PR adds them: a static check of the workflow (the input and its default, the job's value, the search, the
-  label and branch expressions, the creation step's `if`, and the title, commit message and comment unchanged), and
-  replays of the steps' own `run` blocks with a stand-in `gh` on the path, as the platform's suite replays the
-  workspace check. The replay of the default path compares the search with the command of c82a2ae and shows that
-  no label step runs there: the stand-in `gh` gets the one search and no `label` call.
+  label and branch expressions, the label check's place and `if`, and the title, commit message and comment
+  unchanged), and replays of the steps' own `run` blocks with a stand-in `gh` on the path, as the platform's suite
+  replays the workspace check. The replay of the default path compares the search with the command of c82a2ae and
+  shows that no label step runs there: the stand-in `gh` gets the one search and no `label` call.
 - **Other consumers.** Kestrel, agentic-qa-benchmark and agentic-qa-benchmark-runner call the platform at `@main`
   and have one test-and-heal caller each; none sets the input, so each keeps the default path.
 
 **Set aside**: a hidden marker in the pull request's description that names the caller's workflow file (question 1,
-option B): it changes every consumer's heal pull requests and needs a rule for pull requests opened before it.
+option B): it changes every consumer's heal pull requests and needs a rule for pull requests opened before it. Also
+set aside, by the author on 2026-12-15: creating a label of the caller's own in the heal job (the platform PR's first
+round), which needs `issues: write`, by granting that permission to the heal job or in a separate job without agents
+(options a and b of the platform PR's review).
 
 ## R-08 The workspace check, scratch paths and bytecode
 
@@ -331,8 +345,8 @@ compare view at the time, as "Updating the platform" in `docs/qa-platform.md` as
 - **What they need.** The React UI at the base address (they open `/` and `/admin`), the offline API at
   `process.env.CARGOLINT_API_URL ?? 'http://127.0.0.1:8010'` for the test routes and for dropping the session, and
   nothing else: uploads are made from buffers, downloads are read from Playwright's own folder. Every test's
-  `afterEach` resets the delay, drops the tab's session and clears the password. Their titles cite feature 039's
-  requirements as bare ids.
+  `afterEach` in the kept branch's spec file resets the delay, drops the tab's session and clears the password. Their
+  titles cite feature 039's requirements as bare ids.
 - **The first run, 2026-12-14.** On this machine (Windows, `main` at 70cb51d, the offline API on 8010 behind
   `vite preview` on 4173, one worker, a 1280 × 720 window, Playwright 1.66.0 from `web/`, because the browser of the
   root's 1.65.1 is not installed here): 42 passed, 11 failed, 3 minutes 24 seconds.

@@ -33,6 +33,7 @@ npm --prefix web ci            # the React UI's packages (feature 039), from web
 npm --prefix web run dev       # the React UI: http://127.0.0.1:5173, beside `python -m api` (http://127.0.0.1:8000)
 npm --prefix web test          # the React UI's component tests (Vitest), offline
 npm --prefix web run e2e       # build + Playwright against the offline API; on Windows set PYTHON=.venv/Scripts/python
+TEST_DIR=tests/e2e-react npx playwright test  # the QA platform's React suite (feature 038): start the offline API and the preview first (tests/e2e-react/README.md)
 ```
 
 The browser tests start the offline API, `python -m tests.web.offline_api`: the real API on recorded answers, behind a

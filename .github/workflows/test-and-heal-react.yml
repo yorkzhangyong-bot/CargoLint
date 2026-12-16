@@ -1,0 +1,68 @@
+# The agentic QA platform's test-and-heal workflow for the React UI (docs/qa-platform.md): the Playwright browser
+# tests in tests/e2e-react run on every pull request and on every push to main, against the offline API (the API's own
+# code on recorded answers, no model) behind the built React UI, which the workflow starts on the runner. The Streamlit
+# suite keeps its own caller, test-and-heal.yml. A pull request that changes this file runs it as changed.
+#
+# Cost: no agent runs while the tests pass. Each push whose React tests fail starts the triage agent, then the healer,
+# the defect reporter or both, and they spend API budget (docs/qa-platform.md, "Cost").
+#
+# Permissions: contents + pull-requests for auto-heal PRs, issues for defect reports, as in test-and-heal.yml.
+#
+# Documents: docs/qa-platform.md, tests/e2e-react/README.md and specs/038-qa-platform-react-ui/ (contracts/callers.md).
+name: Test & heal (React)
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  qa-react:
+    # The platform at the same commit as the three other callers (docs/qa-platform.md, "Updating the platform").
+    uses: yorkzhangyong-bot/agentic-qa-platform/.github/workflows/test-and-heal.yml@b0748c1998b0c2b154b83451e8b2f48aa978df12 # main 2026-12-15
+    permissions: { contents: write, pull-requests: write, issues: write }
+    with:
+      framework: playwright
+      test_dir: tests/e2e-react
+      # The address the agents and the tests get: the built React UI.
+      app_url: http://127.0.0.1:4173
+      # Answers only when both programs run: the API's health, read through the React UI's address.
+      app_ready_url: http://127.0.0.1:4173/api/health
+      # The app, started by the workflow in each job that needs it, as two programs: the offline API on 127.0.0.1:8010
+      # (tests/web/offline_api.py: the API's own code on recorded answers, behind a guard that refuses every model
+      # call), with the locked dependencies through uv as the Streamlit callers run the app; and the built React UI,
+      # served by vite preview on 127.0.0.1:4173, which forwards /api/ to the offline API. The React UI's packages
+      # (web/package-lock.json) are installed and the UI is built once per job; a second start in the same job reuses
+      # them. When either program ends, the command ends and stops the other (wait -n; kill 0).
+      # PYTHONDONTWRITEBYTECODE=1: Python writes no bytecode file, which the platform's workspace check would find in a
+      # heal job; ANONYMIZED_TELEMETRY=False: the vector store's library sends nothing; CI=true: Vite registers no
+      # listener that ends its server when standard input ends. The command is printed in the log as written.
+      app_start_command: >-
+        export PYTHONDONTWRITEBYTECODE=1 ANONYMIZED_TELEMETRY=False CI=true
+        && { [ -d web/node_modules ] || npm --prefix web ci; }
+        && { [ -d web/dist ] || npm --prefix web run build; }
+        && { pipx run --spec uv==0.13.9 uv run --frozen --python 3.13 python -m tests.web.offline_api --port 8010
+        & CARGOLINT_API_URL=http://127.0.0.1:8010 npm --prefix web run preview
+        & wait -n; kill 0; }
+      # The installs and the build fit in it.
+      app_ready_timeout: 600
+      node_version: "24"
+      engine: opencode
+      # The React heals' pull requests carry a label of their own, so that they and the Streamlit caller's never mix.
+      # It is created by hand, once, in the repository: the heal job checks that it exists and creates none
+      # (docs/qa-platform.md, "Labels").
+      heal_label: auto-heal-react
+    secrets:
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+
+  # The check to require on main (docs/qa-platform.md, "Required checks"): green only when the React browser tests ran
+  # and passed, as browser-tests is for the Streamlit caller.
+  browser-tests-react:
+    needs: qa-react
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: The React browser tests ran and passed
+        env:
+          RESULT: ${{ needs.qa-react.result }}
+          FAILED: ${{ needs.qa-react.outputs.failed }}
+        run: test "$RESULT" = success && test "$FAILED" = false
