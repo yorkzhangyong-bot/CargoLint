@@ -221,7 +221,7 @@ workflow's own test run, by design; and the pull request then commits what they 
 | `ready-for-tests` | Not used by CargoLint: `generate-tests.yml` has no issue trigger ([Generating tests](#generating-tests)). |
 | `auto-generate` | Set by the platform on a pull request of generated tests. |
 | `auto-heal` | Set by the platform on a pull request of healed tests. A later heal for the same base branch updates the open one. |
-| `auto-heal-react` | Set by the platform on a pull request of healed React tests (the `heal_label` of `test-and-heal-react.yml`), so that React and Streamlit heals never mix. Created by hand, once, before the agents' key is added to the React callers (`gh label create auto-heal-react`); the heal job checks that it exists, fails early with an error when it does not, and creates none. |
+| `auto-heal-react` | Set by the platform on a pull request of healed React tests (the `heal_label` of `test-and-heal-react.yml`), so that React and Streamlit heals never mix. Created by hand, once, before the first React heal run (`gh label create auto-heal-react`); the heal job checks that it exists, fails early with an error when it does not, and creates none. |
 | `bug`, `agentic-qa` | Set by the platform on the issue of a real bug; it finds the open issue for the same failure again by `agentic-qa`. |
 
 ## Cost
