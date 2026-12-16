@@ -60,8 +60,10 @@ next one.
 ## The rules
 
 These hold for every test here, written by hand or by an agent. The platform's anti-cheat script checks an agent's
-change on top, and `tests/unit/test_react_suite.py` pins rules 1 to 4: rule 3 by the cleanup fixture, its order and
-every spec file's import of `test`.
+change on top, and `tests/unit/test_react_suite.py` pins rules 1 to 4. Rule 3 is pinned by the cleanup fixture:
+automatic, its first statement after the test `await setGate(null);` (before the page is read), then the delay reset
+and the session dropped; and by the import of `test` from `react-fixtures.ts` in every file Playwright runs as tests
+(`*.spec.ts`, `*.test.ts` and their `.js`, `.tsx` and similar forms).
 
 1. No focused test (`.only`) and no skipped test (`.skip`). `test.fixme` stands on a test only when a defect of the
    React UI blocks it, under a comment that names the issue: `// blocked by #<n>: <one sentence>`.
@@ -90,8 +92,10 @@ A kept test that fails is handled by hand in one of three ways:
   names the test, the clause and what the screen shows.
 
 A wait whose limit is itself the requirement the test asserts, such as the two seconds of feature 039's SC-007 in
-kept test 4, counts as an expectation: its limit is never raised. No assertion is removed or weakened, and no test
-is taken out. `specs/038-qa-platform-react-ui/kept-tests.md` lists the 53 kept tests with their outcome.
+kept test 4, counts as an expectation: its limit is never raised. No assertion is removed or weakened, except kept
+test 4's exact count, which follows feature 039's SC-007's wording as "at least", by the author's answer of
+2026-12-16, and no test is taken out. `specs/038-qa-platform-react-ui/kept-tests.md` lists the 53 kept tests with
+their outcome.
 
 ## Running the suite by hand
 

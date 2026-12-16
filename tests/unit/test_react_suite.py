@@ -23,10 +23,13 @@ ROOT = Path(__file__).resolve().parents[2]
 SUITE = ROOT / "tests" / "e2e-react"
 SPEC = "react-ui.spec.ts"
 FIXTURES = "react-fixtures.ts"
-CLEANUP = {"the password cleared": "await setGate(null)",              # in this order, after `await use()`
+GATE = "await setGate(null);"                           # the first statement after `await use();`
+CLEANUP = {"the password cleared": "await setGate(null)",
            "the delay reset": "await setDelay({ step: 0, call: 0 })",
            "the session dropped": "await deleteSession("}
 IMPORT = re.compile(r"""import\s+(type\s+)?\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]""")
+# Playwright's default testMatch, **/*.@(spec|test).?(c|m)[jt]s?(x): the files it runs as tests under the folder
+TEST_FILE = re.compile(r"\.(?:spec|test)\.[cm]?[jt]sx?$")
 KEPT = set(range(1, 58)) - {17, 30, 31, 53}             # the 53 tests of pull request #32, numbered 1 to 57 with gaps
 
 # As the platform's scripts/anti-cheat.sh reads a line: comment lines are skipped, strings blanked, a trailing comment
@@ -101,33 +104,32 @@ def cleanup_block(fixtures_text: str) -> tuple[int, int]:
 
 
 def cleanup_problems(fixtures_text: str) -> list[str]:
-    """What the fixture file's cleanup leaves out of rule 3: an automatic fixture whose teardown, after `await use()`,
-    clears the password first, while the module still knows it, then resets the delay and drops the session."""
+    """What the fixture file's cleanup leaves out of rule 3: an automatic fixture whose teardown, after `await use();`,
+    clears the password as its first statement, while the module still knows it and before the page is read, then
+    resets the delay and drops the session. Comment lines do not count."""
     start, end = cleanup_block(fixtures_text)
     if start < 0:
         return ["no cleanup fixture"]
-    block = fixtures_text[start:end]
+    block = "\n".join(line for line in fixtures_text[start:end].splitlines() if not line.strip().startswith("//"))
     problems = [] if "{ auto: true }" in block else ["not automatic"]
-    teardown = block[block.find("await use()"):] if "await use()" in block else ""
-    at = {what: teardown.find(call) for what, call in CLEANUP.items()}
-    problems += [what for what, n in at.items() if n < 0]
-    first, *rest = at.values()
-    if min(at.values()) >= 0 and first > min(rest):
+    teardown = block.partition("await use();")[2] if "await use();" in block else ""
+    problems += [what for what, call in CLEANUP.items() if call not in teardown]
+    if CLEANUP["the password cleared"] in teardown and not teardown.lstrip().startswith(GATE):
         problems.append("the password cleared first")
     return problems
 
 
 def import_problems(folder: Path) -> list[str]:
-    """Each spec file of the folder that does not import `test` from the fixture file, or that imports it from
-    @playwright/test, and so would run without the fixtures."""
+    """Each file of the folder that Playwright runs as tests and that does not import `test` from the fixture file, with
+    or without an extension, or that imports it from @playwright/test, and so would run without the fixtures."""
     problems = []
-    for path in sorted(folder.rglob("*.spec.ts")):
+    for path in sorted(path for path in folder.rglob("*") if path.is_file() and TEST_FILE.search(path.name)):
         name = path.relative_to(folder).as_posix()
         sources = {source for type_only, names, source in IMPORT.findall(path.read_text(encoding="utf-8"))
                    if not type_only and "test" in {part.split(" as ")[0].strip() for part in names.split(",")}}
         if "@playwright/test" in sources:
             problems.append(f"{name}: test imported from @playwright/test")
-        if not any(source.removesuffix(".ts").endswith("react-fixtures") for source in sources):
+        if not any(re.sub(r"\.[cm]?[jt]s$", "", source).endswith("react-fixtures") for source in sources):
             problems.append(f"{name}: test not imported from react-fixtures.ts")
     return problems
 
@@ -192,6 +194,10 @@ def test_every_test_leaves_the_api_as_it_found_it_by_the_fixture_files_automatic
      "await setDelay({ step: 0, call: 0 });\n      await setGate(null);", "the password cleared first"),
     ("      await setDelay({ step: 0, call: 0 });\n", "", "the delay reset"),
     ("if (ref) await deleteSession(ref);", "", "the session dropped"),
+    ("await setGate(null);\n      await setDelay({ step: 0, call: 0 });\n      const ref = await sessionRef(page);",
+     "const ref = await sessionRef(page);\n      await setGate(null);\n      await setDelay({ step: 0, call: 0 });",
+     "the password cleared first"),
+    ("      await setGate(null);\n", "      // await setGate(null);\n", "the password cleared"),
 ])
 def test_the_cleanup_check_refuses_a_planted_copy(old, new, problem):
     text = (SUITE / FIXTURES).read_text(encoding="utf-8")
@@ -201,7 +207,7 @@ def test_the_cleanup_check_refuses_a_planted_copy(old, new, problem):
 
 
 def test_every_spec_file_imports_test_from_the_fixture_file():
-    assert list(SUITE.rglob("*.spec.ts")) and import_problems(SUITE) == []
+    assert [path for path in SUITE.rglob("*") if TEST_FILE.search(path.name)] and import_problems(SUITE) == []
 
 
 @pytest.mark.parametrize("name, content, problems", [
@@ -209,6 +215,9 @@ def test_every_spec_file_imports_test_from_the_fixture_file():
      ["extra.spec.ts: test imported from @playwright/test", "extra.spec.ts: test not imported from react-fixtures.ts"]),
     ("nested/other.spec.ts", "import { expect } from '../react-fixtures';\n",
      ["nested/other.spec.ts: test not imported from react-fixtures.ts"]),
+    ("other.test.ts", "import { test } from '@playwright/test';\n",
+     ["other.test.ts: test imported from @playwright/test", "other.test.ts: test not imported from react-fixtures.ts"]),
+    ("with-extension.spec.ts", "import { test, expect } from './react-fixtures.js';\n", []),
 ])
 def test_the_import_check_refuses_a_planted_spec_file(tmp_path, name, content, problems):
     folder = tmp_path / "e2e-react"
