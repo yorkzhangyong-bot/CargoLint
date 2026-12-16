@@ -11,7 +11,7 @@ export class GatePage {
   constructor(readonly page: Page) {
     this.gate = page.getByTestId('gate');
     this.password = page.getByTestId('gate-password');
-    this.continueButton = page.getByRole('button', { name: 'Unlock' });
+    this.continueButton = page.getByRole('button', { name: 'Continue' });
     this.error = page.getByTestId('gate-error');
   }
 
