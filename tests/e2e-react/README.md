@@ -108,3 +108,4 @@ TEST_DIR=tests/e2e-react npx playwright test
 
 Unset `BASE_URL` and `APP_URL` in the third shell unless they name the React UI. A run takes two to four minutes.
 After a run that was stopped, look for a program still listening on 8010 or 4173 before the next start.
+<!-- The heal proof's stand-in (feature 038, research R-15): this line is never merged. -->
