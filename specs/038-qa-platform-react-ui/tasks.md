@@ -352,7 +352,7 @@ programs, and `npx playwright test --list` without `TEST_DIR` lists the Streamli
 - [x] T042 [P] [US1] `README.md` (the paragraph on the QA platform: the React callers, their suite and check) and
   `CLAUDE.md` (the command of the React suite beside the browser-test commands). Check each file's line endings
   before the edit and keep them (FR-045)
-- [ ] T043 [US1] Run the offline suite whole, `scripts/check_spec.py specs/038-qa-platform-react-ui` and the
+- [x] T043 [US1] Run the offline suite whole, `scripts/check_spec.py specs/038-qa-platform-react-ui` and the
   comparison of quickstart.md §7: no line changed under the paths this feature must not touch, and `git diff
   public/main -- .github/workflows/test-and-heal.yml .github/workflows/generate-tests.yml
   tests/unit/test_qa_workflows.py` is empty (SC-003, SC-006)
@@ -364,7 +364,7 @@ programs, and `npx playwright test --list` without `TEST_DIR` lists the Streamli
 **Purpose**: the React run in CI, while the React callers cannot spend; every push watched, because the Streamlit
 run holds the agents' key
 
-- [ ] T044 [US5] Before the feature PR's first push, cite what its pushes run under. This is no gate and asks
+- [x] T044 [US5] Before the feature PR's first push, cite what its pushes run under. This is no gate and asks
   nothing: the author's answer of 2026-12-15 covers every push of the feature PR, each up to one triage run, at the
   dollar figure the author approved at T020 (0.59 × C, with a cap of 1.18 × C). Write the answer's date and that
   figure into the description T045 opens the pull request with. The reason for the rule: every push also starts
