@@ -321,7 +321,7 @@ programs, and `npx playwright test --list` without `TEST_DIR` lists the Streamli
   FR-026, FR-027, FR-029)
 - [x] T038 [US4] Write `.github/workflows/generate-tests-react.yml` (contracts/callers.md §2 and §4), without a
   `secrets:` block, with a comment at its top. T036's tests pass (FR-020 to FR-025, FR-029)
-- [ ] T039 [US1] Try the start command before any push. First its parts: the two programs as quickstart.md §3
+- [x] T039 [US1] Try the start command before any push. First its parts: the two programs as quickstart.md §3
   starts them, both answering at the ready address. Then the command itself, word for word from the caller, with
   the real programs, under the platform's `scripts/app-server.sh` in WSL (quickstart.md §3, "The start command
   itself, under Linux"): start; one program killed, and nothing listens; stop; start again, with the installs and
@@ -335,12 +335,12 @@ programs, and `npx playwright test --list` without `TEST_DIR` lists the Streamli
   and where, `pipx` included. A program left listening, or a second start that fails: **stop and ask the author**.
   If the run cannot be made within those limits, write that down for T051, whose request then says that the
   restart is first exercised inside the paid run (FR-022, FR-023, FR-024)
-- [ ] T040 [US1] The dry run of the workspace check around the two programs and the React suite (quickstart.md §4,
+- [x] T040 [US1] The dry run of the workspace check around the two programs and the React suite (quickstart.md §4,
   the React case), with the platform's script from T003's working copy, as in T017. It must end "as recorded".
   Bytecode named: the switch is missing. A fixed path named, Vite's lock of the running preview included (research
   R-08): **stop and ask the author**; after the answer it goes into `scratch_paths` of both React callers. Keep the
   script's last lines for the description (FR-028)
-- [ ] T041 [P] [US1] `docs/qa-platform.md`, the feature PR's part: "What runs when" (the two React workflows; all
+- [x] T041 [P] [US1] `docs/qa-platform.md`, the feature PR's part: "What runs when" (the two React workflows; all
   four callers at one pin), "Required checks" (`browser-tests-react`, when the author adds it, and that the
   platform's own jobs are no substitute), "Secrets" (the React callers pass the agents' key only), a part on the
   React UI in CI (the two programs and why they are the offline API and the built React UI, the command, the ready
@@ -349,7 +349,7 @@ programs, and `npx playwright test --list` without `TEST_DIR` lists the Streamli
   "Reviewing the platform's pull requests" and "Labels" (`auto-heal-react`, created by hand once before the key's
   commit; the heal job checks it and creates none), "Cost" (a React run: free while green; the events that start an
   agent), "Updating the platform" (four callers), "Traceability" (the React suite's folder) (FR-026, FR-045)
-- [ ] T042 [P] [US1] `README.md` (the paragraph on the QA platform: the React callers, their suite and check) and
+- [x] T042 [P] [US1] `README.md` (the paragraph on the QA platform: the React callers, their suite and check) and
   `CLAUDE.md` (the command of the React suite beside the browser-test commands). Check each file's line endings
   before the edit and keep them (FR-045)
 - [ ] T043 [US1] Run the offline suite whole, `scripts/check_spec.py specs/038-qa-platform-react-ui` and the
