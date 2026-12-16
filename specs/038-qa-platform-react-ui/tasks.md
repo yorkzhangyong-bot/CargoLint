@@ -310,16 +310,16 @@ programs, and `npx playwright test --list` without `TEST_DIR` lists the Streamli
 
 **Independent Test**: the offline suite passes with the callers' tests, and neither file holds a secret.
 
-- [ ] T036 [US1] In `tests/unit/test_qa_callers.py`, add the React callers' tests (contracts/callers.md §6): their
+- [x] T036 [US1] In `tests/unit/test_qa_callers.py`, add the React callers' tests (contracts/callers.md §6): their
   names, jobs, triggers and permissions; the start command, equal in both, with each part in its order, `CI=true`
   among them, and none of the forbidden words; the addresses, the time limit, the Node version, the engine and the
   test folder; no secret of the app; the job `browser-tests-react`; the heal label; no scratch path, or fixed ones
   only. The test of the one pin now expects four files. Run them and see them fail (FR-044, SC-005)
-- [ ] T037 [US1] Write `.github/workflows/test-and-heal-react.yml` (contracts/callers.md §2 and §3), without a
+- [x] T037 [US1] Write `.github/workflows/test-and-heal-react.yml` (contracts/callers.md §2 and §3), without a
   `secrets:` block, with a comment at its top: what it runs and against what, that it runs on the pull request that
   changes it, what a failing run costs once the key is there, and where the documents are (FR-020 to FR-024,
   FR-026, FR-027, FR-029)
-- [ ] T038 [US4] Write `.github/workflows/generate-tests-react.yml` (contracts/callers.md §2 and §4), without a
+- [x] T038 [US4] Write `.github/workflows/generate-tests-react.yml` (contracts/callers.md §2 and §4), without a
   `secrets:` block, with a comment at its top. T036's tests pass (FR-020 to FR-025, FR-029)
 - [ ] T039 [US1] Try the start command before any push. First its parts: the two programs as quickstart.md §3
   starts them, both answering at the ready address. Then the command itself, word for word from the caller, with

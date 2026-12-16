@@ -3,7 +3,11 @@ caller names the platform by one full commit SHA with its date (FR-010); the Str
 bytecode off (FR-011) and name the demo knowledge base's two fixed paths as scratch paths (FR-012); and nothing else
 of theirs changes (FR-013). Written before the callers change (FR-016). The helpers take the workflows' folder as a
 parameter, so that a planted copy of the folder shows what each check refuses. The root Playwright setup picks the
-suite by TEST_DIR, and the React suite retries nothing, with or without CI set (FR-031, FR-044)."""
+suite by TEST_DIR, and the React suite retries nothing, with or without CI set (FR-031, FR-044). The two React callers
+of the feature pull request (contracts/callers.md §2 to §4 and §6): their names, triggers and permissions (FR-020,
+FR-021, FR-029), the start command of the offline API and the built React UI (FR-022 to FR-024), the React suite's
+folder (FR-030), no secret of the app (FR-025, SC-005), the check browser-tests-react (FR-026), the heal label of
+their own (FR-027) and no scratch path but fixed ones (FR-028)."""
 from __future__ import annotations
 
 import json
@@ -23,7 +27,8 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 PLATFORM = "yorkzhangyong-bot/agentic-qa-platform/.github/workflows/"
 PLATFORM_WORKFLOWS = ("test-and-heal.yml", "generate-tests.yml")
 STREAMLIT_CALLERS = ("test-and-heal.yml", "generate-tests.yml")
-CALLER_FILES = {"test-and-heal.yml", "generate-tests.yml"}       # every workflow here that calls the platform
+REACT_CALLERS = ("test-and-heal-react.yml", "generate-tests-react.yml")
+CALLER_FILES = {*STREAMLIT_CALLERS, *REACT_CALLERS}                 # every workflow here that calls the platform
 SWITCH = "PYTHONDONTWRITEBYTECODE=1"
 SCRATCH_PATHS = ["store/", "data/taric.jsonl"]       # the demo knowledge base, which the app fetches at its first load
 ROOT = Path(__file__).resolve().parents[2]
@@ -72,6 +77,42 @@ BROWSER_TESTS = {
     "needs": "qa", "if": "always()", "runs-on": "ubuntu-latest", "permissions": {},
     "steps": [{"name": "The browser tests ran and passed",
                "env": {"RESULT": "${{ needs.qa.result }}", "FAILED": "${{ needs.qa.outputs.failed }}"},
+               "run": 'test "$RESULT" = success && test "$FAILED" = false'}],
+}
+
+# The React callers (contracts/callers.md §2 to §4): one start command, its parts in this order and nothing else.
+REACT_COMMAND = (
+    "export PYTHONDONTWRITEBYTECODE=1 ANONYMIZED_TELEMETRY=False CI=true",
+    "&& { [ -d web/node_modules ] || npm --prefix web ci; }",
+    "&& { [ -d web/dist ] || npm --prefix web run build; }",
+    "&& { pipx run --spec uv==0.13.9 uv run --frozen --python 3.13 python -m tests.web.offline_api --port 8010",
+    "& CARGOLINT_API_URL=http://127.0.0.1:8010 npm --prefix web run preview",
+    "& wait -n; kill 0; }",
+)
+FORBIDDEN = ("${{", "secret", "key", "python -m api", "streamlit")    # matched without regard to case
+REACT_SETTINGS = {"framework": "playwright", "test_dir": "tests/e2e-react", "app_url": "http://127.0.0.1:4173",
+                  "app_ready_url": "http://127.0.0.1:4173/api/health", "app_ready_timeout": 600, "node_version": "24",
+                  "engine": "opencode"}
+REACT = {
+    "test-and-heal-react.yml": {
+        "name": "Test & heal (React)",
+        "on": {"push": {"branches": ["main"]}, "pull_request": None},
+        "jobs": ["qa-react", "browser-tests-react"],
+        "permissions": {"contents": "write", "pull-requests": "write", "issues": "write"},
+        "with": {"app_start_command", "heal_label", *REACT_SETTINGS},
+    },
+    "generate-tests-react.yml": {
+        "name": "Generate tests (React)",
+        "on": ["workflow_dispatch"],
+        "jobs": ["generate-react"],
+        "permissions": {"contents": "write", "pull-requests": "write", "issues": "read"},
+        "with": {"app_start_command", "spec_path", *REACT_SETTINGS},
+    },
+}
+BROWSER_TESTS_REACT = {
+    "needs": "qa-react", "if": "always()", "runs-on": "ubuntu-latest", "permissions": {},
+    "steps": [{"name": "The React browser tests ran and passed",
+               "env": {"RESULT": "${{ needs.qa-react.result }}", "FAILED": "${{ needs.qa-react.outputs.failed }}"},
                "run": 'test "$RESULT" = success && test "$FAILED" = false'}],
 }
 
@@ -190,6 +231,101 @@ def test_the_comparison_refuses_a_caller_with_a_changed_trigger(tmp_path):
                     newline="\n")
     found = differences(tmp_path)
     assert len(found) == 1 and found[0].startswith("test-and-heal.yml: the triggers:"), found
+
+
+def command_problems(command: str) -> list[str]:
+    """What keeps a React caller's start command from being the one of contracts/callers.md §2: a forbidden word, or
+    other words than its parts' in their order; an empty list when it is that command."""
+    found = [f"forbidden: {word!r}" for word in FORBIDDEN if word in command.lower()]
+    if command.split() != " ".join(REACT_COMMAND).split():
+        found.append(f"not the parts of contracts/callers.md §2 in their order: {command!r}")
+    return found
+
+
+def scratch_problems(folder: Path) -> list[str]:
+    """The React callers' scratch paths that are no fixed path: a pattern or a bytecode folder."""
+    found = []
+    for name in REACT_CALLERS:
+        paths = re.split(r"[,\n]", str(caller(folder, name)["with"].get("scratch_paths", "")))
+        found += [f"{name}: {path.strip()}" for path in paths
+                  if any(mark in path for mark in ("*", "?", "__pycache__"))]
+    return found
+
+
+@pytest.mark.parametrize("name", REACT_CALLERS)
+def test_the_react_callers_have_their_own_names_jobs_triggers_and_permissions(name):
+    # FR-020, FR-021, FR-029: every pull request and every push to main, or by hand only with spec_path required; no
+    # condition on the job; the platform's workflow of the same kind as the Streamlit caller's
+    workflow, want = load(WORKFLOWS, name), REACT[name]
+    job = caller(WORKFLOWS, name)
+    assert workflow["name"] == want["name"] and workflow["name"] not in [BEFORE[s]["name"] for s in STREAMLIT_CALLERS]
+    on = triggers(workflow)
+    if name == "generate-tests-react.yml":
+        assert list(on) == want["on"] and list(on["workflow_dispatch"]["inputs"]) == ["spec_path"]
+        assert on["workflow_dispatch"]["inputs"]["spec_path"]["required"] is True
+    else:
+        assert on == want["on"]
+    assert list(workflow["jobs"]) == want["jobs"]
+    assert job["permissions"] == want["permissions"] and "if" not in job
+    assert job["uses"].partition("@")[0] == PLATFORM + STREAMLIT_CALLERS[REACT_CALLERS.index(name)]
+
+
+def test_the_react_callers_start_the_offline_api_and_the_built_react_ui():
+    # FR-022 to FR-024: one command in both, the parts of contracts/callers.md §2 in their order, CI=true among them,
+    # none of the forbidden words; the addresses, the time limit, Node 24 and the engine; FR-030: each suite's folder.
+    # No other setting: no APP_ENV, issue_number, report_defects, enable_verdict or healer (scratch_paths: FR-028)
+    jobs = {name: caller(WORKFLOWS, name) for name in REACT_CALLERS}
+    commands = {job["with"]["app_start_command"] for job in jobs.values()}
+    assert len(commands) == 1 and command_problems(commands.pop()) == []
+    for name, job in jobs.items():
+        assert set(job["with"]) - {"scratch_paths"} == REACT[name]["with"], name
+        assert {key: job["with"][key] for key in REACT_SETTINGS} == REACT_SETTINGS, name
+    assert [caller(WORKFLOWS, name)["with"]["test_dir"] for name in STREAMLIT_CALLERS] == ["tests/e2e-browser"] * 2
+
+
+@pytest.mark.parametrize(("old", "new"), [
+    (" CI=true", ""),                                                     # a part without CI=true
+    ("wait -n; kill 0;", "kill 0; wait -n;"),                             # two words out of their order
+    ("--port 8010", "--port 8010 --key ci-placeholder"),                  # a forbidden word
+])
+def test_the_command_check_refuses_a_changed_command(old, new):
+    command = " ".join(REACT_COMMAND)
+    assert command_problems(command) == [] and command_problems(command.replace(old, new)) != []
+
+
+@pytest.mark.parametrize("name", REACT_CALLERS)
+def test_the_react_callers_pass_no_secret_of_the_app(name):
+    # FR-025, SC-005: no APP_ENV, and the app's key is named nowhere in the file, comments included
+    job = caller(WORKFLOWS, name)
+    assert "APP_ENV" not in (job.get("secrets") or {}) and "APP_ENV" not in job["with"]
+    assert "OPENROUTER" not in (WORKFLOWS / name).read_text(encoding="utf-8").upper()
+
+
+def test_the_react_check_is_red_unless_the_react_tests_ran_and_passed():
+    # FR-026: the check to require, the last job of the React test-and-heal caller
+    jobs = load(WORKFLOWS, "test-and-heal-react.yml")["jobs"]
+    assert list(jobs)[-1] == "browser-tests-react" and jobs["browser-tests-react"] == BROWSER_TESTS_REACT
+
+
+def test_the_react_heals_get_a_label_of_their_own():
+    # FR-027: auto-heal-react on the React test-and-heal caller; the platform's default on the three others
+    labels = {name: caller(WORKFLOWS, name)["with"].get("heal_label") for name in sorted(CALLER_FILES)}
+    assert labels == {"generate-tests-react.yml": None, "generate-tests.yml": None,
+                      "test-and-heal-react.yml": "auto-heal-react", "test-and-heal.yml": None}
+
+
+def test_the_react_callers_name_no_scratch_path_or_fixed_ones_only(tmp_path):
+    # FR-028: no pattern and no bytecode folder among the scratch paths, which the workspace check deletes; a planted
+    # copy with a pattern is refused
+    assert scratch_problems(WORKFLOWS) == []
+    shutil.copytree(WORKFLOWS, tmp_path, dirs_exist_ok=True)
+    path = tmp_path / "test-and-heal-react.yml"
+    text = path.read_text(encoding="utf-8")
+    assert text.count("\n      engine: opencode\n") == 1
+    path.write_text(text.replace("\n      engine: opencode\n",
+                                 "\n      engine: opencode\n      scratch_paths: web/dist/, tests/**/__pycache__/\n"),
+                    encoding="utf-8", newline="\n")
+    assert scratch_problems(tmp_path) == ["test-and-heal-react.yml: tests/**/__pycache__/"]
 
 
 def config_block(text: str, name: str) -> str:
