@@ -24,10 +24,10 @@ The checks to require on `main`, as GitHub names them: `offline-suite` and `web-
 (`traceability.yml`) and `browser-tests` (`test-and-heal.yml`). `browser-tests` is the check for the browser tests: a
 job of CargoLint's own after the platform's, green only when the tests ran and passed. The platform's checks are no
 substitute: `qa / Run playwright tests` stays green when a browser test fails, because the platform's "Run tests" step
-has `continue-on-error` so that triage and healing can follow, and `qa / Triage`, `qa / Heal selector drift` and
-`qa / Report defects` are skipped while the tests pass. The pull requests the platform opens (auto-heal, auto-generate)
-start no workflow, as GitHub starts none for the workflow token's events: close and reopen such a pull request to run
-its checks.
+has `continue-on-error` so that triage and healing can follow, and `qa / Triage`, `qa / Heal selector drift`,
+`qa / Report defects` and `qa / Verdict` are skipped while the tests pass. The pull requests the platform opens
+(auto-heal, auto-generate) start no workflow, as GitHub starts none for the workflow token's events: close and reopen
+such a pull request to run its checks.
 
 `browser-tests-react` (`test-and-heal-react.yml`) is the React UI's check, built the same way: a job of CargoLint's own
 after the platform's, green only when the React tests ran and passed. The author adds it to the required checks once
@@ -42,7 +42,7 @@ Environment never reach the platform's reusable workflows):
 | Secret | What it is for |
 |---|---|
 | `DEEPSEEK_API_KEY` | The agents' model: OpenCode with the platform's default model, `deepseek/deepseek-flash`. A dedicated key with a low spending limit, because within an agent step it sits in the agent's environment. |
-| `CI_APP_OPENROUTER_API_KEY` | CargoLint's own key in CI, separate from the demo's and the refresh workflow's. The callers pass it to the app as `OPENROUTER_API_KEY` inside the `APP_ENV` secret, which the platform loads only into the test runs and masks in the logs, never into an agent step. Never pass it as the platform's top-level `OPENROUTER_API_KEY` secret: that one goes to the OpenCode agents. The test runs execute the generated and healed tests, code an agent wrote, with this key in their environment, so such code can read and spend it: its credit limit at OpenRouter is the real cap. A test must never log its environment, because the JUnit report and the `test-results` artifact are public. |
+| `CI_APP_OPENROUTER_API_KEY` | CargoLint's own key in CI, separate from the demo's and the refresh workflow's. The callers pass it to the app as `OPENROUTER_API_KEY` inside the `APP_ENV` secret, which the platform loads only into the test runs and masks in the logs, never into an agent step. Never pass it as the platform's top-level `OPENROUTER_API_KEY` secret: that one goes to the OpenCode agents. The test runs execute the generated and healed tests, code an agent wrote, with this key in their environment, so such code can read and spend it: its credit limit at OpenRouter is the real cap. A test must never log its environment, because the JUnit report, the `test-results` artifact and a green run's locator record, the artifact `locator-record-<sha>`, are public. |
 
 The React callers pass the agents' key only, `DEEPSEEK_API_KEY`, and only from the commit that adds it after the
 author's approval: until then they pass no secret, and a failing React test starts no agent. They pass no `APP_ENV`:
@@ -83,17 +83,19 @@ names it. The app itself writes two kinds of files while the agents work, and th
 job:
 
 - **Python's bytecode.** Modules imported at the first page load and the first check would write `__pycache__` folders
-  all over the source tree. A scratch path is an exact path or folder, with no pattern, so they can't be listed; the
-  start command sets `PYTHONDONTWRITEBYTECODE=1` instead, and Python writes none.
+  all over the source tree and in `.venv/`, where `uv run` keeps the project's environment, inside the workspace. A
+  scratch path is an exact path or folder, with no pattern, so they can't be listed; the start command sets
+  `PYTHONDONTWRITEBYTECODE=1` instead, and Python writes none.
 - **The demo knowledge base.** The app fetches it at its first page load, after the record, into `store/` and
   `data/taric.jsonl`. The callers name these two fixed paths in `scratch_paths`: at the check their untracked files
   are deleted instead of compared. The app started for the test run then finds no `store/` and fetches the 150 MB a
   second time, about half a minute more in such a job.
 
-The list was checked without a paid run: the platform's script, run on the author's machine around a session of the
-app and the smoke test, named no file but the scratch files it deleted (the description of the pin's pull request). It
-ran on Windows, so the first heal or generate job on a runner is the last word. If the check names another file there,
-a fixed path the app writes may become a scratch path after a review.
+The list was checked without a paid run: the platform's script, run on the author's machine around a page load that
+fetched the demo knowledge base and the smoke test, named no file but the scratch files it deleted (the description
+of pull request #42). It checked no line, no upload and no export, and it ran on Windows, so the first heal or
+generate job on a runner is the last word. If the check names another file there, a fixed path the app writes may
+become a scratch path after a review.
 
 ## The React UI in CI
 
@@ -119,6 +121,11 @@ never finds a program still listening; before the feature's first push the comma
 `app-server.sh` on Linux: start, one program killed, stop, start again, stop, once for each program. It sets
 `PYTHONDONTWRITEBYTECODE=1`, as the Streamlit callers do, and `CI=true`, so that Vite's preview does not end when its
 standard input does. It holds no secret, since it is printed in the log.
+
+The first React run in CI (49739141680, 2026-12-16): the ready address answered 17 s after the start command, and the
+React UI's install, build and preview start took at most about 14 s of that (the log keeps only the app's last 30
+lines, so the build's own line is not there); the suite ran its 53 tests in 1.7 minutes; the test job took 2 min 46 s
+and the whole run 3 min 5 s, well within the 15 minutes a green React run may take.
 
 The platform sets `TEST_DIR` from `test_dir`, and the root `playwright.config.ts` runs the suite of that folder:
 `tests/e2e-react` runs the React suite, with one worker, no retry, no global setup and no web server of its own;
@@ -171,6 +178,11 @@ GitHub runs a workflow by hand only once it is on `main`. The tests come back as
 the branch the run started from. They cite requirements as bare ids (`/** Covers FR-003 */`); add the feature marker of
 [Traceability](#traceability) when you take them into a feature.
 
+The agents cannot upload a file while they explore: the platform refuses them the browser server's upload tools, and
+when a file chooser opens the page waits until the agent navigates away or closes it (the platform's `AGENT-RULES.md`).
+CargoLint's main page starts with an upload, so expect fewer upload tests from a generate run; a test the agents write
+can still set files with `setInputFiles` and run.
+
 For the React UI, run "Generate tests (React)" (`generate-tests-react.yml`) the same way, with a spec of the React UI:
 `gh workflow run generate-tests-react.yml -f spec_path=specs/039-react-frontend`. Its tests come back in
 `tests/e2e-react`. The agents explore the React UI over the offline API, so they see recorded answers: the sample
@@ -195,12 +207,11 @@ runs in the job and can change any file, and the pull request commits every chan
 input for forbidden or allowed paths, check every `auto-heal`, `auto-heal-react` and `auto-generate` pull request for
 files outside its test folder before you merge it.
 
-Since the platform's pull request #16 the heal and generate jobs stop before any step with `APP_ENV` when the agents
-changed a file outside the test folder, `results/` and `PR_BODY.md` (the workspace check in [The app in
-CI](#the-app-in-ci)). That stops what an agent can only write, through a tool such as the browser server's file
-options. It doesn't stop code an agent writes and runs: a test it runs while exploring or healing can change files,
-the workflow's own test run executes the agents' tests with `APP_ENV` by design, and the pull request commits every
-change. So the review above stays.
+Since the platform's pull request #16 the heal and generate jobs stop before any step with `APP_ENV` when a file
+outside the test folder, `results/` and `PR_BODY.md` was added, changed or removed while the agents worked, whoever
+changed it: an agent through a tool, or a test it ran while exploring or healing (the workspace check in [The app in
+CI](#the-app-in-ci)). The check runs before the steps with `APP_ENV`; the agents' tests run in those steps, in the
+workflow's own test run, by design; and the pull request then commits what they changed. So the review above stays.
 
 ## Labels
 
