@@ -5,9 +5,9 @@ of theirs changes (FR-013). Written before the callers change (FR-016). The help
 parameter, so that a planted copy of the folder shows what each check refuses. The root Playwright setup picks the
 suite by TEST_DIR, and the React suite retries nothing, with or without CI set (FR-031, FR-044). The two React callers
 of the feature pull request (contracts/callers.md §2 to §4 and §6): their names, triggers and permissions (FR-020,
-FR-021, FR-029), the start command of the offline API and the built React UI (FR-022 to FR-024), the React suite's
-folder (FR-030), no secret of the app (FR-025, SC-005), the check browser-tests-react (FR-026), the heal label of
-their own (FR-027) and no scratch path but fixed ones (FR-028)."""
+FR-021, FR-029), the start command of the offline API and the built React UI (FR-022, FR-024), its addresses and time
+limit (FR-023), the React suite's folder (FR-030), no secret of the app (FR-025, SC-005), the check
+browser-tests-react (FR-026), the heal label of their own (FR-027) and no scratch path but fixed ones (FR-028)."""
 from __future__ import annotations
 
 import json
@@ -271,9 +271,10 @@ def test_the_react_callers_have_their_own_names_jobs_triggers_and_permissions(na
 
 
 def test_the_react_callers_start_the_offline_api_and_the_built_react_ui():
-    # FR-022 to FR-024: one command in both, the parts of contracts/callers.md §2 in their order, CI=true among them,
-    # none of the forbidden words; the addresses, the time limit, Node 24 and the engine; FR-030: each suite's folder.
-    # No other setting: no APP_ENV, issue_number, report_defects, enable_verdict or healer (scratch_paths: FR-028)
+    # FR-022, FR-024: one command in both, the parts of contracts/callers.md §2 in their order, CI=true and
+    # "wait -n; kill 0" among them, none of the forbidden words; FR-023: the addresses and the time limit; Node 24 and
+    # the engine; FR-030: each suite's folder. No other setting: no APP_ENV, issue_number, report_defects,
+    # enable_verdict or healer (scratch_paths: FR-028)
     jobs = {name: caller(WORKFLOWS, name) for name in REACT_CALLERS}
     commands = {job["with"]["app_start_command"] for job in jobs.values()}
     assert len(commands) == 1 and command_problems(commands.pop()) == []
