@@ -185,7 +185,7 @@ suite passes unchanged but for T004's file.
   pasted-lines path, the hint, the placeholders, `_turns` and `_ensure_shipment`. T009, T003 and
   `tests/ui/test_admin_page.py` (with `test_feature_014a_the_retrieval_steps_list_the_customs_wording`) pass (FR-001,
   FR-002)
-- [ ] T011 [US1] Checkpoint: the whole offline suite passes, every existing file unchanged but T004's;
+- [x] T011 [US1] Checkpoint: the whole offline suite passes, every existing file unchanged but T004's;
   `tests/unit/test_native_ui.py` and `tests/web/test_web_static.py` pass; `git diff main -- app.py ui/` shows, in the
   existing files, only calls to the moved functions and the removal of what moved; the new file `ui/conversation.py` and
   the new functions the page never calls (`take_message`, `agent.chat.selected_line_of`) are allowed; the snapshot of
