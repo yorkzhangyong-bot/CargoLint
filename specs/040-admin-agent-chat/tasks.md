@@ -78,7 +78,7 @@ Streamlit page shows and starts exactly what it did (plan "Part 1: the move").
 **Independent Test**: `tests/ui/test_chat_page.py` passes before the move and after it, unchanged; the whole offline
 suite passes unchanged but for T004's file.
 
-- [ ] T003 [US1] Write the characterization test `tests/ui/test_chat_page.py` and its snapshot
+- [x] T003 [US1] Write the characterization test `tests/ui/test_chat_page.py` and its snapshot
   `tests/ui/chat_page_snapshot.json` on the unchanged code (plan "The characterization test"; research R-12), using
   only page-level entry points: `tests/ui/harness.py`'s `app`, `make_kb("sample")`, `store_with`, `JobRecorder` and
   `ModelGuard`, the chat input, the buttons, `jobs.run_job` for the recorded jobs, and literal entries only where the
