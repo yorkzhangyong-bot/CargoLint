@@ -114,7 +114,7 @@ suite passes unchanged but for T004's file.
   local named `history` on one line, `history = [(m["role"], m.get("agent_text") or m["content"]) for m in
   entries[-6:] if m.get("role") in ("user", "assistant")]`, and returns it, so that T004's source check finds the line.
   T004, T005, T003 and `tests/unit/test_message_classification.py` pass (FR-001, FR-006, FR-021, SC-002)
-- [ ] T007 [P] [US1] Write `tests/unit/test_conversation.py`, part one (the entries, the terms and the dispatch):
+- [x] T007 [P] [US1] Write `tests/unit/test_conversation.py`, part one (the entries, the terms and the dispatch):
   `question_entry` with and without a hint; `question_job` (kind "question", the message, `is_check` False, the history
   of `history_of` over the entries with the question's own entry, the selected line, no file, reply, new lines, label
   prefix or note, as `ui/chat.py: _start` builds a question's job today); `check_entry` for a file ("Check the packing
@@ -135,7 +135,7 @@ suite passes unchanged but for T004's file.
   selected line of `agent.chat.selected_line_of`; a question of 1,501 characters returns the refusal "a question is at
   most 1500 characters" and appends nothing; descriptions and a reply append the pointer entries and return no job.
   Fails until T008 (FR-001, FR-003, FR-004, FR-005, FR-006, FR-008)
-- [ ] T008 [US1] Create `ui/conversation.py` with the entries, `record_of`, `PASTED`, `POINTERS`, `NOT_FINISHED`,
+- [x] T008 [US1] Create `ui/conversation.py` with the entries, `record_of`, `PASTED`, `POINTERS`, `NOT_FINISHED`,
   `QUESTION_TOO_LONG`, the question's job, the segment type, `as_markdown`, `QUICK_ACTIONS` (with its label, hint,
   action and button, so the label "Which terms does customs reject?" has one copy from the start), `terms_rows`,
   `terms_answer`, `terms_entries` and `take_message` (data-model.md §2.1, §2.2, §2.4), importing `agent`, `ui.jobs` and

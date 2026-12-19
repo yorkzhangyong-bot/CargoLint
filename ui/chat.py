@@ -12,15 +12,12 @@ from agent.chat import ADD_LINES_RE, classify_message, history_of  # noqa: F401 
 from agent.config import MAX_PASTED_LINES
 from agent.schemas import CreatedBy, ParsedLine
 from tools.apply_shipper_reply import looks_like_shipper_reply
-from ui import jobs, runner, view
+from ui import conversation, jobs, runner, view
+from ui.conversation import QUICK_ACTIONS  # feature 040: moved; the page's name
 from ui.view import md_escape
 
 NOT_APPLIED_HINT = ("Answered, not applied: to update a line with this text start with “line N is …”; to add it as a new line "
                     "start with “add:”.")
-
-QUICK_ACTIONS = [   # feature 005: checking a description or the sample starts on the main page
-    ("Which terms does customs reject?", "The ICS2 unacceptable-terms lists", "__terms__"),
-]
 
 FLAG_BADGE = {"ok": ":gray-badge[OK]", "vague": ":orange-badge[Vague]", "stop_word": ":red-badge[Stop-word]", "failed": ":red-badge[Failed]",
               "pending": ":gray-badge[…]"}
@@ -81,8 +78,8 @@ def handle_message(text: str, store, kb) -> None:
 
         replies.handle(payload[0], payload[1], store, kb, chat, _start)
     else:
-        chat.append({"role": "user", "content": text, "hint": _not_applied_hint(text, store)})
-        _start(text, store, kb, is_check=False, kind="question")
+        chat.append(conversation.question_entry(text, hint=_not_applied_hint(text, store)))
+        st.session_state["job"] = jobs.start(conversation.question_job(text, chat, st.session_state.get("selected_line_no")), store, kb)
 
 
 def _split(line: str) -> list[str]:
@@ -120,11 +117,11 @@ def _welcome(store, kb, compact: bool) -> None:
             st.markdown("I catch cargo descriptions customs will reject before you file ICS2, suggest HS-6 codes with reasoning "
                         "and a precedent, and route every line: **auto-accept**, **human review** or **ask the shipper**. "
                         "Check a file or a line on the shipment page; ask me about it here.")
-        for label, hint, action in QUICK_ACTIONS:
+        for label, hint, action, button in QUICK_ACTIONS:
             with st.container(border=True):
                 c1, c2 = st.columns([4, 1.3], vertical_alignment="center")
                 c1.markdown(f"**{label}**  \n:gray[{hint}]")
-                if c2.button("Go", key=f"qa_{action}", width="stretch", disabled=busy):
+                if c2.button(button, key=f"qa_{action}", width="stretch", disabled=busy):
                     st.session_state["quick_action"] = action
         with st.expander("What I can and cannot do"):
             st.markdown("**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists "
@@ -234,14 +231,7 @@ def _render_trace(store, line_no: int | None) -> None:
 
 
 def terms_table(kb) -> pd.DataFrame:
-    rows = []
-    for rl in kb.rules.ics2_lists:
-        for e in rl.entries:
-            rows.append({"Term": e.term, "List": "ICS2 stop words" if rl.list == "ics2_stop_words" else "ICS2 unacceptable terms",
-                         "Source": rl.source_doc[:60], "Flag": "Vague"})
-    for e in kb.rules.firm.entries:
-        rows.append({"Term": e.term, "List": "Firm stop-words", "Source": kb.rules.firm.source_doc[:60], "Flag": "Stop-word"})
-    return pd.DataFrame(rows)
+    return pd.DataFrame(conversation.terms_rows(kb))
 
 
 def _render_message(msg: dict, store, kb, latest: bool) -> None:
@@ -348,11 +338,7 @@ def render(store, kb) -> None:
 
     action = st.session_state.pop("quick_action", None)
     if action == "__terms__":
-        st.session_state["chat"].append({"role": "user", "content": "Which terms does customs reject?"})
-        facts = kb.rules.caption_facts()
-        st.session_state["chat"].append({"role": "assistant", "kind": "terms",
-                                         "content": f"Customs rejects descriptions that are only a generic term. {facts['ics2_terms']} ICS2 terms "
-                                                    f"(→ *Vague*) and {facts['firm_terms']} firm stop-words (→ *Stop-word*). Search the table:"})
+        st.session_state["chat"].extend(conversation.terms_entries(kb))
         st.rerun()
     elif action:
         handle_message(action, store, kb)
