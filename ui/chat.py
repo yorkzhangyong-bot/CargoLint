@@ -12,20 +12,12 @@ from agent.chat import ADD_LINES_RE, classify_message, history_of  # noqa: F401 
 from agent.config import MAX_PASTED_LINES
 from agent.schemas import CreatedBy, ParsedLine
 from tools.apply_shipper_reply import looks_like_shipper_reply
-from ui import conversation, jobs, runner, view
+from ui import conversation, jobs, runner
 from ui.conversation import QUICK_ACTIONS  # feature 040: moved; the page's name
 from ui.view import md_escape
 
 NOT_APPLIED_HINT = ("Answered, not applied: to update a line with this text start with “line N is …”; to add it as a new line "
                     "start with “add:”.")
-
-FLAG_BADGE = {"ok": ":gray-badge[OK]", "vague": ":orange-badge[Vague]", "stop_word": ":red-badge[Stop-word]", "failed": ":red-badge[Failed]",
-              "pending": ":gray-badge[…]"}
-ROUTE_BADGE = {"auto_accept": ":green-badge[Auto-accept]", "accepted": ":green-badge[Accepted]", "review": ":orange-badge[Review]",
-               "ask_shipper": ":blue-badge[Ask shipper]"}
-ROUTE_LABEL = {"auto_accept": "Auto-accept", "accepted": "Accepted", "review": "Human review", "ask_shipper": "Ask the shipper"}
-SOURCE_GROUP = {"nomenclature": "Nomenclature", "bti": "BTI rulings", "ics2_rule": "ICS2 rules", "firm_rule": "Firm list",
-                "generic_rule": "Generic product nouns", "shipper_history": "Shipper history"}   # generic_rule: feature 026
 
 
 # --------------------------------------------------------------------------- message classification
@@ -112,122 +104,70 @@ def _welcome(store, kb, compact: bool) -> None:
     busy = st.session_state.get("job") is not None
     with st.chat_message("assistant"):
         if compact:
-            st.caption("Ask about any line, or paste the shipper's reply for the line open on the shipment page.")
+            st.caption(conversation.WELCOME_LINES)
         else:
-            st.markdown("I catch cargo descriptions customs will reject before you file ICS2, suggest HS-6 codes with reasoning "
-                        "and a precedent, and route every line: **auto-accept**, **human review** or **ask the shipper**. "
-                        "Check a file or a line on the shipment page; ask me about it here.")
+            st.markdown(conversation.as_markdown(conversation.WELCOME))
         for label, hint, action, button in QUICK_ACTIONS:
             with st.container(border=True):
                 c1, c2 = st.columns([4, 1.3], vertical_alignment="center")
                 c1.markdown(f"**{label}**  \n:gray[{hint}]")
                 if c2.button(button, key=f"qa_{action}", width="stretch", disabled=busy):
                     st.session_state["quick_action"] = action
-        with st.expander("What I can and cannot do"):
-            st.markdown("**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists "
-                        "in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and "
-                        "measures from the loaded snapshot, and draft the email to the shipper (you copy and send it)."
-                        "\n\n**Cannot:** make the final classification decision for you. A line below "
-                        "the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a "
-                        "TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not "
-                        "calculate duties. Text inside your files is treated as data, never as instructions.")
+        with st.expander(conversation.STATEMENT_TITLE):
+            st.markdown(conversation.as_markdown(conversation.STATEMENT))
 
 
-def _render_counts(counts: dict) -> None:
-    c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric("Auto-accept", counts.get("auto_accept", 0))
-    c2.metric("Human review", counts.get("review", 0))
-    c3.metric("Ask the shipper", counts.get("ask_shipper", 0))
-    c4.metric("CN-8 to confirm", counts.get("cn8_to_confirm", 0), help="Confirmations waiting for you, not a route")
-    c5.metric("TARIC-10 to confirm", counts.get("taric_to_confirm", 0), help="Confirmations waiting for you, not a route")
+def _badge(badge) -> str:
+    """Streamlit's badge markup for a status: its word in its colour; nothing for a status with no badge."""
+    return f":{badge.colour}-badge[{badge.word}]" if badge is not None else ""
 
 
-def _needs_action_list(store) -> None:
-    items = [l for l in store.lines if store.needs_action(l)]
-    if not items:
-        st.caption("No line needs you — all auto-accepted.")
+def _render_counts(counts: list) -> None:
+    for column, count in zip(st.columns(5), counts):
+        column.metric(count.label, count.value, help=count.help)
+
+
+def _needs_action_list(need) -> None:
+    if need.none:
+        st.caption(need.none)
         return
-    st.markdown("**Lines that need you**")
-    for line in items[:12]:
-        v = line.current
-        flag = "failed" if v.status.value == "failed" else (v.flag.kind.value if v.flag else "ok")
-        ask = ""
-        if v.flag and v.flag.kind.value != "ok":
-            ask = " → ask for " + ", ".join(a.replace("_", " ") for a in v.flag.ask_for[:3])
-        elif v.status.value == "failed":
-            ask = f" → {v.error_reason}"
-        else:
-            ask = f" → {v.route_reason}"
-        st.markdown(f"- **{line.line_no}** {v.display_text[:48]} {FLAG_BADGE.get(flag, '')}{ask}")
-    if len(items) > 12:
-        st.caption(f"… and {len(items) - 12} more in the table.")
+    st.markdown(f"**{need.title}**")
+    for item in need.items:
+        st.markdown(f"- **{item.line_no}** {item.text} {_badge(item.flag)}{item.ask}")
+    if need.more:
+        st.caption(need.more)
 
 
-def _render_line_cards(store, line_nos: list[int]) -> None:
-    for n in line_nos:
-        try:
-            line = store.get_line(n)
-        except KeyError:
-            continue
-        v = line.current
-        route = store.effective_route(line)
+def _render_line_cards(cards) -> None:
+    for card in cards.items:
         with st.container(border=True):
-            flag = "failed" if v.status.value == "failed" else (v.flag.kind.value if v.flag else "ok")
-            st.markdown(f"**Line {line.line_no}** · {v.display_text}  {FLAG_BADGE.get(flag, '')} {ROUTE_BADGE.get(route, '')}")
-            if v.flag and v.flag.kind.value != "ok":
-                st.caption(f"{v.flag.reason}. Ask the shipper for: {', '.join(a.replace('_', ' ') for a in v.flag.ask_for)}.")
-            if v.status.value == "failed":
-                st.caption(f"Check failed: {v.error_reason}")
-            for c in v.candidates[:3]:
-                prec = f" · BTI {c.precedent.member_state} {c.precedent.reference}" if c.precedent else ""
-                hist = " · history only" if c.history_only else ""
-                st.progress(c.confidence / 100, text=f"`{c.code}` {c.subheading_text[:56]} · {c.confidence}%{hist}{prec}")
-            if v.status.value == "checked" and not v.candidates:
-                st.caption("No candidate" + (" (no valid candidate)" if v.no_valid_candidate else "") + " — " + v.route_reason)
-            st.caption(f"{ROUTE_LABEL.get(route, route)} — {v.route_reason}")
-    st.caption("Confidence is a model estimate, not a calibrated probability.")
+            st.markdown(f"**Line {card.line_no}** · {card.text}  {_badge(card.flag)} {_badge(card.route)}")
+            if card.flag_note:
+                st.caption(card.flag_note)
+            if card.failed_note:
+                st.caption(card.failed_note)
+            for c in card.candidates:
+                st.progress(c.confidence / 100, text=f"`{c.code}` {c.label} · {c.confidence}%" + "".join(f" · {extra}" for extra in c.extras))
+            if card.no_candidate:
+                st.caption(card.no_candidate)
+            st.caption(card.route_note)
+    st.caption(cards.estimate)
 
 
-def _render_sources(store, line_nos: list[int]) -> None:
-    groups: dict[str, dict[str, str]] = {}
-    for n in line_nos:
-        try:
-            v = store.get_line(n).current
-        except KeyError:
-            continue
-        for s in v.sources:
-            groups.setdefault(SOURCE_GROUP.get(s.kind.value, s.kind.value), {}).setdefault(s.id, s.title)
-    total = sum(len(g) for g in groups.values())
-    if not total:
-        return
-    summary = " · ".join(f"{name} {len(items)}" for name, items in groups.items())
-    with st.expander(f"Sources · {total} — {summary}"):
-        for name, items in groups.items():
-            st.markdown(f"**{name}**")
-            for sid, title in list(items.items())[:40]:
+def _render_sources(sources) -> None:
+    with st.expander(sources.label):
+        for group in sources.groups:
+            st.markdown(f"**{group.name}**")
+            for sid, title in group.items:
                 st.markdown(f"- `{sid}` — {title}")
-            if len(items) > 40:
-                st.caption(f"… and {len(items) - 40} more")
+            if group.more:
+                st.caption(group.more)
 
 
-def _render_trace(store, line_no: int | None) -> None:
-    if not line_no:
-        return
-    try:
-        v = store.get_line(line_no).current
-    except KeyError:
-        return
-    t = v.retrieval_trace
-    if t is None:
-        return
-    with st.expander(f"Retrieval steps · line {line_no}"):
-        hist = f" (+{t.history_chunks} from the shipper's past codes)" if t.history_chunks else ""
-        if t.precedent_codes:
-            hist += f" (+{t.precedent_chunks} from BTI precedents; precedent codes {', '.join(t.precedent_codes)})"
-        st.markdown(f"- **Original**: {t.original}\n- **Queries** (expansion {'on' if t.expansion else 'off'}): "
-                    f"{', '.join(t.queries)}{md_escape(view.wording_queries_text(v))}\n"
-                    f"- **Metadata filter**: {('chapters ' + ', '.join(t.chapter_filter) + ' — ' + t.filter_reason) if t.chapter_filter else 'none'}\n"
-                    f"- **Hits**: BM25 {t.bm25_hits} + vectors {t.vector_hits} → RRF {t.fused} → {t.sent_to_model} chunks to the model{hist} ({t.mode.value})")
+def _render_trace(retrieval) -> None:
+    with st.expander(retrieval.label):
+        st.markdown("\n".join(f"- **{item.name}**{' ' + item.qualifier if item.qualifier else ''}: "
+                              f"{item.text.removesuffix(item.wording)}{md_escape(item.wording)}" for item in retrieval.items))
 
 
 def terms_table(kb) -> pd.DataFrame:
@@ -235,46 +175,46 @@ def terms_table(kb) -> pd.DataFrame:
 
 
 def _render_message(msg: dict, store, kb, latest: bool) -> None:
+    parts = conversation.parts_of(msg, store, kb, latest)
     with st.chat_message(msg["role"]):
-        if msg["role"] == "user":
-            st.markdown(msg["content"])
-            if msg.get("file"):
-                st.caption(f":material/attach_file: {msg['file']}")
-            if msg.get("raw") and msg.get("content", "").startswith("["):
-                st.caption(msg["raw"][:300])
-            if msg.get("hint"):
-                st.caption(f":material/info: {msg['hint']}")
+        if parts.role == "user":
+            st.markdown(parts.text)
+            if parts.file:
+                st.caption(f":material/attach_file: {parts.file}")
+            if parts.raw:
+                st.caption(parts.raw)
+            if parts.hint:
+                st.caption(f":material/info: {parts.hint}")
             return
-        if msg.get("label") is not None:
-            with st.status(msg["label"], state="complete", expanded=False):
-                for s in msg.get("steps") or []:
+        if parts.label is not None:
+            with st.status(parts.label, state="complete", expanded=False):
+                for s in parts.steps:
                     st.markdown(s)
-        if msg.get("counts"):
-            _render_counts(store.counts() if store.has_shipment() else msg["counts"])
-            if latest and store.has_shipment():
-                _needs_action_list(store)
-        if msg.get("kind") == "terms":
+        if parts.counts:
+            _render_counts(parts.counts)
+            if parts.needs_you:
+                _needs_action_list(parts.needs_you)
+        if parts.terms:
             st.markdown(msg["content"])
             st.dataframe(terms_table(kb), hide_index=True, width="stretch", height=300)
             return
-        text = msg.get("content") or ""
-        if msg.get("error"):
-            st.error(text, icon="⚠️")
-        elif text and msg.get("kind") == "check" and (msg.get("line_nos") or msg.get("counts")):
-            with st.expander("Assistant notes"):  # the cards and counts below are the structured summary
-                st.markdown(text)
-        elif text:
-            st.markdown(text)
-        if msg.get("line_nos") and msg.get("kind") in ("check", "reply"):
-            if latest:
-                _render_line_cards(store, msg["line_nos"])
+        if parts.error is not None:
+            st.error(parts.error, icon="⚠️")
+        elif parts.notes:
+            with st.expander(conversation.NOTES):  # the cards and counts below are the structured summary
+                st.markdown(parts.notes)
+        elif parts.text:
+            st.markdown(parts.text)
+        if parts.cards:
+            if parts.cards.folded:
+                with st.expander(parts.cards.label):
+                    _render_line_cards(parts.cards)
             else:
-                with st.expander(f"Line results · {len(msg['line_nos'])}"):
-                    _render_line_cards(store, msg["line_nos"])
-        if msg.get("source_lines") or msg.get("line_nos"):
-            _render_sources(store, msg.get("source_lines") or msg["line_nos"])
-        if msg.get("trace_from"):
-            _render_trace(store, msg["trace_from"])
+                _render_line_cards(parts.cards)
+        if parts.sources:
+            _render_sources(parts.sources)
+        if parts.retrieval:
+            _render_trace(parts.retrieval)
 
 
 def _live_turn(store) -> None:
@@ -286,18 +226,17 @@ def _live_turn(store) -> None:
         if job.done:
             st.rerun()  # finished: render() hands the job to runner.finish
             return
-        if job.kind in ("finer_codes", "recheck"):   # the shipment page shows their progress, not the chat
+        progress = conversation.progress_of(job, store)
+        if progress is None:   # the shipment page shows their progress, not the chat
             return
         with st.chat_message("assistant"):
             # not a `with` block: leaving a status context would flip it to "complete" while the job still runs
-            status = st.status(jobs.running_label(job, store), expanded=True, state="running")
-            for line in job.step_lines():
+            status = st.status(progress.label, expanded=True, state="running")
+            for line in progress.steps:
                 status.markdown(line)
-            if job.is_check and store.has_shipment():
-                n = len(store.lines)
-                done = sum(1 for l in store.lines if l.current.status.value != "pending")
-                if n:
-                    status.progress(done / n, text=f"{done} / {n} lines classified")
+            if progress.classified:
+                done, n, text = progress.classified
+                status.progress(done / n, text=text)
 
     _poll()
 
@@ -318,13 +257,13 @@ def render(store, kb) -> None:
     if job is not None and job.done:
         runner.finish(store, kb)   # feature 005: one runner finishes jobs for both pages
 
-    has_lines = store.has_shipment() and bool(store.lines)
+    has_lines = conversation.compact_welcome(store)
     _welcome(store, kb, compact=has_lines)
     placeholder = "Ask about any line, or paste the shipper's reply…" if has_lines else "Paste descriptions (one per line) or ask a question…"
     prompt = st.chat_input(placeholder, disabled=job is not None)   # under the welcome, above the history
 
     messages = st.session_state["chat"]
-    last_assistant = max((i for i, m in enumerate(messages) if m["role"] == "assistant"), default=-1)
+    last_assistant = conversation.latest_assistant(messages)
     latest_msg = messages[last_assistant] if last_assistant >= 0 else None
     running = job is not None and not job.done
     turns = _turns(messages)

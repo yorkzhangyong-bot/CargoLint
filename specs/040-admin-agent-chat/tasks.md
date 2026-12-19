@@ -152,7 +152,7 @@ suite passes unchanged but for T004's file.
   `pd.DataFrame(terms_rows(kb))`. The page never calls `take_message`
   (its own pasted-lines and reply paths stay). T007, T003, `tests/ui/test_main_page.py`, `tests/ui/test_admin_page.py`,
   `tests/unit/test_runner.py` and `tests/adversarial/test_fencing_coverage.py` pass (FR-001, FR-002)
-- [ ] T009 [US1] Write `tests/unit/test_conversation.py`, part two (the parts, data-model.md §2.3): `parts_of(entry,
+- [x] T009 [US1] Write `tests/unit/test_conversation.py`, part two (the parts, data-model.md §2.3): `parts_of(entry,
   store, kb, latest)` for each entry kind and the `latest` rule, the latest record being the last assistant entry of any
   kind (`latest_assistant`): the counts from `store.counts()` with a shipment, the record's own without; "Lines that
   need you" only on the latest record with counts and a shipment; the terms answer alone, from `kb`; the error box;
@@ -172,7 +172,7 @@ suite passes unchanged but for T004's file.
   classified"); `compact_welcome`; `WELCOME_ASK` "Ask about any line."; the two pointers of answer 5e; `as_markdown`
   of `WELCOME` and `STATEMENT` equal to today's two strings, character for character. Fails until T010 (FR-001,
   FR-003, FR-013)
-- [ ] T010 [US1] Complete `ui/conversation.py` (data-model.md §2.2, §2.3: the welcome and statement texts and their
+- [x] T010 [US1] Complete `ui/conversation.py` (data-model.md §2.2, §2.3: the welcome and statement texts and their
   segments, `compact_welcome`, `latest_assistant`, `parts_of`, `COUNTS`, `needs_you`, `line_cards`, `source_groups`,
   `retrieval_steps`, `progress_of`, the badges, `ROUTE_LABEL`, `SOURCE_GROUP`), under T008's scans, and let
   `ui/chat.py` render from it: `_welcome` (the segments through `as_markdown`, `WELCOME_LINES`, `QUICK_ACTIONS` with
