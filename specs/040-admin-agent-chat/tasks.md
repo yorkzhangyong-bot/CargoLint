@@ -95,18 +95,18 @@ suite passes unchanged but for T004's file.
   "{done} / {n} lines classified"). A module function writes the snapshot when run as `python -m
   tests.ui.test_chat_page --write`; the test compares and never writes. Run it on the unchanged code, see it pass, and
   commit the test and the snapshot together, before T004 (FR-002, SC-002)
-- [ ] T004 [US1] Change `tests/adversarial/test_fencing_coverage.py` lines 80-83 (answer 6c): the history line
+- [x] T004 [US1] Change `tests/adversarial/test_fencing_coverage.py` lines 80-83 (answer 6c): the history line
   `history = [(m["role"], m.get("agent_text") or m["content"])` is asserted in `agent/chat.py`'s source, `ui/chat.py`'s
   source must contain `history_of(`, and `"description" in src and '"raw": text' in src` stays on `ui/chat.py`. It fails
   until T006 (FR-021)
-- [ ] T005 [P] [US1] Write `tests/unit/test_agent_chat.py`: `agent.chat.classify_message` on every case of
+- [x] T005 [P] [US1] Write `tests/unit/test_agent_chat.py`: `agent.chat.classify_message` on every case of
   `tests/unit/test_message_classification.py` and the same object as `ui.chat.classify_message`; `history_of` (the
   last six entries, users and assistants only, `agent_text` before `content`, the question's own entry included);
   `selected_line_of` ("line 2" with line 2 held → 2; "第3行" → 3; "line 3, again line 3" → 3; no number, two different
   numbers ("line 2 and line 3"), a number the shipment does not hold, a deleted line (`store.delete_line`), no shipment
   → `None`); `agent.config.MAX_QUESTION_CHARS ==
   1500`. Fails until T006 (FR-001, FR-006, FR-004)
-- [ ] T006 [US1] Create `agent/chat.py` (data-model.md §1): move `ADD_LINES_RE` and `classify_message` out of
+- [x] T006 [US1] Create `agent/chat.py` (data-model.md §1): move `ADD_LINES_RE` and `classify_message` out of
   `ui/chat.py` unchanged, add `history_of(entries)` and `selected_line_of(text, store)` over
   `tools.apply_shipper_reply.parse_line_ref`, importing nothing from `ui/`; add `MAX_QUESTION_CHARS = 1500` to
   `agent/config.py`. In `ui/chat.py`, import `ADD_LINES_RE` and `classify_message` from `agent.chat` under their names

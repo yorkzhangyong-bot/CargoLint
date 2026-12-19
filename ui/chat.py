@@ -4,18 +4,17 @@ summaries, line cards, grouped sources and retrieval steps, chat input. Checks s
 from __future__ import annotations
 
 import re
-from typing import Any
 
 import pandas as pd
 import streamlit as st
 
+from agent.chat import ADD_LINES_RE, classify_message, history_of  # noqa: F401 - feature 040: moved; the page's names
 from agent.config import MAX_PASTED_LINES
 from agent.schemas import CreatedBy, ParsedLine
-from tools.apply_shipper_reply import QUESTION_RE, looks_like_shipper_reply
+from tools.apply_shipper_reply import looks_like_shipper_reply
 from ui import jobs, runner, view
 from ui.view import md_escape
 
-ADD_LINES_RE = re.compile(r"^\s*(?:add|check|new)\s*(?:lines?|descriptions?)?\s*[:：]\s*(.+)$|^\s*(?:添加|新增|检查)\s*[:：]\s*(.+)$", re.I | re.S)
 NOT_APPLIED_HINT = ("Answered, not applied: to update a line with this text start with “line N is …”; to add it as a new line "
                     "start with “add:”.")
 
@@ -33,29 +32,6 @@ SOURCE_GROUP = {"nomenclature": "Nomenclature", "bti": "BTI rulings", "ics2_rule
 
 
 # --------------------------------------------------------------------------- message classification
-def classify_message(text: str, store) -> tuple[str, Any]:
-    """('lines', [...]) | ('reply', (line_no|None, text)) | ('question', text) — decided in code, never by the model.
-
-    Once the shipment has lines, a message updates a line only when `looks_like_shipper_reply` says so; pasted
-    descriptions need several lines or an explicit "add:" / "check:" prefix; everything else is answered."""
-    stripped = text.strip()
-    lines = [l.strip() for l in stripped.splitlines() if l.strip()]
-    has_lines = store.has_shipment() and bool(store.lines)
-    intent = looks_like_shipper_reply(stripped, has_lines=has_lines)
-    if intent.is_reply and (len(lines) == 1 or intent.line_no is not None):
-        return "reply", (intent.line_no, stripped)
-    m = ADD_LINES_RE.match(stripped) if has_lines else None
-    if m:
-        body = [l.strip() for l in (m.group(1) or m.group(2) or "").splitlines() if l.strip()]
-        if body:
-            return "lines", body
-    if len(lines) > 1 and not QUESTION_RE.search(lines[0]):
-        return "lines", lines
-    if not has_lines and not QUESTION_RE.search(stripped) and len(stripped) <= 300:
-        return "lines", lines
-    return "question", stripped
-
-
 def _not_applied_hint(text: str, store) -> str | None:
     """Caption under a message that mentions a line or states something about goods but was answered, not applied."""
     has_lines = store.has_shipment() and bool(store.lines)
@@ -75,7 +51,7 @@ def _ensure_shipment(store) -> None:
 
 def _start(message: str, store, kb, *, file_ref=None, reply_ref=None, is_check=None, new_line_nos=None, label_prefix=None, note=None,
            kind: str = "question") -> None:
-    history = [(m["role"], m.get("agent_text") or m["content"]) for m in st.session_state["chat"][-6:] if m.get("role") in ("user", "assistant")]
+    history = history_of(st.session_state["chat"])
     job = jobs.Job(kind=kind, message=message, is_check=bool(is_check), file_ref=file_ref, reply_ref=reply_ref, new_line_nos=new_line_nos,
                    label_prefix=label_prefix, selected_line_no=st.session_state.get("selected_line_no"), history=history, note=note)
     st.session_state["job"] = jobs.start(job, store, kb)
