@@ -6,10 +6,12 @@ worktree, in Git Bash on Windows (use `.venv/Scripts/python`) or a shell on Linu
 ## 1. Set up once
 
 ```bash
-uv venv .venv --python 3.12
+uv venv .venv --python 3.13                                        # CI's version; pyproject.toml allows 3.11 to 3.13
 uv pip install --python .venv/Scripts/python.exe -e ".[dev]"
-npm --prefix web ci
-PLAYWRIGHT_SKIP_BROWSER_GC=1 npm --prefix web exec playwright install chromium
+npm ci                                                             # the root's Playwright, which runs the React suite
+PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install chromium       # its browser
+npm --prefix web ci                                                # the React UI's packages
+PLAYWRIGHT_SKIP_BROWSER_GC=1 npm --prefix web exec playwright install chromium   # the browser of web/e2e
 ```
 
 The shell may hold `OPENROUTER_API_KEY` and `CARGOLINT_APP_PASSWORD`; every command below removes both first, so no

@@ -58,10 +58,11 @@ task changes the 50-line refusal of `ui/chat.py` or the words of the moved state
 **Purpose**: the worktree's environment and a green starting point (quickstart.md §1)
 
 - [ ] T001 Create the environment in `C:\Users\Yong\orca\workspaces\CargoLint\040-admin-agent-chat`: `uv venv .venv
-  --python C:/Users/Yong/AppData/Local/Programs/Python/Python312/python.exe`, then `uv pip install --python
-  .venv/Scripts/python.exe -e ".[dev]"`; `npm --prefix web ci`; `PLAYWRIGHT_SKIP_BROWSER_GC=1 npm --prefix web exec
-  playwright install chromium`. `.venv/` is git-ignored; never use or change `C:\ai\CargoLint\.venv`; no knowledge base
-  is built or copied (FR-019)
+  --python 3.13` (CI's version), then `uv pip install --python .venv/Scripts/python.exe -e ".[dev]"`; `npm ci` and
+  `PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install chromium` (the root's Playwright and its browser, which run the
+  React suite); `npm --prefix web ci` and `PLAYWRIGHT_SKIP_BROWSER_GC=1 npm --prefix web exec playwright install
+  chromium`. `.venv/` is git-ignored; never use or change `C:\ai\CargoLint\.venv`; no knowledge base is built or copied
+  (FR-019)
 - [ ] T002 Record the starting point on the unchanged branch, each run alone: `.venv/Scripts/python -m pytest -q` (the
   pass count), `npm --prefix web run typecheck`, `npm --prefix web test`, `PYTHON=.venv/Scripts/python npm --prefix web
   run e2e`, and the React suite as tests/e2e-react/README.md runs it (three shells); and `git ls-files --eol` for every
