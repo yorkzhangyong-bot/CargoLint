@@ -10,7 +10,7 @@ import type { Page } from '@playwright/test';
 
 import { AdminPage } from './pages/AdminPage';
 import { CheckShipmentPage } from './pages/CheckShipmentPage';
-import { checkSample, expect, setDelay, test } from './react-fixtures';
+import { checkLines, checkSample, expect, sessionRef, setDelay, test } from './react-fixtures';
 
 export const FEATURE = '040';
 
@@ -22,6 +22,12 @@ const WELCOME =
 const POINTER_LINES =
   'To check goods descriptions, use Check shipment: type them into the goods box, one per line, or upload the file.';
 const POINTER_REPLY = "To apply a shipper's reply, use Check shipment: paste it into the reply box of its line.";
+
+/** A read of the API for the tab's session, as the page reads it. */
+async function apiGet(page: Page, path: string) {
+  const ref = await sessionRef(page);
+  return page.request.get(`/api${path}`, { headers: ref ? { 'X-CargoLint-Session': ref } : {} });
+}
 
 /** The Admin screen with "Ask the agent" open. */
 async function openChat(page: Page): Promise<AdminPage> {
@@ -175,5 +181,135 @@ test.describe('Ask the agent (US3)', () => {
     const back = await openChat(page);
     await expect(agent(back, 'question').getByTestId('chat-text')).toHaveText(QUESTION_ANSWER);
     await expect(back.chatInput).toBeEnabled();
+  });
+});
+
+test.describe('The session\'s work in the chat (US4)', () => {
+  test('shows the sample check: its entry, its record with the counts, the list, the notes and the Sources, and no line card [FR-003] [FR-013]', async ({ page }) => {
+    await page.goto('/');
+    await checkSample(page);
+    const admin = await openChat(page);
+    await expect(clerk(admin)).toHaveCount(1);
+    await expect(clerk(admin)).toContainText('Check the packing list for HOL-2026-10-0472.');
+    await expect(clerk(admin).getByTestId('chat-file')).toHaveText('sample_packing_list.xlsx');
+    const record = agent(admin, 'check');
+    const steps = record.getByTestId('chat-steps');
+    await expect(steps.getByRole('button')).toContainText(/12 lines checked · 6 tools · \d+ s/);
+    await expect(steps.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+    await steps.getByRole('button').click();
+    await expect(steps.getByTestId('chat-step')).toHaveCount(6);
+    await expect(steps.getByTestId('chat-step').first()).toContainText('parse_packing_list');
+    await expect(record.getByTestId('chat-count')).toHaveText([
+      /^Auto-accept\d+$/,
+      /^Human review\d+$/,
+      /^Ask the shipper\d+$/,
+      /^CN-8 to confirm\d+$/,
+      /^TARIC-10 to confirm\d+$/,
+    ]);
+    const needs = record.getByTestId('chat-needs-you');
+    await expect(needs).toContainText('Lines that need you');
+    await expect(needs.getByRole('listitem').first()).toContainText('→');
+    await expect(needs.getByTestId('chat-badge').first()).not.toBeEmpty();
+    const notes = record.getByTestId('chat-notes');
+    await expect(notes.getByRole('button')).toContainText('Assistant notes');
+    await notes.getByRole('button').click();
+    await expect(notes).toContainText('All 12 lines checked.');
+    const sources = record.getByTestId('chat-sources');
+    await expect(sources.getByRole('button')).toContainText(/Sources · \d+ — /);
+    await sources.getByRole('button').click();
+    await expect(sources.getByTestId('chat-source-group').first()).toBeVisible();
+    await expect(record.getByTestId('chat-cards')).toHaveCount(0);
+    await expect(record.getByTestId('chat-card')).toHaveCount(0);
+  });
+
+  test('shows a typed check with its three cards open, and folds them when a question follows [FR-003] [FR-013]', async ({ page }) => {
+    await page.goto('/');
+    await checkLines(page, 'Ceramic coffee mugs', 'Spare parts', 'Gift');
+    await expect(page.getByTestId('line-row')).toHaveCount(3, { timeout: 30_000 });
+    await expect(page.getByTestId('progress')).toHaveCount(0, { timeout: 60_000 });
+    const admin = await openChat(page);
+    await expect(clerk(admin)).toContainText(['[3 descriptions added as lines 1–3]']);
+    await expect(clerk(admin).getByTestId('chat-pasted')).toContainText('Spare parts');
+    const record = agent(admin, 'check');
+    await expect(record.getByTestId('chat-steps').getByRole('button')).toContainText(/3 lines checked · \d+ tools · \d+ s/);
+    await expect(record.getByTestId('chat-count')).toHaveCount(5);
+    const cards = record.getByTestId('chat-cards');
+    await expect(cards.getByRole('button')).toHaveCount(0); // open: the latest record
+    await expect(cards.getByTestId('chat-card')).toHaveCount(3);
+    await expect(cards.getByTestId('chat-card').nth(0)).toContainText('Line 1 · Ceramic coffee mugs');
+    await expect(cards.getByTestId('chat-card').nth(1)).toContainText('Line 2 · Spare parts');
+    await expect(cards.getByTestId('chat-card').nth(2)).toContainText('Line 3 · Gift');
+    await expect(cards.getByTestId('chat-card').nth(2).getByTestId('chat-badge').first()).toHaveText('Stop-word');
+    await expect(cards).toContainText('Confidence is a model estimate, not a calibrated probability.');
+
+    await admin.chatInput.fill(QUESTION);
+    await admin.chatInput.press('Enter');
+    const answer = agent(admin, 'question');
+    await expect(answer.getByTestId('chat-text')).toHaveText(QUESTION_ANSWER, { timeout: 30_000 });
+    const folded = cards.getByRole('button');
+    await expect(folded).toContainText('Line results · 3');
+    await expect(folded).toHaveAttribute('aria-expanded', 'false');
+    await expect(cards.getByTestId('chat-card')).toHaveCount(0);
+    await folded.focus();
+    await page.keyboard.press('Enter');
+    await expect(folded).toHaveAttribute('aria-expanded', 'true');
+    await expect(cards.getByTestId('chat-card')).toHaveCount(3);
+    const retrieval = answer.getByTestId('chat-retrieval');
+    await expect(retrieval.getByRole('button')).toContainText('Retrieval steps · line 2');
+    await retrieval.getByRole('button').click();
+    await expect(retrieval.getByRole('listitem')).toHaveCount(4);
+    await expect(retrieval.getByRole('listitem').first()).toContainText('Original: Spare parts');
+  });
+
+  test('shows a reply applied on Check shipment with its entry and its record [FR-003] [FR-013]', async ({ page }) => {
+    await page.goto('/');
+    await checkSample(page);
+    const check = new CheckShipmentPage(page);
+    const panel = await check.openLine(4);
+    await panel.replyBox.fill('steel bobbin cases for industrial sewing machines');
+    await panel.applyReply.click();
+    await expect(panel.replyFields).toContainText('material: steel', { timeout: 30_000 });
+    await expect(check.progress).toHaveCount(0, { timeout: 60_000 });
+    const admin = await openChat(page);
+    await expect(clerk(admin).last()).toContainText('[Shipper reply pasted for line 4]');
+    await expect(clerk(admin).last().getByTestId('chat-pasted')).toHaveText('steel bobbin cases for industrial sewing machines');
+    const record = agent(admin, 'reply_line');
+    await expect(record.getByTestId('chat-steps').getByRole('button')).toContainText(/Line 4 updated from the shipper's reply · \d+ s/);
+    await expect(record.getByTestId('chat-text')).toContainText('Applied to line 4');
+    await expect(admin.chatEntries.last()).toHaveAttribute('data-kind', 'reply_line');
+  });
+
+  test('shows a running check\'s progress and each finished step within two seconds [FR-014] [SC-003]', async ({ page }) => {
+    await setDelay({ step: 1, call: 0 });
+    const check = new CheckShipmentPage(page);
+    await check.goto();
+    await check.tabUpload.click();
+    await check.loadSampleButton.click();
+    const started = page.waitForResponse(
+      (response) => response.url().endsWith('/api/session/checks/sample') && response.request().method() === 'POST',
+    );
+    await check.checkAllButton.click();
+    const { job_id: job } = await (await started).json();
+    const admin = await openChat(page);
+    await expect(admin.chatProgress).toContainText(/Checking/);
+    await expect(admin.chatProgress).toContainText(/\d+ \/ 12 lines classified/, { timeout: 10_000 });
+    await expect(admin.chatProgress.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '12');
+    // SC-003: a step the API's job lists as finished shows in the chat within two seconds of that; the two seconds run
+    // from the moment the job lists it, as kept test 4 measures feature 039's progress row
+    for (const finished of [2, 3, 4]) {
+      await expect
+        .poll(async () => ((await (await apiGet(page, `/session/jobs/${job}`)).json()).steps ?? []).length, {
+          intervals: [50],
+          timeout: 10_000,
+        })
+        .toBeGreaterThanOrEqual(finished);
+      await expect
+        .poll(() => admin.chatProgress.getByTestId('chat-step').count(), { intervals: [50], timeout: 2_000 })
+        .toBeGreaterThanOrEqual(finished);
+    }
+    await setDelay({ step: 0, call: 0 });
+    await expect(admin.chatProgress).toHaveCount(0, { timeout: 60_000 });
+    await expect(agent(admin, 'check').getByTestId('chat-steps')).toContainText(/12 lines checked · 6 tools · \d+ s/);
+    await expect(admin.chatInput).toBeEnabled();
   });
 });

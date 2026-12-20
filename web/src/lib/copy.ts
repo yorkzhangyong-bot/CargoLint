@@ -252,7 +252,22 @@ export const NOT_OPEN = "—"
 export const EXPORT_AUDIT = "Export audit trail"
 
 // --------------------------------------------------------------------------- Admin: "Ask the agent" (feature 040)
-// The design reference's copy of the input. Every other text of the chat is the API's.
+// The design reference's copy of the input. Every other text of the chat is the API's, but one: the label of the
+// folded notes, which the answer does not carry; tests/web/test_chat_static.py keeps it equal to Python's
+// (ui.conversation.NOTES). The three functions only set the API's values side by side.
 export const CHAT_INPUT_LABEL = "Message the agent"
 export const CHAT_PLACEHOLDER = "Ask about a line…"
 export const CHAT_SEND = "Send"
+export const CHAT_NOTES = "Assistant notes"
+
+export function cardLine(lineNo: number, text: string): string {
+  return `Line ${lineNo} · ${text}`
+}
+
+export function candidateLine(c: { code: string; label: string; confidence: number; extras: string[] }): string {
+  return [`${c.code} ${c.label} · ${c.confidence}%`, ...c.extras].join(" · ")
+}
+
+export function sourceLine(id: string, title: string): string {
+  return `${id} — ${title}`
+}

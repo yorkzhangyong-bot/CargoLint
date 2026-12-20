@@ -404,7 +404,7 @@ the offline API.
 **Independent Test**: the component tests on `chat.sample`, `chat.typed`, `chat.history`, `chat.pointers`,
 `chat.question`, `chat.reply` and `chat.failed`, and `agent-chat.spec.ts`'s US4 tests.
 
-- [ ] T029 [P] [US4] Write the component tests first: `web/src/features/admin/chat/RecordParts.test.tsx` (the folded
+- [x] T029 [P] [US4] Write the component tests first: `web/src/features/admin/chat/RecordParts.test.tsx` (the folded
   row with the label and, opened, the steps through T027's `StepsList`; the five figure cards with their help; "Lines
   that need you" with the more text and the none text; "Assistant notes" folded; the error box; `chat.sample`'s record
   with no cards), `LineCards.test.tsx` (open from `chat.typed`, folded under "Line results · 3" from `chat.history` and
@@ -413,10 +413,10 @@ the offline API.
   the more text), `RetrievalSteps.test.tsx` (the label, the four items with their qualifier); in each, every folded
   row (the steps, "Assistant notes", "Line results · n", Sources, Retrieval steps) is a button with `aria-expanded`
   that the keyboard opens (FR-013, FR-016, SC-006)
-- [ ] T030 [US4] Implement `web/src/features/admin/chat/RecordParts.tsx` (its steps through `StepsList`),
+- [x] T030 [US4] Implement `web/src/features/admin/chat/RecordParts.tsx` (its steps through `StepsList`),
   `LineCards.tsx`, `SourcesList.tsx`, `RetrievalSteps.tsx`, the folded rows as buttons with `aria-expanded`;
   `ChatEntry.tsx` draws them in the order of contracts/ui.md §2. T029 passes (FR-013, FR-016)
-- [ ] T031 [US4] Add US4 tests to `tests/e2e-react/agent-chat.spec.ts`: after `checkSample`, the clerk's entry "Check
+- [x] T031 [US4] Add US4 tests to `tests/e2e-react/agent-chat.spec.ts`: after `checkSample`, the clerk's entry "Check
   the packing list for HOL-2026-10-0472." with "sample_packing_list.xlsx" and the record's label, five counts, "Lines
   that need you", "Assistant notes" and Sources, and no line card; three descriptions through `checkLines` → the typed
   check's record with its counts and its three cards, open; a question naming line 2 → the typed check's cards folded
