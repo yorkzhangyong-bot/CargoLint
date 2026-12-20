@@ -273,7 +273,7 @@ tests pass unchanged.
   400 with its text, a job → `registry.start_or_queue(session, ("job", job))` → 202, else → 200 with the kind) and `POST
   /session/chat/terms`, each inside `session_scope`; `ROUTERS` in
   `api/routes/__init__.py` gains `chat.router`. T012, T013, T014 pass (FR-003 to FR-011)
-- [ ] T017 [US2] Checkpoint: the whole offline suite; `tests/api/test_guardrails.py` (the parsed scan finds no
+- [x] T017 [US2] Checkpoint: the whole offline suite; `tests/api/test_guardrails.py` (the parsed scan finds no
   Streamlit, `ui.chat` or `ui.replies` in `api/routes/chat.py`) and every other test of feature 035 pass unchanged;
   `tests/unit/test_taric_store.py`'s scan finds no TARIC tool name in `ui/` or `api/` (FR-009, SC-001)
 - [ ] T018 [US2] Change `specs/035-api-layer/contracts/api.md`, each change marked "(feature 040)": §1 "The slot"
