@@ -86,6 +86,33 @@ def test_pasted_lines_are_summarised_in_the_history():
     assert "history_of(" in src
 
 
+def test_a_refused_paste_of_more_than_50_lines_never_enters_the_history(memory_store, monkeypatch):
+    """Issue #48 (FR-043, tasks T041; constitution Principle II): the Admin page's chat refuses a paste of more than
+    MAX_PASTED_LINES lines. It stores the paste as it stores an accepted one, a bracketed summary with the pasted text
+    beside it for display only, so the next question's history holds none of the pasted text."""
+    import streamlit as st
+
+    from agent.config import MAX_PASTED_LINES
+    from ui import chat, jobs
+
+    turns = []
+    monkeypatch.setattr(chat, "_start", lambda *args, **kwargs: None)             # a refused paste starts no check
+    monkeypatch.setattr(jobs, "start", lambda job, store, kb: turns.append(job))  # the question's turn is kept, not run
+    st.session_state["chat"] = []
+    paste = "\n".join(f"PASTED-MARKER-{n:02d}" for n in range(1, MAX_PASTED_LINES + 2))
+    question = "Why is line 5 in review?"
+    refusal = "That is 51 lines; I can take up to 50 pasted lines per message. Please upload the list as a file instead."
+    chat.handle_message(paste, memory_store, None)
+    chat.handle_message(question, memory_store, None)                             # the next question, as the page sends it
+    assert [job.kind for job in turns] == ["question"]
+    history = turns[0].history
+    assert not any("PASTED-MARKER" in text for _, text in history), history       # none of the pasted text
+    assert history == [("user", "[Goods descriptions pasted]"), ("assistant", refusal), ("user", question)]
+    entries = st.session_state["chat"]
+    assert entries[0] == {"role": "user", "content": "[Goods descriptions pasted]", "raw": paste}   # kept for display only
+    assert entries[1] == {"role": "assistant", "content": refusal}                # the refusal, as it was
+
+
 def test_only_documented_hosts_appear_in_runtime_code():
     bad = []
     for pkg in ("agent", "tools", "rag"):

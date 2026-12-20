@@ -53,7 +53,7 @@ def handle_message(text: str, store, kb) -> None:
     if kind == "lines":
         lines = payload
         if len(lines) > MAX_PASTED_LINES:
-            chat.append({"role": "user", "content": text})
+            chat.append({"role": "user", "content": conversation.PASTED["lines"], "raw": text})
             chat.append({"role": "assistant", "content": f"That is {len(lines)} lines; I can take up to {MAX_PASTED_LINES} pasted lines per "
                                                         "message. Please upload the list as a file instead."})
             return
