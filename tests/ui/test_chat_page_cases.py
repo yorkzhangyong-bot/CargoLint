@@ -12,12 +12,14 @@ The assertions read the page's own elements (Markdown texts, captions, expanders
 this file runs unchanged on the page as it was before the move: it was run once on a copy of the tree at bde0bf9, the
 commit before the move, and passes there as it passes here.
 
-The review also named the "…" badge. It has no case here, because the page cannot draw it: a line's flag badge is
-"Failed" for a failed line, else the badge of its flag's kind (OK, Vague, Stop-word), else "OK", so the badge table's
-entry for "pending" is chosen for no line, before the move and after it. A line that is not checked yet shows "OK"."""
+The review also named the "…" badge. The page cannot draw it: a line's flag badge is "Failed" for a failed line, else
+the badge of its flag's kind (OK, Vague, Stop-word), else "OK", so the badge table's entry "pending" → "…" is never
+chosen, before the move and after it. The last test pins that (the author's answer A of 2026-12-20): with every line
+state of the harness drawn, no "…" badge shows, and a line that is not checked yet shows "OK"."""
 from __future__ import annotations
 
 import copy
+import re
 from typing import Any
 
 import pytest
@@ -146,3 +148,25 @@ def test_a_customs_wording_is_drawn_escaped_in_the_retrieval_steps(kb):
             f" · rulings only, in German\\: {ESCAPED}\n") in text
     assert WORDING not in text
     assert text.startswith(f"- **Original**: {LAMP}\n")
+
+
+# FR-002, SC-002
+def test_no_line_state_shows_the_pending_badge_and_a_line_not_checked_yet_shows_ok(kb):
+    """The badge table's entry "pending" → "…" is never chosen. Every line state the harness knows is drawn, each on
+    its card and those that need the clerk in the list too, and the badges they carry are the table's other eight."""
+    stores = h.all_states(kb)                      # the 25 states of one origin, and the one that needs another origin
+    assert sum(len(nos) for _, nos in stores) == len(h.CN_STATES) + 1
+    pages = [(nos, chat(store, kb, [record(line_nos=sorted(nos.values()), counts=COUNTS)])) for store, nos in stores]
+    badges = set()
+    for nos, at in pages:
+        drawn = markdowns(at)
+        assert len([m for m in drawn if m.startswith("**Line ")]) == len(nos)          # one card for each state
+        for text in drawn + captions(at):
+            assert "badge[…]" not in text, text
+            badges.update(re.findall(r":(\w+)-badge\[([^\]]*)\]", text))
+    assert badges == {("gray", "OK"), ("orange", "Vague"), ("red", "Stop-word"), ("red", "Failed"), ("orange", "Review"),
+                      ("blue", "Ask shipper"), ("green", "Auto-accept"), ("green", "Accepted")}
+    nos, at = pages[0]
+    n = nos["pending"]                             # the line that is not checked yet
+    assert f"**Line {n}** · Ceramic coffee mugs  :gray-badge[OK] :orange-badge[Review]" in markdowns(at)
+    assert f"- **{n}** Ceramic coffee mugs :gray-badge[OK] → not checked yet" in markdowns(at)
