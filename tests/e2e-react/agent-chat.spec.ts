@@ -1,7 +1,8 @@
 // Feature 040's browser tests: "Ask the agent" on the React Admin screen, against the offline API (spec US3 to US5;
 // specs/040-admin-agent-chat/contracts/ui.md). The offline API scripts the agent: a question gets one fixed answer with
 // no tool call (QUESTION_ANSWER in tests/web/offline_api.py), and pasted descriptions and a pasted reply get a pointer
-// with no job, so no model is called and no key is needed.
+// with no job, so no model is called and no key is needed. The file's last test reads that from the offline API
+// itself (SC-007).
 //
 // The React suite's rules hold (README.md): `test` comes from the fixture file, no fixed sleep, no wait above 60 s, no
 // try around an assertion. A time limit that is itself the requirement stands in the assertion: one second for an
@@ -10,7 +11,7 @@ import type { Page } from '@playwright/test';
 
 import { AdminPage } from './pages/AdminPage';
 import { CheckShipmentPage } from './pages/CheckShipmentPage';
-import { checkLines, checkSample, expect, sessionRef, setDelay, test } from './react-fixtures';
+import { API, checkLines, checkSample, expect, sessionRef, setDelay, test } from './react-fixtures';
 
 export const FEATURE = '040';
 
@@ -48,7 +49,9 @@ function agent(admin: AdminPage, kind: string) {
 }
 
 test.describe('Ask the agent (US3)', () => {
-  test('offers "Ask the agent" as the fifth section, with the welcome and the input [FR-012] [FR-013]', async ({ page }) => {
+  // FR-018: kept test 41 of react-ui.spec.ts asserts the same button since this feature (its line 695, the author's
+  // answer 6b of 2026-12-19); every other kept test runs unchanged beside this file
+  test('offers "Ask the agent" as the fifth section, with the welcome and the input [FR-012] [FR-013] [FR-018]', async ({ page }) => {
     const admin = new AdminPage(page);
     await admin.goto();
     await expect(admin.nav.getByRole('button')).toHaveText(['Rules', 'Data', 'Cost', 'Quality', 'Ask the agent']);
@@ -311,5 +314,52 @@ test.describe('The session\'s work in the chat (US4)', () => {
     await expect(admin.chatProgress).toHaveCount(0, { timeout: 60_000 });
     await expect(agent(admin, 'check').getByTestId('chat-steps')).toContainText(/12 lines checked · 6 tools · \d+ s/);
     await expect(admin.chatInput).toBeEnabled();
+  });
+});
+
+test.describe('The statement and the terms (US5)', () => {
+  test('answers "Go" with the terms and their table within a second, and the search narrows it [FR-008] [FR-013] [SC-003]', async ({ page }) => {
+    const admin = await openChat(page);
+    await admin.chatGo.click();
+    const terms = agent(admin, 'terms').getByTestId('chat-terms');
+    await expect(terms).toContainText('Customs rejects descriptions that are only a generic term.', { timeout: 1_000 });
+    await expect(clerk(admin)).toHaveText(['Which terms does customs reject?']);
+    await expect(terms.locator('em')).toHaveText(['Vague', 'Stop-word']);
+    await expect(terms.getByRole('columnheader')).toHaveText(['Term', 'List', 'Source', 'Flag']);
+    await expect(admin.chatProgress).toHaveCount(0);
+    const rows = terms.getByTestId('chat-terms-row');
+    await expect(rows.first()).toBeVisible();
+    const all = await rows.count();
+    expect(all).toBeGreaterThan(10);
+    await expect(admin.chatTermsSearch).toHaveAttribute('aria-label', 'Search the table');
+    await admin.chatTermsSearch.fill('GIFT');
+    await expect(rows.first()).toContainText(/gift/i);
+    const narrowed = await rows.allTextContents();
+    expect(narrowed.length).toBeLessThan(all);
+    expect(narrowed.filter((text) => !/gift/i.test(text))).toEqual([]);
+    await admin.chatTermsSearch.fill('');
+    await expect(rows).toHaveCount(all);
+  });
+
+  test('opens "What I can and cannot do" with the statement [FR-013] [FR-016]', async ({ page }) => {
+    await openChat(page);
+    const statement = page.getByTestId('chat-statement');
+    const row = statement.getByRole('button', { name: 'What I can and cannot do' });
+    await expect(row).toHaveAttribute('aria-expanded', 'false');
+    await expect(statement).not.toContainText('draft the email to the shipper');
+    await row.focus();
+    await page.keyboard.press('Enter');
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
+    await expect(statement).toContainText('draft the email to the shipper (you copy and send it)');
+    await expect(statement.locator('strong')).toHaveText(['Can:', 'Cannot:']);
+  });
+});
+
+test.describe('Nothing paid (US6)', () => {
+  test('has called no model and holds no key after the chat\'s tests [SC-007]', async ({ page }) => {
+    await openChat(page); // the suite's cleanup reads the tab's session, so the test opens the app
+    const response = await fetch(`${API}/__test__/state`);
+    expect(response.ok).toBe(true);
+    expect(await response.json()).toEqual({ has_key: false, real_client_calls: 0 });
   });
 });

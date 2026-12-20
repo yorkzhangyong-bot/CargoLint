@@ -1,7 +1,7 @@
 // "Ask the agent" on the Admin screen (feature 040, tasks T026; contracts/ui.md §2, §3; spec FR-012 to FR-016, SC-005,
-// SC-006): the card with the API's welcome, the conversation in the API's order (a clerk's entry on the right with its
-// file's name or pasted text, an agent's on the left with its text), the progress at its end, and the input at its
-// foot. While the answer says no message can be sent, the text area, "Send" and "Go" are disabled with its reason. A
+// SC-006): the card with the API's welcome, the quick action and the folded statement, the conversation in the API's
+// order (a clerk's entry on the right with its file's name or pasted text, an agent's on the left with its text), the
+// progress at its end, and the input at its foot. While the answer says no message can be sent, the text area, "Send" and "Go" are disabled with its reason. A
 // refusal shows under the input, which keeps its text; a 202 or a 200 empties it, and so does a 202 whose body broke
 // off. The view moves to the conversation's end after the operator's own send or quick action only. Every text on
 // screen is the answer's; markup in it shows as text.
@@ -96,6 +96,42 @@ describe("the card and the welcome (FR-012, FR-013)", () => {
     const { container } = renderWithApi(<AgentChat />, { [CHAT]: () => new Promise(() => {}) })
     expect(screen.queryByTestId("agent-chat")).toBeNull()
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
+  })
+})
+
+describe("the statement (FR-013, FR-016)", () => {
+  it("folds the statement under the API's title, a button with aria-expanded, and shows Can: and Cannot: bold when opened", async () => {
+    await draw(chatEmpty)
+    const statement = screen.getByTestId("chat-statement")
+    const row = within(statement).getByRole("button", { name: "What I can and cannot do" })
+    expect(row).toHaveAttribute("aria-expanded", "false")
+    expect(statement).not.toHaveTextContent("Can:")
+    await userEvent.click(row)
+    expect(row).toHaveAttribute("aria-expanded", "true")
+    const text = textOf(chatEmpty.statement.segments)
+    expect(statement.textContent).toContain(text)
+    expect(text).toContain("draft the email to the shipper (you copy and send it).\n\nCannot:")
+    expect([...statement.querySelectorAll("strong")].map((s) => s.textContent)).toEqual(["Can:", "Cannot:"])
+    expect(statement.querySelector("strong")!.parentElement).toHaveClass("whitespace-pre-wrap")
+  })
+
+  it("stands under the quick action and over the conversation, and opens with the keyboard", async () => {
+    await draw(chatQuestion)
+    const statement = screen.getByTestId("chat-statement")
+    const row = within(statement).getByRole("button")
+    expect(screen.getByTestId("chat-quick-action").compareDocumentPosition(statement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(statement.compareDocumentPosition(entries()[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    row.focus()
+    await userEvent.keyboard("{Enter}")
+    expect(row).toHaveAttribute("aria-expanded", "true")
+    expect(row.className).toMatch(/focus-visible:/)
+  })
+
+  it("shows the answer's title and segments, whatever they are, as text (SC-005, SC-006)", async () => {
+    const { card } = await draw({ ...chatEmpty, statement: { title: HOSTILE, segments: [{ style: "", text: HOSTILE }, { style: "strong", text: "x" }] } })
+    await userEvent.click(within(screen.getByTestId("chat-statement")).getByRole("button", { name: HOSTILE }))
+    expect(screen.getByTestId("chat-statement").textContent?.split(HOSTILE)).toHaveLength(3)
+    expect(card.querySelector("img, script, a")).toBeNull()
   })
 })
 

@@ -435,15 +435,15 @@ the offline API.
 
 **Independent Test**: the component tests on `chat.terms` and `chat.empty`, and `agent-chat.spec.ts`'s US5 tests.
 
-- [ ] T032 [P] [US5] Write the component tests first: `web/src/features/admin/chat/TermsTable.test.tsx` (the answer's
+- [x] T032 [P] [US5] Write the component tests first: `web/src/features/admin/chat/TermsTable.test.tsx` (the answer's
   segments with em; the columns and rows of `chat.terms`; typing in "Search the table" narrows the rows to those
   holding the text in any column, ignoring case; clearing it shows all; the search field labelled and reachable with
   Tab), and in `AgentChat.test.tsx` (T026's file) a case for the statement folded with its title, a button with
   `aria-expanded`, and opened with "Can:" and "Cannot:" bold (FR-008, FR-013, FR-016)
-- [ ] T033 [US5] Implement `web/src/features/admin/chat/TermsTable.tsx` (300 px high with its own scroll, the search
+- [x] T033 [US5] Implement `web/src/features/admin/chat/TermsTable.tsx` (300 px high with its own scroll, the search
   field labelled "Search the table"), drawn by `RecordParts` for the terms record, and the statement's folded row in
   `AgentChat.tsx`. T032 passes (FR-008, FR-013)
-- [ ] T034 [US5] Add US5 tests to `tests/e2e-react/agent-chat.spec.ts`: "Go" → "Which terms does customs reject?",
+- [x] T034 [US5] Add US5 tests to `tests/e2e-react/agent-chat.spec.ts`: "Go" → "Which terms does customs reject?",
   the answer and the table within 1 s (`{ timeout: 1_000 }`); typing a term in the search narrows it; "What I can and
   cannot do" opens the statement with "draft the email to the shipper (you copy and send it)". The file ends with a test
   that names SC-007 and asserts that the offline API's `GET /__test__/state`, reached at the fixture file's `API`

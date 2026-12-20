@@ -1,13 +1,14 @@
 // The parts of an agent's record that stand before its text (spec FR-013; contracts/ui.md §2), in the contract's
 // order: the folded row with the API's label and the finished steps, the five figure cards, "Lines that need you",
-// the error in a destructive box, and the agent's notes folded. A part shows when the answer holds it; each value and
-// each text is the API's, rendered as text.
+// the terms answer with its table, the error in a destructive box, and the agent's notes folded. A part shows when
+// the answer holds it; each value and each text is the API's, rendered as text.
 import type { ChatEntry as Entry, CountPart, NeedsYouPart } from "@/api/types"
 import { CHAT_NOTES } from "@/lib/copy"
 
 import { ChatBadge } from "./ChatBadge"
 import { Folded } from "./Folded"
 import { StepsList } from "./StepsList"
+import { TermsTable } from "./TermsTable"
 
 function Counts({ counts }: { counts: CountPart[] }) {
   return (
@@ -50,6 +51,7 @@ export function RecordParts({ entry }: { entry: Entry }) {
       )}
       {entry.counts && <Counts counts={entry.counts} />}
       {entry.needs_you && <NeedsYou part={entry.needs_you} />}
+      {entry.terms && <TermsTable terms={entry.terms} />}
       {entry.error && (
         <div data-testid="chat-error"
           className="whitespace-pre-wrap break-words rounded-[10px] border border-danger-line bg-danger-soft px-3.5 py-2.5 text-[13px] text-danger">

@@ -1,6 +1,6 @@
 // Admin › Ask the agent (feature 040; spec FR-012 to FR-016; specs/040-admin-agent-chat/contracts/ui.md): one card with
-// the API's welcome, the quick action, the conversation in the API's order with the progress at its end, and the
-// input at its foot. The chat holds no rule: whether a message can be sent and why not, every text, every part and
+// the API's welcome, the quick action, the statement folded under the API's title, the conversation in the API's
+// order with the progress at its end, and the input at its foot. The chat holds no rule: whether a message can be sent and why not, every text, every part and
 // what a message becomes are the API's. It keeps the input's text, a refusal, and when to move the view: to the
 // conversation's end after the operator's own send or quick action, and never for an entry that a poll brings.
 import { useEffect, useRef, useState } from "react"
@@ -12,6 +12,7 @@ import { sentenceOf, startedAnyway } from "@/lib/errors"
 import { AGENT_BUBBLE, ChatEntry } from "./ChatEntry"
 import { ChatInput } from "./ChatInput"
 import { ChatProgress } from "./ChatProgress"
+import { Folded } from "./Folded"
 import { QuickAction } from "./QuickAction"
 import { Segments } from "./Segments"
 
@@ -60,6 +61,11 @@ export function AgentChat() {
         {chat.quick_actions.map((action) => (
           <QuickAction key={action.id} action={action} canSend={chat.can_send} reason={chat.reason} onDone={acted} />
         ))}
+        <Folded testId="chat-statement" label={chat.statement.title}>
+          <div className="max-w-[80%] whitespace-pre-wrap break-words text-[13px] leading-relaxed text-ink-2">
+            <Segments segments={chat.statement.segments} />
+          </div>
+        </Folded>
         {chat.entries.map((entry, i) => <ChatEntry key={i} entry={entry} />)}
         {chat.progress && <ChatProgress progress={chat.progress} />}
       </div>
