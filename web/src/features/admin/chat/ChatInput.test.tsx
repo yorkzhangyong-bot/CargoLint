@@ -1,8 +1,9 @@
 // The chat's input (feature 040, tasks T026; contracts/ui.md §2; spec FR-012, FR-014, FR-016): a text area labelled
 // "Message the agent" and "Send". Enter sends, Shift+Enter breaks the line, and an Enter that confirms what an input
-// method composes sends nothing; "Send" is disabled while the text area holds no text other than white space; while
-// no message can be sent both are disabled with the API's reason; a refusal shows under them.
-import { fireEvent, render, screen } from "@testing-library/react"
+// method composes sends nothing, also the one WebKit reports after the composition has ended; "Send" is disabled
+// while the text area holds no text other than white space; while no message can be sent both are disabled with the
+// API's reason; a refusal shows under them.
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 import { describe, expect, it } from "vitest"
@@ -64,6 +65,72 @@ describe("the chat's input (FR-012)", () => {
     input.focus()
     await userEvent.paste("Wooden chopsticks\nPlastic toy cars")
     expect(input).toHaveValue("Wooden chopsticks\nPlastic toy cars")
+  })
+})
+
+// WebKit (Safari) reports the Enter that confirms a composition after `compositionend` and not marked as composing:
+// with keyCode 229 (WebKit bug 165004), in some reports with keyCode 13. Neither may send (the author's answer 1B of
+// 2026-12-20, code review round 1).
+describe("the Enter that ends a composition on WebKit (FR-012)", () => {
+  const ENTER = { key: "Enter", keyCode: 13, isComposing: false }
+
+  /** One tick of the event loop: the composition's flag clears there. */
+  async function tick() {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  }
+
+  it("sends nothing on an Enter whose keyCode is 229, though it is not marked as composing", () => {
+    const { sent, input } = draw({ start: "为什么" })
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229, isComposing: false })
+    expect(sent).toEqual([])
+    fireEvent.keyDown(input, ENTER)
+    expect(sent).toEqual(["为什么"])
+  })
+
+  it("sends nothing on an Enter in the same turn as the end of a composition, and sends again one tick later", async () => {
+    const { sent, input } = draw({ start: "为什么" })
+    fireEvent.compositionStart(input)
+    fireEvent.compositionEnd(input)
+    fireEvent.keyDown(input, ENTER)                              // the Enter that ended it, with keyCode 13
+    expect(sent).toEqual([])
+    await tick()
+    fireEvent.keyDown(input, ENTER)                              // a plain Enter
+    expect(sent).toEqual(["为什么"])
+  })
+
+  it("sends nothing on an unmarked Enter while the composition lasts", () => {
+    const { sent, input } = draw({ start: "为什么" })
+    fireEvent.compositionStart(input)
+    fireEvent.keyDown(input, ENTER)
+    expect(sent).toEqual([])
+  })
+
+  it("keeps ignoring Enter when the next composition starts before that tick", async () => {
+    const { sent, input } = draw({ start: "为什么" })
+    fireEvent.compositionStart(input)
+    fireEvent.compositionEnd(input)
+    fireEvent.compositionStart(input)                            // the next character, before the tick
+    await tick()
+    fireEvent.keyDown(input, ENTER)
+    expect(sent).toEqual([])
+    fireEvent.compositionEnd(input)
+    await tick()
+    fireEvent.keyDown(input, ENTER)
+    expect(sent).toEqual(["为什么"])
+  })
+
+  it("leaves Shift+Enter as it is, also in the turn a composition ends: a line break and nothing sent", async () => {
+    const { sent, input } = draw({ start: "为什么" })
+    fireEvent.compositionStart(input)
+    fireEvent.compositionEnd(input)
+    fireEvent.keyDown(input, { ...ENTER, shiftKey: true })
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229, isComposing: false, shiftKey: true })
+    await tick()
+    await userEvent.type(input, "{Shift>}{Enter}{/Shift}")
+    expect(input).toHaveValue("为什么\n")
+    expect(sent).toEqual([])
   })
 })
 

@@ -3,6 +3,12 @@
 // is composing (Chinese typed through an IME) is that method's and sends nothing. "Send" is disabled while the text
 // area holds no text other than white space; while the API says no message can be sent, both are disabled and its
 // reason shows under them. A refusal shows there too. The text is sent as it stands: the API sorts it.
+//
+// The Enter of an input method is told three ways. Chromium and Firefox mark it `isComposing`. WebKit (Safari) reports
+// it after `compositionend` and unmarked, with `keyCode` 229 (WebKit bug 165004) or, in some reports, 13: so an Enter
+// with `keyCode` 229 is ignored, and so is any Enter from the start of a composition until one tick after its end.
+import { useRef } from "react"
+
 import { CHAT_INPUT_LABEL, CHAT_PLACEHOLDER, CHAT_SEND } from "@/lib/copy"
 
 const FIELD =
@@ -22,6 +28,8 @@ export function ChatInput({ value, onChange, onSend, canSend, reason, refusal, s
 }) {
   const sendable = canSend && !sending && value.trim() !== ""
   const shownReason = canSend ? null : reason
+  const composing = useRef(false)                   // from `compositionstart` until one tick after `compositionend`
+  const clearing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-end gap-2">
@@ -29,8 +37,18 @@ export function ChatInput({ value, onChange, onSend, canSend, reason, refusal, s
         <textarea data-testid="chat-input" aria-label={CHAT_INPUT_LABEL} placeholder={CHAT_PLACEHOLDER} rows={1}
           aria-describedby={shownReason ? "chat-reason" : undefined} value={value} disabled={!canSend}
           onChange={(e) => onChange(e.target.value)}
+          onCompositionStart={() => {
+            clearTimeout(clearing.current)              // the next composition began before the last one's tick
+            composing.current = true
+          }}
+          onCompositionEnd={() => {
+            clearing.current = setTimeout(() => {
+              composing.current = false
+            }, 0)
+          }}
           onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return
+            if (e.key !== "Enter" || e.shiftKey) return
+            if (e.nativeEvent.isComposing || e.keyCode === 229 || composing.current) return   // the input method's
             e.preventDefault()
             if (sendable) onSend()
           }}
