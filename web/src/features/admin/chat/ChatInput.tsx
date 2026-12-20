@@ -7,7 +7,9 @@
 // The Enter of an input method is told three ways. Chromium and Firefox mark it `isComposing`. WebKit (Safari) reports
 // it after `compositionend` and unmarked, with `keyCode` 229 (WebKit bug 165004) or, in some reports, 13: so an Enter
 // with `keyCode` 229 is ignored, and so is any Enter from the start of a composition until one tick after its end.
-import { useRef } from "react"
+// A composition can end with no `compositionend`, when the text area loses the focus or is disabled under it: the flag
+// clears then too, or every Enter from then on would break the line and send nothing.
+import { useEffect, useRef } from "react"
 
 import { CHAT_INPUT_LABEL, CHAT_PLACEHOLDER, CHAT_SEND } from "@/lib/copy"
 
@@ -30,6 +32,14 @@ export function ChatInput({ value, onChange, onSend, canSend, reason, refusal, s
   const shownReason = canSend ? null : reason
   const composing = useRef(false)                   // from `compositionstart` until one tick after `compositionend`
   const clearing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  /** Nothing is being composed: clears the flag, and the tick that waits to clear it. */
+  function notComposing() {
+    clearTimeout(clearing.current)
+    composing.current = false
+  }
+  useEffect(() => {
+    if (!canSend) notComposing()                    // a disabled text area composes nothing
+  }, [canSend])
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-end gap-2">
@@ -46,6 +56,7 @@ export function ChatInput({ value, onChange, onSend, canSend, reason, refusal, s
               composing.current = false
             }, 0)
           }}
+          onBlur={notComposing}                         // nor does a text area without the focus
           onKeyDown={(e) => {
             if (e.key !== "Enter" || e.shiftKey) return
             if (e.nativeEvent.isComposing || e.keyCode === 229 || composing.current) return   // the input method's

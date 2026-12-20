@@ -21,8 +21,13 @@ function draw(options: { canSend?: boolean; reason?: string | null; refusal?: st
         reason={options.reason ?? null} refusal={options.refusal ?? null} sending={options.sending ?? false} />
     )
   }
-  render(<Harness />)
-  return { sent, input: screen.getByTestId("chat-input") as HTMLTextAreaElement, send: screen.getByTestId("chat-send") }
+  const { rerender } = render(<Harness />)
+  /** Draws the same text area again with another `canSend`, as a read of the chat does. */
+  function redraw(canSend: boolean) {
+    options.canSend = canSend
+    rerender(<Harness />)
+  }
+  return { sent, redraw, input: screen.getByTestId("chat-input") as HTMLTextAreaElement, send: screen.getByTestId("chat-send") }
 }
 
 describe("the chat's input (FR-012)", () => {
@@ -119,6 +124,36 @@ describe("the Enter that ends a composition on WebKit (FR-012)", () => {
     await tick()
     fireEvent.keyDown(input, ENTER)
     expect(sent).toEqual(["为什么"])
+  })
+
+  // A composition can end with no `compositionend`: the text area loses the focus, or is disabled under it. The flag
+  // must not outlive it, or every Enter from then on would break the line and send nothing (code review round 2, nit 1).
+  it("sends on a plain Enter after the text area lost the focus during a composition that reported no end", () => {
+    const { sent, input } = draw({ start: "为什么" })
+    fireEvent.compositionStart(input)
+    fireEvent.blur(input)
+    fireEvent.keyDown(input, ENTER)
+    expect(sent).toEqual(["为什么"])
+  })
+
+  it("sends on a plain Enter after the text area was disabled during a composition that reported no end", () => {
+    const { sent, input, redraw } = draw({ start: "为什么" })
+    fireEvent.compositionStart(input)
+    redraw(false)                                                // a read of the chat: no message can be sent now
+    expect(input).toBeDisabled()
+    redraw(true)
+    expect(input).toBeEnabled()
+    fireEvent.keyDown(input, ENTER)
+    expect(sent).toEqual(["为什么"])
+  })
+
+  it("keeps ignoring Enter while a composition lasts, also after a composed character drew the text area again", () => {
+    const { sent, input } = draw({ start: "为什么" })
+    fireEvent.compositionStart(input)
+    fireEvent.change(input, { target: { value: "为什么呢" } })    // a new draw alone ends no composition
+    expect(input).toHaveValue("为什么呢")
+    fireEvent.keyDown(input, ENTER)
+    expect(sent).toEqual([])
   })
 
   it("leaves Shift+Enter as it is, also in the turn a composition ends: a line break and nothing sent", async () => {
