@@ -26,9 +26,13 @@ import refusalChatLong from "@/test/fixtures/chat/refusal.chat-long.json"
 import refusalChatWait from "@/test/fixtures/chat/refusal.chat-wait.json"
 import sentPointer from "@/test/fixtures/chat/sent.pointer.json"
 import sentQuestion from "@/test/fixtures/chat/sent.question.json"
+import data from "@/test/fixtures/data.json"
+import rulesShipment from "@/test/fixtures/rules.shipment.json"
+import sessionChecked from "@/test/fixtures/session.checked.json"
 import { json, type MockTable, sequence } from "@/test/mockApi"
 import { renderWithApi } from "@/test/render"
 
+import { AdminScreen } from "../AdminScreen"
 import { AgentChat } from "./AgentChat"
 
 export const FEATURE = "040"
@@ -279,6 +283,54 @@ describe("sending (FR-014)", () => {
     expect(mock.calls(GO)).toHaveLength(1)
     expect(entries()[0]).toHaveTextContent("Which terms does customs reject?")
     expect(entries()[1]).toHaveAttribute("data-kind", "terms")
+  })
+})
+
+describe("a refused Go (FR-014)", () => {
+  // contracts/ui.md §2, the row of a refused or failed "Go" (the author's answer 2A of 2026-12-20): the sentence goes
+  // with the next click on "Go" (QuickAction.test.tsx) and when the section is left; a poll, an edit of the input or
+  // a send does not take it away.
+  it("keeps its sentence at the row through a poll, an edit and a send, and loses it when the section is left", async () => {
+    const { mock } = renderWithApi(<AdminScreen />, {
+      "GET /api/session": json(sessionChecked),
+      "GET /api/session/rules": json(rulesShipment),
+      "GET /api/admin/data": json(data),
+      // free; read again after the refusal: another tab's check runs; the poll: it has ended; after the send: a question runs
+      [CHAT]: sequence(json(chatLines), json(chatCheckRunning), json(chatTyped), json(chatRunning)),
+      [GO]: json(refusalChatWait, 409),
+      [SEND]: json(sentQuestion, 202),
+    })
+    const nav = screen.getByTestId("admin-nav")
+    await userEvent.click(within(nav).getByRole("button", { name: "Ask the agent" }))
+    await screen.findByTestId("agent-chat")
+    const sentence = () => screen.queryByTestId("chat-go-refusal")
+
+    await userEvent.click(screen.getByTestId("chat-go"))                       // the API refuses it
+    expect((await screen.findByTestId("chat-go-refusal")).textContent).toBe("Wait for the running check")
+    expect(screen.getByTestId("chat-quick-action").lastElementChild).toBe(sentence())   // in the row, under the rest
+    await screen.findByTestId("chat-progress")                                 // the chat was read again: a check runs
+    expect(screen.getByTestId("chat-go")).toBeDisabled()
+    expect(sentence()).toHaveTextContent("Wait for the running check")
+
+    await waitFor(() => expect(entries()).toHaveLength(chatTyped.entries.length), { timeout: 3000 })   // a poll
+    expect(mock.calls(CHAT)).toHaveLength(3)
+    expect(sentence()).toHaveTextContent("Wait for the running check")
+
+    await userEvent.type(screen.getByTestId("chat-input"), QUESTION)           // an edit of the input
+    expect(sentence()).toHaveTextContent("Wait for the running check")
+
+    await userEvent.keyboard("{Enter}")                                        // a send
+    await waitFor(() => expect(mock.calls(SEND)).toHaveLength(1))
+    await waitFor(() => expect(entries()).toHaveLength(chatRunning.entries.length))
+    expect(screen.getByTestId("chat-input")).toHaveValue("")
+    expect(sentence()).toHaveTextContent("Wait for the running check")
+
+    await userEvent.click(within(nav).getByRole("button", { name: "Data" }))  // the section is left
+    await screen.findAllByTestId("data-card")
+    expect(sentence()).toBeNull()
+    await userEvent.click(within(nav).getByRole("button", { name: "Ask the agent" }))
+    await screen.findByTestId("chat-quick-action")
+    expect(sentence()).toBeNull()
   })
 })
 
