@@ -160,8 +160,9 @@ describe("the Enter that ends a composition on WebKit (FR-012)", () => {
     const { sent, input } = draw({ start: "为什么" })
     fireEvent.compositionStart(input)
     fireEvent.compositionEnd(input)
-    fireEvent.keyDown(input, { ...ENTER, shiftKey: true })
-    fireEvent.keyDown(input, { key: "Enter", keyCode: 229, isComposing: false, shiftKey: true })
+    // jsdom gives a fired key-down no default action, so the line break of these two shows as "not prevented"
+    expect(fireEvent.keyDown(input, { ...ENTER, shiftKey: true })).toBe(true)
+    expect(fireEvent.keyDown(input, { key: "Enter", keyCode: 229, isComposing: false, shiftKey: true })).toBe(true)
     await tick()
     await userEvent.type(input, "{Shift>}{Enter}{/Shift}")
     expect(input).toHaveValue("为什么\n")
