@@ -18,6 +18,7 @@ static copy, the design reference's. Untrusted and API texts are always rendered
 |---|---|---|
 | Welcome | an agent's bubble (left, `#F4F4F5`, 16 px corners, at most 80 % wide): the API's `welcome` segments, strong as bold and em as italic | `chat-welcome` |
 | Quick action | a row under the welcome: the API's `label` in bold, its `hint` muted, and its `button` ("Go"); the button disabled with the API's `reason` while `can_send` is false | `chat-quick-action`, `chat-go` |
+| … a refused or failed "Go" | in the quick action's row, under its label, hint and button, after a "Go" that the API refused or whose request failed while the API still answers: the API's `detail`, or feature 039's sentence for a request that failed. It goes with the next click on "Go" and when the section is left; a poll, an edit of the input or a send does not take it away. The view does not move | `chat-go-refusal` |
 | Statement | a folded row with the API's `title`; opened, the API's segments with their line break, "Can:" and "Cannot:" bold | `chat-statement` |
 | Conversation | the API's `entries` in their order, oldest first | |
 | … a clerk's entry | a bubble on the right in the accent colour `#4F46E5`, white text, at most 80 % wide: the API's `text`; under it, smaller, the file's name or the pasted text, as the API returns them, with their line breaks | `chat-entry` (`data-role="user"`) |
