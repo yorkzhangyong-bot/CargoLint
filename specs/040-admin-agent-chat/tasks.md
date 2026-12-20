@@ -276,7 +276,7 @@ tests pass unchanged.
 - [x] T017 [US2] Checkpoint: the whole offline suite; `tests/api/test_guardrails.py` (the parsed scan finds no
   Streamlit, `ui.chat` or `ui.replies` in `api/routes/chat.py`) and every other test of feature 035 pass unchanged;
   `tests/unit/test_taric_store.py`'s scan finds no TARIC tool name in `ui/` or `api/` (FR-009, SC-001)
-- [ ] T018 [US2] Change `specs/035-api-layer/contracts/api.md`, each change marked "(feature 040)": §1 "The slot"
+- [x] T018 [US2] Change `specs/035-api-layer/contracts/api.md`, each change marked "(feature 040)": §1 "The slot"
   (lines 59-60), "(a check waiting for the process-wide slot)" becomes "(a check, or a question of the chat, waiting
   for the process-wide slot)"; §1 "Finishing" (lines 61-63), "a done check job of any session hands the process-wide
   check slot on" becomes "a done check or question job of any session hands the process-wide slot on", and the
