@@ -16,8 +16,8 @@ recorded jobs, the lines, the entries). Seconds are normalized. The test compare
     python -m tests.ui.test_chat_page --write
 
 writes the snapshot, and is run only on purpose: the snapshot stays as it was taken, so that the move of the chat's
-rules is proven to change nothing the page shows or starts. It was rewritten on purpose for issue #48: the entry of a
-refused paste."""
+rules is proven to change nothing the page shows or starts. It was rewritten on purpose for issues #48 and #49: the
+entry of a refused paste and the Cannot sentence of the statement."""
 from __future__ import annotations
 
 import copy
