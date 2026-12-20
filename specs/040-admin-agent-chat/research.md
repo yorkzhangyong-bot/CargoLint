@@ -61,7 +61,8 @@ forbids for model output and 039 for API texts); two copies of each text, one pl
 
 **Decision**: `Session.conversation`, a list of the page's entries, in the session's memory. Entries are added by the
 moved functions at the moments the page adds them: the clerk's entry for a typed check when the check starts (at once
-or from the queue, in `Registry._start_check`), with the descriptions joined by line breaks as its pasted text; for a
+or from the queue, in `Registry._start_check`, through `conversation.typed_check_entry`), with the descriptions joined
+by line breaks as its pasted text (joined in `ui/conversation.py` since the code review of round 1, answer 6B); for a
 file or sample check when the request opens its shipment, after the conversation is emptied (`open_file_check`, the
 rule that `ui/upload.py: begin` carried); for a reply from Check shipment in the reply route (answer 2A); for a
 question in the send route; for the quick action in its route; and each record when the API's finishing step finishes

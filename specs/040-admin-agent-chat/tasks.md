@@ -253,7 +253,9 @@ tests pass unchanged.
 - [x] T015 [US2] Change `api/sessions.py` (data-model.md §3, §4): `Session.conversation: list[dict]`; the slot's
   entry test covers a prepared job of kind `question`; `QUEUED_QUESTION = "Queued: question, waiting for another
   session's turn"` in `job_label` for a question at the head while the session holds no job; `_start_check` appends
-  `conversation.check_entry(job, raw="\n".join(texts))` after a typed check started; `finish_if_done` appends
+  `conversation.typed_check_entry(job, entry[1])` after a typed check started (it joins the descriptions, in
+  `ui/conversation.py`; until the code review of round 1 `_start_check` joined them itself and called
+  `check_entry(job, raw=…)`: the author's answer 6B of 2026-12-20); `finish_if_done` appends
   `conversation.record_of(job, store, elapsed=elapsed_of(job))` after `fail_pending` and the error text, before
   `start_next`. `_start_check`'s failure branch builds its failed job from the entry's kind (`_entry_kind(entry)`), so
   a question's failed start reads "That did not finish: {error}" and runs no `finalize_check`; the placeholder of a
