@@ -696,6 +696,7 @@ def test_markup_in_a_question_an_answer_a_description_and_a_file_name_comes_back
 
 # --------------------------------------------------------------------------- no rule and no text of the chat in api/ (FR-009)
 def test_the_chats_routes_import_no_page_module_and_api_holds_none_of_the_chats_texts():
+    import inspect
     from pathlib import Path
 
     from api import sessions
@@ -707,8 +708,8 @@ def test_the_chats_routes_import_no_page_module_and_api_holds_none_of_the_chats_
     for rule in ("classify_message", "selected_line_of", "history_of", "looks_like_shipper_reply", "MAX_QUESTION_CHARS", "parse_line_ref"):
         assert rule not in route, rule                                                # the route sorts, selects and caps nothing
     assert "conversation.take_message(" in route and "conversation.terms_entries(" in route and "views.chat_view(" in route
-    registry = (root / "api" / "sessions.py").read_text(encoding="utf-8")             # a typed check's entry: put together
-    assert "conversation.typed_check_entry(job, entry[1])" in registry and ".join(" not in registry   # in ui/conversation.py
+    start = inspect.getsource(sessions.Registry._start_check)                         # where a typed check starts, its entry is
+    assert "conversation.typed_check_entry(job, entry[1])" in start and ".join(" not in start   # put together in ui/conversation.py
     texts = [conversation.QUESTION_TOO_LONG, conversation.WELCOME_ASK, conversation.WELCOME_LINES, conversation.STATEMENT_TITLE,
              conversation.NEEDS_YOU, conversation.NEEDS_NONE, conversation.NOTES, "I could not finish this", "Line results",
              "Retrieval steps", "lines classified", *conversation.POINTERS.values(), *conversation.PASTED.values(),
