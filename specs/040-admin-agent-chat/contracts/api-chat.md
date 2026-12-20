@@ -103,7 +103,8 @@ titles and queries included), never escaped for Markdown; the scrub middleware c
   - **a question**: the clerk's entry (`question_entry(text)`) is added and the job `question_job(text, conversation,
     agent.chat.selected_line_of(text, store))` is started or queued through `Registry.start_or_queue(session, ("job",
     job))`, which claims the process-wide slot or makes it wait (§4); `202 {"kind": "question", "job_id": "j{n}",
-    "state": "running" | "queued"}`;
+    "state": "running" | "queued" | "failed"}`. The state is `"failed"` when the question's thread cannot start: the
+    answer is still a `202` with the job's reference, and §4 says what the conversation and the job then hold;
   - **goods descriptions** or **a shipper's reply**: no job, no model call; `pointer_entries(kind, text)` adds the
     clerk's entry, "[Goods descriptions pasted]" or "[Shipper reply pasted]" with the message's first 300 characters
     as its pasted text (answer 9A), and the pointer; `200 {"kind": "lines" | "reply", "job_id": null, "state":
