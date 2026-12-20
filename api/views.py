@@ -2,12 +2,13 @@
 nothing here is reconstructed from model prose, and no rule is decided here."""
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import Any
 
 from agent import agent, decisions
 from agent.taric_rules import EZT_ONLINE_URL, GROUPS, eu_taric_url
 from api.sessions import Registry, Session, _entry_kind, _entry_line, elapsed_of
-from ui import jobs, view
+from ui import conversation, jobs, view
 
 
 def statuses_of(session: Session) -> dict[int, view.LineStatus]:
@@ -275,3 +276,63 @@ def line_detail(registry: Registry, session: Session, kb: Any, line: Any, *, hs6
             "decided": {"hs6": decided_hs6, "cn8": decided_cn8, "taric10": decided_taric10},
             "status": line_row(session, line, status, code if hs6 is not None else None), "top": top, "block1": block1,
             "block2": block2, "block3": block3, "block4": block4, "actions": actions}
+
+
+# --------------------------------------------------------------------------- the chat (feature 040, contracts/api-chat.md §2)
+def _segments(segments: list) -> list[dict]:
+    return [{"style": style, "text": text} for style, text in segments]
+
+
+def chat_entry(parts: Any) -> dict:
+    """One entry of the conversation on the wire: the parts ui.conversation.parts_of decided, as they are. A clerk's
+    entry carries no hint (the API stores none); an agent's entry carries its plain steps, never the Markdown lines."""
+    if parts.role == "user":
+        return {"role": "user", "text": parts.text, "file": parts.file, "pasted": parts.raw}
+    terms, sources, retrieval = parts.terms, parts.sources, parts.retrieval
+    return {"role": "assistant", "kind": parts.kind, "latest": parts.latest, "label": parts.label, "steps": parts.step_items,
+            "text": parts.text, "notes": parts.notes, "error": parts.error,
+            "counts": None if parts.counts is None else [asdict(count) for count in parts.counts],
+            "needs_you": None if parts.needs_you is None else asdict(parts.needs_you),
+            "terms": None if terms is None else {"segments": _segments(terms.segments), "columns": list(terms.columns),
+                                                 "rows": [[row[column] for column in terms.columns] for row in terms.rows]},
+            "cards": None if parts.cards is None else asdict(parts.cards),
+            "sources": None if sources is None else {"label": sources.label, "groups": [
+                {"name": group.name, "items": [{"id": sid, "title": title} for sid, title in group.items], "more": group.more}
+                for group in sources.groups]},
+            "retrieval": None if retrieval is None else {"label": retrieval.label, "items": [
+                {"name": item.name, "qualifier": item.qualifier, "text": item.text} for item in retrieval.items]}}
+
+
+def chat_progress(registry: Registry, session: Session) -> dict | None:
+    """What the end of the conversation shows while the session's slot is taken: the running job as the chat shows it
+    (ui.conversation.progress_of), or a question that waits at the head of the queue for another session's turn; None
+    for a job the chat does not show and for a check that waits, which shows on the shipment's screen."""
+    progress = conversation.progress_of(session.job, session.store)
+    if progress is not None:
+        classified = None
+        if progress.classified is not None:
+            done, of, text = progress.classified
+            classified = {"done": done, "of": of, "text": text}
+        return {"job_id": session.ref_of(session.job), "state": "running", "label": progress.label, "steps": progress.step_items,
+                "classified": classified}
+    if session.job is None and session.queue and _entry_kind(session.queue[0]) == "question":
+        ref = session.queue_refs[0]
+        return {"job_id": ref, "state": "queued", "label": registry.job_label(session, ref), "steps": [], "classified": None}
+    return None
+
+
+def chat_view(registry: Registry, session: Session, kb: Any) -> dict:
+    """The chat (contracts/api-chat.md §2): the welcome for the session's state, the quick action, the statement, the
+    conversation with each entry's parts read from the store now, the progress, and whether a message can be sent."""
+    store, entries = session.store, session.conversation
+    compact = conversation.compact_welcome(store)
+    latest = conversation.latest_assistant(entries)
+    can_send = not session.slot_taken()
+    return {"compact": compact,
+            "welcome": {"segments": _segments([("", conversation.WELCOME_ASK)] if compact else conversation.WELCOME)},
+            "quick_actions": [{"id": action.strip("_"), "label": label, "hint": hint, "button": button}
+                              for label, hint, action, button in conversation.QUICK_ACTIONS],
+            "statement": {"title": conversation.STATEMENT_TITLE, "segments": _segments(conversation.STATEMENT)},
+            "entries": [chat_entry(conversation.parts_of(entry, store, kb, latest=i == latest)) for i, entry in enumerate(entries)],
+            "progress": chat_progress(registry, session),
+            "can_send": can_send, "reason": None if can_send else view.WAIT}

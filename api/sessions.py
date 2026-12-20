@@ -3,8 +3,9 @@
 A session is one client's working space, what a browser session holds today: one line store on a plain dict backend,
 the kept origin, threshold and hybrid switch, the session's usage total, one job slot with its queue, and its jobs by
 reference. The queue holds the page's entries as data; ui/jobs.py's rules start them, so the API runs the same rules as
-the page's runner. The registry keeps the sessions by token and the one check slot of the process: a check job is an
-agent turn whose tool context is a process global, so at most one runs at a time (backlog item 36 removes the slot).
+the page's runner. The registry keeps the sessions by token and the one check slot of the process: a check job, or a
+question of the chat (feature 040), is an agent turn whose tool context is a process global, so at most one runs at a
+time (backlog item 36 removes the slot).
 
 Exactly one lock nesting order: a session's lock, then the registry's lock; never the reverse, and session locks never
 nested. The registry's lock may be taken alone. Every lock is used as a context manager only."""
@@ -20,12 +21,13 @@ from agent import agent
 from agent.config import DEFAULT_THRESHOLD, MAX_LINES
 from agent.schemas import Shipment, Usage
 from agent.store import LineStore
-from ui import jobs
+from ui import conversation, jobs
 from ui.jobs import Job
 
 RESERVED = object()   # the check slot is claimed or handed over, and the started job is not recorded yet
 QUEUED = "Queued: {kind}"
 QUEUED_CROSS = "Queued: check, waiting for another session's check"
+QUEUED_QUESTION = "Queued: question, waiting for another session's turn"   # feature 040 (answer 5g)
 NOT_STARTED = "Not started"
 SHIPMENT_FULL = "the shipment would have more than {cap} lines"
 
@@ -43,6 +45,12 @@ def _is_check(entry: tuple) -> bool:
 
 def _entry_kind(entry: tuple) -> str:
     return entry[1].kind if entry[0] == "job" else entry[0]
+
+
+def _needs_slot(entry: tuple) -> bool:
+    """A queue entry that is an agent turn and so needs the process-wide slot: a check, or a prepared question of the
+    chat (feature 040)."""
+    return _is_check(entry) or _entry_kind(entry) == "question"
 
 
 def _entry_line(entry: tuple) -> int | None:
@@ -70,6 +78,7 @@ class Session:
     job: Job | None = None                              # the slot: running, or done and not finished yet
     queue: list = field(default_factory=list)           # the entries waiting, in order (data-model §5)
     queue_refs: list = field(default_factory=list)      # their job references, in the same order
+    conversation: list = field(default_factory=list)    # feature 040: the chat's entries, the page's format, in order
     jobs: dict = field(default_factory=dict)            # reference → the Job (a Placeholder for a refused start)
     errors: dict = field(default_factory=dict)          # reference → the page's error sentence, once finished
     lock: Any = field(default_factory=threading.Lock)
@@ -163,6 +172,9 @@ class Registry:
         jobs.fail_pending(session.store, job)
         if job.error:
             session.errors[ref] = jobs.error_text(job)
+        record = conversation.record_of(job, session.store, elapsed=elapsed_of(job))   # feature 040: the chat's record
+        if record is not None:
+            session.conversation.append(record)
         session.job = None
         with self.lock:
             alive = session.session_id in self.sessions
@@ -177,7 +189,7 @@ class Registry:
         claims the process-wide slot, else it waits at the head."""
         while session.queue and session.job is None:
             entry, ref = session.queue[0], session.queue_refs[0]
-            if _is_check(entry):
+            if _needs_slot(entry):
                 if not self._claim(session):
                     return
                 session.queue.pop(0)
@@ -199,7 +211,8 @@ class Registry:
     def _fail(self, session: Session, ref: str, entry: tuple, text: str, line_nos: list[int] | None = None) -> None:
         """A start the store or the thread refused: a placeholder job, failed, with the sentence as its error and the
         numbers of the typed lines it had added."""
-        placeholder = Placeholder(kind=_entry_kind(entry), message="", is_check=_is_check(entry), line_no=_entry_line(entry),
+        kind = _entry_kind(entry)
+        placeholder = Placeholder(kind=kind, message="", is_check=kind == "check", line_no=_entry_line(entry),
                                   new_line_nos=line_nos)
         placeholder.done, placeholder.error, placeholder.ended = True, text, placeholder.started
         session.jobs[ref] = placeholder
@@ -228,7 +241,8 @@ class Registry:
                 raise ValueError(SHIPMENT_FULL.format(cap=MAX_LINES))
             job = jobs.start_entry(entry, store, self.kb)
         except Exception as exc:  # noqa: BLE001 - a thread that cannot start, a store error: the client reads it
-            failed = Job(kind="check", message="", is_check=True)
+            kind = _entry_kind(entry)                                      # a question's failed start finalizes no check
+            failed = Job(kind=kind, message="", is_check=kind == "check")
             failed.error = str(exc)
             jobs.fail_pending(store, failed)                               # the typed lines added before the failure
             added = [l.line_no for l in store.shipment.lines[present:]] if store.has_shipment() else []
@@ -239,6 +253,8 @@ class Registry:
         with self.lock:
             self.check_job = job
         self._record(session, ref, job)
+        if entry[0] == "check":                                            # feature 040: the clerk's entry of a typed check
+            session.conversation.append(conversation.typed_check_entry(job, entry[1]))
 
     def _hand_on_locked(self) -> None:
         """Under the registry's lock: the slot passes to the first waiting session, or is cleared."""
@@ -275,7 +291,7 @@ class Registry:
                     if self.check_running is not waiting or self.check_job is not RESERVED:
                         return                                       # another request did this step
                     alive = waiting.session_id in self.sessions
-                if alive and waiting.job is None and waiting.queue and _is_check(waiting.queue[0]):
+                if alive and waiting.job is None and waiting.queue and _needs_slot(waiting.queue[0]):
                     entry, ref = waiting.queue.pop(0), waiting.queue_refs.pop(0)
                     self._start_check(waiting, entry, ref)
                 else:
@@ -305,8 +321,8 @@ class Registry:
         if ref in session.queue_refs:
             at = session.queue_refs.index(ref)
             entry = session.queue[at]
-            if at == 0 and session.job is None and _is_check(entry):
-                return QUEUED_CROSS                                  # waiting for the process-wide slot
+            if at == 0 and session.job is None and _needs_slot(entry):   # waiting for the process-wide slot
+                return QUEUED_CROSS if _is_check(entry) else QUEUED_QUESTION
             return QUEUED.format(kind=_entry_kind(entry))
         job = session.jobs[ref]
         if isinstance(job, Placeholder):

@@ -506,3 +506,173 @@ class QualityView(BaseModel):
     captions: list[str]
     empty: str | None = None
     history: str
+
+
+# --------------------------------------------------------------------------- the chat (feature 040, contracts/api-chat.md)
+class MessageRequest(BaseModel):
+    text: str = Field(pattern=r"\S")          # not only white space: an empty message fails here, with FastAPI's own 422
+
+
+class MessageSent(BaseModel):
+    kind: str                                 # question, lines or reply, as the message was sorted
+    job_id: str | None = None                 # a question's job
+    state: str | None = None
+
+
+class TermsAdded(BaseModel):
+    kind: str
+
+
+class SegmentView(BaseModel):
+    style: str                                # "" for plain text, "strong" or "em"
+    text: str
+
+
+class WelcomeView(BaseModel):
+    segments: list[SegmentView]
+
+
+class QuickActionView(BaseModel):
+    id: str
+    label: str
+    hint: str
+    button: str
+
+
+class StatementView(BaseModel):
+    title: str
+    segments: list[SegmentView]
+
+
+class BadgeView(BaseModel):
+    key: str
+    word: str
+    colour: str
+
+
+class CountView(BaseModel):
+    label: str
+    value: int
+    help: str | None = None
+
+
+class NeedItemView(BaseModel):
+    line_no: int
+    text: str
+    flag: BadgeView | None = None
+    ask: str
+
+
+class NeedsYouView(BaseModel):
+    title: str
+    items: list[NeedItemView]
+    more: str | None = None
+    none: str | None = None
+
+
+class TermsView(BaseModel):
+    segments: list[SegmentView]
+    columns: list[str]
+    rows: list[list[str]]
+
+
+class CardCandidateView(BaseModel):
+    code: str
+    label: str
+    confidence: int
+    extras: list[str]
+
+
+class LineCardView(BaseModel):
+    line_no: int
+    text: str
+    flag: BadgeView | None = None
+    route: BadgeView | None = None
+    flag_note: str | None = None
+    failed_note: str | None = None
+    candidates: list[CardCandidateView]
+    no_candidate: str | None = None
+    route_note: str
+
+
+class CardsView(BaseModel):
+    folded: bool
+    label: str | None = None
+    estimate: str
+    items: list[LineCardView]
+
+
+class SourceItemView(BaseModel):
+    id: str
+    title: str
+
+
+class SourceGroupView(BaseModel):
+    name: str
+    items: list[SourceItemView]
+    more: str | None = None
+
+
+class SourcesView(BaseModel):
+    label: str
+    groups: list[SourceGroupView]
+
+
+class RetrievalItemView(BaseModel):
+    name: str
+    qualifier: str | None = None
+    text: str
+
+
+class RetrievalView(BaseModel):
+    label: str
+    items: list[RetrievalItemView]
+
+
+class ClerkEntry(BaseModel):
+    role: Literal["user"]
+    text: str
+    file: str | None = None
+    pasted: str | None = None                 # the pasted text under a bracketed summary, its first 300 characters
+
+
+class AgentEntry(BaseModel):
+    role: Literal["assistant"]
+    kind: str                                 # check, recheck, reply_line, question, terms or pointer
+    latest: bool
+    label: str | None = None
+    steps: list[StepView]
+    text: str | None = None
+    notes: str | None = None
+    error: str | None = None
+    counts: list[CountView] | None = None
+    needs_you: NeedsYouView | None = None
+    terms: TermsView | None = None
+    cards: CardsView | None = None
+    sources: SourcesView | None = None
+    retrieval: RetrievalView | None = None
+
+
+class ClassifiedView(BaseModel):
+    done: int
+    of: int
+    text: str
+
+
+class ChatProgressView(BaseModel):
+    job_id: str
+    state: str
+    label: str
+    steps: list[StepView]
+    classified: ClassifiedView | None = None
+
+
+class ChatView(BaseModel):
+    compact: bool
+    welcome: WelcomeView
+    quick_actions: list[QuickActionView]
+    statement: StatementView
+    entries: list[ClerkEntry | AgentEntry]
+    progress: ChatProgressView | None = None
+    can_send: bool
+    reason: str | None = None

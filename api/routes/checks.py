@@ -15,7 +15,7 @@ from api.auth import current_session
 from api.schemas import ConfirmData, ConfirmRefused, FileCheckStarted, JobStarted, JobView, SampleCheckRequest, TextCheckRequest
 from api.sessions import SHIPMENT_FULL, Session, session_scope
 from tools.parsers import ParseError, check_caps
-from ui import jobs, view
+from ui import conversation, jobs, view
 
 router = APIRouter(prefix="/session")
 CurrentSession = Annotated[Session, Depends(current_session)]
@@ -96,7 +96,9 @@ def _check_file_bytes(request: Request, session: Session, data: bytes, name: str
             return JSONResponse(status_code=409, content=refused.model_dump())
         registry.open_for_session(session, reference, checked)
         file_ref = store.register_file(data, name)
-        ref, state = registry.start_or_queue(session, ("job", jobs.check_job_for_file(store, file_ref)))
+        job = jobs.check_job_for_file(store, file_ref)
+        conversation.open_file_check(session.conversation, job, name)   # feature 040: a new shipment empties the chat
+        ref, state = registry.start_or_queue(session, ("job", job))
         return {"job_id": ref, "state": state, "file_name": name}
 
 

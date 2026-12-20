@@ -1,10 +1,11 @@
 // The Admin screen (spec FR-029; contracts/ui.md §5): its heading and sentence, and its sections in a side list — Rules,
-// Data, Cost and Quality. The agent chat stays on the Streamlit Admin page at stage 2 (backlog item 40).
+// Data, Cost, Quality and Ask the agent (feature 040; specs/040-admin-agent-chat/contracts/ui.md).
 import { useState } from "react"
 
 import { ADMIN_HEADING, ADMIN_LEAD, SECTIONS } from "@/lib/copy"
 import { cn } from "@/lib/utils"
 
+import { AgentChat } from "./chat/AgentChat"
 import { Cost } from "./Cost"
 import { Data } from "./Data"
 import { Quality } from "./Quality"
@@ -35,6 +36,7 @@ export function AdminScreen() {
           {section === "data" && <Data />}
           {section === "cost" && <Cost />}
           {section === "quality" && <Quality />}
+          {section === "agent" && <AgentChat />}
         </section>
       </div>
     </div>

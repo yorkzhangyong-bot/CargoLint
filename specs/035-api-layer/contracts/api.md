@@ -57,10 +57,12 @@ API carries of its own"). `{…}` marks a value.
   its reason is its `error` and its label (§4), and the typed lines it had added are failed as a failed check's are,
   their numbers in `line_nos`. The job is read at §4.
 - **The slot**: the session's slot is taken while a job runs, while a finished job waits for the next request to
-  finish it, and while an entry waits at the head of the queue (a check waiting for the process-wide slot).
+  finish it, and while an entry waits at the head of the queue (a check, or a question of the chat, waiting for the
+  process-wide slot) (feature 040).
 - **Finishing**: on any request for a session, a job of that session that is done and not finished yet is finished
-  first (§4), and a done check job of any session hands the process-wide check slot on as §4 says, so
-  every read sees the store as the page would after its rerun.
+  first (§4), and a done check or question job of any session hands the process-wide slot on as §4 says (feature 040),
+  so every read sees the store as the page would after its rerun. The finishing step adds the job's record to the
+  session's conversation (feature 040, §12).
 - **Untrusted values** (descriptions, file names, replies) are returned as JSON strings, never escaped for Markdown:
   the page's `md_escape` is a Streamlit concern; the frontend escapes for its own renderer. They are never a path, a
   key or an instruction; the one known gap (the shipment reference in the agent's check message and context) is spec
@@ -183,7 +185,8 @@ accepts.
   (§1), its reason, else "Not started" ("12 lines checked · 6 tools · 41 s", "Line 3 re-checked · 9 s",
   "Line 3: CN-8 and TARIC updated · 6 s", "Line 3 updated from the shipper's reply · 8 s"; while running, "Re-checking
   line 3 from the shipper's reply… · 4 s" for the reply job); for a queued job, "Queued: {kind}", or "Queued: check,
-  waiting for another session's check" when the process-wide slot holds it.
+  waiting for another session's check" when the process-wide slot holds it, or "Queued: question, waiting for another
+  session's turn" for a question of the chat that the process-wide slot holds (feature 040).
 - `steps`: one entry per `end` or `error` event, in order; `step_lines`: `job.step_lines()`; `text`: the turn's
   answer (`result.text`) for a check; `note`: `job.note` (the summary of a re-check, of the steps after a decision or
   of the reply function). Every body is scrubbed by the middleware (§1).
@@ -194,19 +197,22 @@ accepts.
 - `404 {"detail": "job not found"}` for an unknown job reference.
 
 **Finishing** (on the first request after `job.done`, under the session's lock): `jobs.fail_pending(store, job)`; the
-error sentence recorded; the next queued entry started through `jobs.start_entry(entry, store, kb)` in order until
-one holds the slot (data-model.md §5; a check entry only once the session holds the process-wide check slot, below):
+error sentence recorded; the job's record added to the session's conversation, `conversation.record_of(job, store,
+elapsed=...)` with the job's final time, none for the steps after a decision (feature 040, §12); the next queued entry
+started through `jobs.start_entry(entry, store, kb)` in order until one holds the slot (data-model.md §5; a check entry
+or a prepared question only once the session holds the process-wide slot, below):
 
 ```text
 ("finer_codes", n, taric_only)  → jobs.start(Job(kind="finer_codes", message="", is_check=False, line_no=n, taric_only=taric_only))
 ("check", text) | ("check", [texts]) → jobs.add_typed_lines(store, texts), then jobs.start(jobs.check_job_for_lines(line_nos)), once the session holds the process-wide check slot
-("job", job)                     → jobs.start(job, store, kb), once the session holds the process-wide check slot (a prepared file or sample check; `started` set as the thread starts)
+("job", job)                     → jobs.start(job, store, kb), once the session holds the process-wide check slot (a prepared file or sample check, or a prepared question of the chat, feature 040; `started` set as the thread starts)
 ("recheck", n, zh, en)           → store.update_description(n, zh, en) → jobs.start(Job(kind="recheck", message="", is_check=False, line_no=n));
                                    a ValueError or KeyError drops the entry and marks its job failed with "Line {n}: re-check not started: {reason}"
 ```
 
-**The process-wide check slot** (research R-16): a `check` job of any session starts only in the session that holds
-the slot; a check that must wait stays at the head of its session's queue in the queued state, and while it waits
+**The process-wide check slot** (research R-16): a `check` or `question` job of any session (feature 040) starts only
+in the session that holds the slot; a check that must wait stays at the head of its session's queue in the queued
+state, and while it waits
 the session's slot is taken (§1), so a re-check or the steps after a decision queue behind it and a reply or another
 file check is refused. Exactly one lock nesting order: a session lock, then the registry lock; never the reverse. A
 session about to start a check entry claims the slot or joins the line under the registry lock while holding its own
@@ -495,3 +501,52 @@ body bytes equal the page's download.
 - Nothing sent to a shipper or customs; nothing persisted; no account.
 - No secret in a response or a log line: the password and the key are read by name from the settings and their
   values scrubbed from everything the API writes; the session reference never in a path.
+
+## 12. The chat (feature 040)
+
+Added by feature 040; its contracts/api-chat.md holds the full shapes. The session's conversation and three routes,
+under the conventions of §1, each with the session header. The chat's rules and texts are `agent/chat.py`'s and
+`ui/conversation.py`'s, which the Streamlit page calls too: how a message is sorted, the history and the selected line
+of a question, the cap of a question, the entries, the parts an entry shows, and every text. The API's one text of its
+own here is "Queued: question, waiting for another session's turn" (§4).
+
+| Endpoint | Request | Response | Wraps |
+|---|---|---|---|
+| `GET /session/chat` | the header | `200 {"compact", "welcome": {"segments"}, "quick_actions": [{"id", "label", "hint", "button"}], "statement": {"title", "segments"}, "entries": [...], "progress": null or {"job_id", "state", "label", "steps", "classified"}, "can_send", "reason": "Wait for the running check" or null}` | `conversation.compact_welcome`, `WELCOME`, `WELCOME_ASK`, `QUICK_ACTIONS`, `STATEMENT_TITLE`, `STATEMENT`, `latest_assistant`, `parts_of`, `progress_of`; `view.WAIT`; `Registry.job_label` for a question that waits |
+| `POST /session/chat/message` | `{"text": "{message}"}` | a question: `202 {"kind": "question", "job_id", "state"}`; goods descriptions or a shipper's reply: `200 {"kind": "lines" \| "reply", "job_id": null, "state": null}` | `conversation.take_message(session.conversation, text, store)`, over `agent.chat.classify_message`, `agent.chat.selected_line_of` and `agent.config.MAX_QUESTION_CHARS`; a question's job through `Registry.start_or_queue(session, ("job", job))` |
+| `POST /session/chat/terms` | the header | `200 {"kind": "terms"}` | `conversation.terms_entries(kb)` |
+
+- **`GET /session/chat`**: `compact` is true once the shipment has lines; `welcome` is then the one plain segment "Ask
+  about any line.", else the page's full sentence as segments (`{"style": "", "strong" or "em", "text"}`). `entries` is
+  the conversation in order, oldest first, each through `conversation.parts_of(entry, store, kb, latest)`, read from
+  the store as the request is answered. A clerk's entry: `{"role": "user", "text", "file" or null, "pasted" or null}`.
+  An agent's entry: `{"role": "assistant", "kind", "latest", "label", "steps", "text", "notes", "error", "counts",
+  "needs_you", "terms", "cards", "sources", "retrieval"}`, with `null` for every part it does not show; the latest
+  record is the last assistant entry of any kind. `progress`: the session's running job as the chat shows it
+  (`conversation.progress_of`, with `"classified": {"done", "of", "text"}` for a check), or a question that waits at
+  the head of the queue for another session's turn (`"state": "queued"`), else `null`. `can_send` is `not
+  session.slot_taken()`.
+- **`POST /session/chat/message`**: a text that is empty or only white space fails the request model (`422`, nothing
+  stored). `409 {"detail": "Wait for the running check"}` (`view.WAIT`) while the session's slot is taken: nothing is
+  stored or sorted. Otherwise the message is sorted in code. A question over 1,500 characters (`MAX_QUESTION_CHARS`) is
+  `400 {"detail": "a question is at most 1500 characters"}` (`conversation.QUESTION_TOO_LONG`), and nothing is stored.
+  A question adds the clerk's entry and starts or queues its job. Goods descriptions and a shipper's reply start no job
+  and call no model: the conversation gains the clerk's entry "[Goods descriptions pasted]" or "[Shipper reply
+  pasted]", with the message's first 300 characters as its pasted text, and the pointer to Check shipment
+  (`conversation.POINTERS`).
+- **`POST /session/chat/terms`**: `409 {"detail": "Wait for the running check"}` while the session's slot is taken;
+  otherwise the conversation gains "Which terms does customs reject?" and the terms answer, with no model call.
+- **A question's job** (§4): `kind` `"question"`. Its history is the conversation's last six entries, the question's
+  own entry included; its selected line is the one line number the question names, when the shipment holds that line.
+  It holds the process-wide slot as a check does (§4): while another session's check or question runs, it waits at the
+  head of its session's queue with `state` `"queued"` and the label "Queued: question, waiting for another session's
+  turn", and `GET /session` lists it in `queue` with `"kind": "question"` and `"texts": null`. `text` is the agent's
+  answer; `error` is "That did not finish: {error}" (`jobs.error_text`), also when its start fails, and a question
+  whose start fails gets no record in the conversation. The question covers no line.
+- **The conversation's entries that the other endpoints add**: `POST /session/checks/text`, when the typed check
+  starts (at once or from the queue), the clerk's entry "[{n} description(s) added as line(s) {a}–{b}]" with the
+  descriptions, one per line, as its pasted text. `POST /session/checks/file` and `POST /session/checks/sample`, when
+  the request opens the shipment: the conversation is emptied, then holds the clerk's entry "Check the packing list for
+  {reference}." with the file's name; a refused request (`400`, `409`) adds nothing. `POST /session/lines/{n}/reply`,
+  the clerk's entry "[Shipper reply pasted for line {n}]" with the reply's text. The finishing step of a done job
+  (§4), on any request of the session, the job's record; none for the steps after a decision.

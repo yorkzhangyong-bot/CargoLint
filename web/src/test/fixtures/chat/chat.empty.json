@@ -1,0 +1,72 @@
+{
+  "compact": false,
+  "welcome": {
+    "segments": [
+      {
+        "style": "",
+        "text": "I catch cargo descriptions customs will reject before you file ICS2, suggest HS-6 codes with reasoning and a precedent, and route every line: "
+      },
+      {
+        "style": "strong",
+        "text": "auto-accept"
+      },
+      {
+        "style": "",
+        "text": ", "
+      },
+      {
+        "style": "strong",
+        "text": "human review"
+      },
+      {
+        "style": "",
+        "text": " or "
+      },
+      {
+        "style": "strong",
+        "text": "ask the shipper"
+      },
+      {
+        "style": "",
+        "text": ". Check a file or a line on the shipment page; ask me about it here."
+      }
+    ]
+  },
+  "quick_actions": [
+    {
+      "id": "terms",
+      "label": "Which terms does customs reject?",
+      "hint": "The ICS2 unacceptable-terms lists",
+      "button": "Go"
+    }
+  ],
+  "statement": {
+    "title": "What I can and cannot do",
+    "segments": [
+      {
+        "style": "strong",
+        "text": "Can:"
+      },
+      {
+        "style": "",
+        "text": " check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it)."
+      },
+      {
+        "style": "",
+        "text": "\n\n"
+      },
+      {
+        "style": "strong",
+        "text": "Cannot:"
+      },
+      {
+        "style": "",
+        "text": " make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+      }
+    ]
+  },
+  "entries": [],
+  "progress": null,
+  "can_send": true,
+  "reason": null
+}

@@ -1,0 +1,95 @@
+{
+  "compact": true,
+  "welcome": {
+    "segments": [
+      {
+        "style": "",
+        "text": "Ask about any line."
+      }
+    ]
+  },
+  "quick_actions": [
+    {
+      "id": "terms",
+      "label": "Which terms does customs reject?",
+      "hint": "The ICS2 unacceptable-terms lists",
+      "button": "Go"
+    }
+  ],
+  "statement": {
+    "title": "What I can and cannot do",
+    "segments": [
+      {
+        "style": "strong",
+        "text": "Can:"
+      },
+      {
+        "style": "",
+        "text": " check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it)."
+      },
+      {
+        "style": "",
+        "text": "\n\n"
+      },
+      {
+        "style": "strong",
+        "text": "Cannot:"
+      },
+      {
+        "style": "",
+        "text": " make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+      }
+    ]
+  },
+  "entries": [
+    {
+      "role": "user",
+      "text": "Why is line 2 in review?",
+      "file": null,
+      "pasted": null
+    },
+    {
+      "role": "assistant",
+      "kind": "question",
+      "latest": true,
+      "label": "Answered · 0 tools · 4 s",
+      "steps": [],
+      "text": "Line 2 is in review: the nearest rulings do not agree with the model.\n\nNothing was changed.",
+      "notes": null,
+      "error": null,
+      "counts": null,
+      "needs_you": null,
+      "terms": null,
+      "cards": null,
+      "sources": null,
+      "retrieval": {
+        "label": "Retrieval steps · line 2",
+        "items": [
+          {
+            "name": "Original",
+            "qualifier": null,
+            "text": "LED台灯 USB供电 / LED desk lamp, USB powered"
+          },
+          {
+            "name": "Queries",
+            "qualifier": "(expansion off)",
+            "text": "LED台灯 USB供电 / LED desk lamp, USB powered"
+          },
+          {
+            "name": "Metadata filter",
+            "qualifier": null,
+            "text": "chapters 84 — shipper history (soft boost of chapters 84)"
+          },
+          {
+            "name": "Hits",
+            "qualifier": null,
+            "text": "BM25 1 + vectors 15 → RRF 9 → 6 chunks to the model (hybrid)"
+          }
+        ]
+      }
+    }
+  ],
+  "progress": null,
+  "can_send": true,
+  "reason": null
+}

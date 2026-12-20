@@ -148,7 +148,7 @@ adds them (research R-04):
 
 | Moment | Where in `api/` | The moved function |
 |---|---|---|
-| A typed check starts (at once or from the queue) | `Registry._start_check`, after a `("check", texts)` entry started | `conversation.check_entry(job, raw="\n".join(texts))` |
+| A typed check starts (at once or from the queue) | `Registry._start_check`, after a `("check", texts)` entry started | `conversation.typed_check_entry(job, texts)`, which joins the descriptions, one per line, and calls `check_entry` |
 | A file or sample check is asked for and its shipment opens | `api/routes/checks.py: _check_file_bytes`, after `register_file` | `conversation.open_file_check(session.conversation, job, file_name)` |
 | A reply is sent from Check shipment | `api/routes/lines.py: reply`, after `register_reply` | `conversation.reply_entry(line_no, text)` |
 | A question is asked | `api/routes/chat.py: send` | `conversation.take_message(…)`, through `question_entry(text)` |

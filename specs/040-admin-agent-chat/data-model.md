@@ -26,7 +26,7 @@ API). Keys as today:
 |---|---|---|
 | The clerk's question | `role` "user", `content` the text as typed, `hint` (the page's hint, or `None`) | `question_entry(text, hint=None)` |
 | The clerk's check of a file | `role` "user", `content` "Check the packing list for {reference}." (the job's message), `file` the file's name | `check_entry(job, file_name=…)`, inside `open_file_check(entries, job, file_name)`, which empties `entries` in place first |
-| The clerk's check of typed lines | `role` "user", `content` "[{n} description(s) added as line(s) {a}–{b}]", `raw` the typed text | `check_entry(job, raw=…)` |
+| The clerk's check of typed lines | `role` "user", `content` "[{n} description(s) added as line(s) {a}–{b}]", `raw` the typed text | `check_entry(job, raw=…)`; from a queue entry `("check", texts)`, as the API starts a typed check, `typed_check_entry(job, texts)`, which joins the descriptions, one per line, into `raw` |
 | The clerk's reply for a named line | `role` "user", `content` "[Shipper reply pasted for line {n}]", `raw` the reply | `reply_entry(line_no, text)` |
 | The clerk's reply with no line | `role` "user", `content` "[Shipper reply pasted]", `raw` the reply | `reply_pasted_entry(text)` |
 | The terms question and answer | `role` "user", `content` "Which terms does customs reject?"; `role` "assistant", `kind` "terms", `content` `as_markdown(terms_answer(kb))` | `terms_entries(kb)` |

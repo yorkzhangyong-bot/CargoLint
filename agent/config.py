@@ -27,6 +27,7 @@ MAX_FILE_BYTES = 20_971_520          # 20 MB
 MAX_LINES = 200                      # lines per shipment
 MAX_DESC_CHARS = 300                 # characters per description (truncated beyond)
 MAX_PASTED_LINES = 50                # lines per pasted chat message
+MAX_QUESTION_CHARS = 1500            # feature 040 (answer 5h): characters of a question sent to the chat through the API
 WORDING_MAX_CHARS = 300              # feature 014a: the customs-wording rewrite's length, stated in its prompt and checked
                                      # after the recorded call (rag/translate.py), never in the schema the provider sees
 WORDING_MAX_TOKENS = 512             # feature 014a: the rewrite call's output cap (WordingOut), its only capped call

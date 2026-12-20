@@ -15,6 +15,7 @@ import type {
   FileCheckStarted,
   JobStarted,
   LineJobStarted,
+  MessageSent,
   OriginChanged,
   Rules,
 } from "./types"
@@ -139,6 +140,25 @@ export function useDeleteLine() {
     (vars: { lineNo: number }) => api<Deleted>(`/session/lines/${vars.lineNo}`, { method: "DELETE" }),
     // a deleted line is not read again: it is gone, and the panel moves on
     (vars, failed) => (failed ? [...lineReads(vars.lineNo), ["email"]] : [...SESSION_READS, ["email"]]),
+  )
+}
+
+// --------------------------------------------------------------------------- the chat (feature 040)
+const CHAT_READS: Keys = [["chat"], ["session"]]
+
+/** "Send": a question's job comes back with a 202 and is tracked; a message that got a pointer comes back with a 200. */
+export function useSendMessage() {
+  return useAction(
+    (vars: { text: string }) => api<MessageSent>("/session/chat/message", { method: "POST", json: vars }),
+    () => CHAT_READS,
+  )
+}
+
+/** "Go": the quick action, which adds the clerk's question and the terms answer to the conversation. */
+export function useTermsAction() {
+  return useAction(
+    () => api<{ kind: string }>("/session/chat/terms", { method: "POST" }),
+    () => CHAT_READS,
   )
 }
 

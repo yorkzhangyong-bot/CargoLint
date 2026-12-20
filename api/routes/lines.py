@@ -18,7 +18,7 @@ from api.auth import current_session
 from api.schemas import (AcceptAllResult, AcceptResult, AskRequest, AskResult, DecisionRequest, DecisionResult, Deleted,
                          LineDetail, LineJobStarted, LinesView, RecheckRequest, ReplyRequest)
 from api.sessions import Session, session_scope
-from ui import actions, jobs, view
+from ui import actions, conversation, jobs, view
 
 router = APIRouter(prefix="/session/lines")
 CurrentSession = Annotated[Session, Depends(current_session)]
@@ -241,6 +241,7 @@ def reply(request: Request, session: CurrentSession, line_no: int, body: ReplyRe
         if session.slot_taken():
             raise HTTPException(status_code=409, detail=view.WAIT)                        # a reply is never queued
         reply_ref = session.store.register_reply(text)
+        session.conversation.append(conversation.reply_entry(line_no, text))   # feature 040: the chat's entry
         job = jobs.Job(kind="reply_line", message="", is_check=False, line_no=line_no, reply_ref=reply_ref, new_line_nos=[line_no])
         ref, state = registry.start_or_queue(session, ("job", job))
         return {"job_id": ref, "state": state, "line_no": line_no}

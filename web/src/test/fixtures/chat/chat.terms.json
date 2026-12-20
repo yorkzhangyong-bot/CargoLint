@@ -1,0 +1,546 @@
+{
+  "compact": false,
+  "welcome": {
+    "segments": [
+      {
+        "style": "",
+        "text": "I catch cargo descriptions customs will reject before you file ICS2, suggest HS-6 codes with reasoning and a precedent, and route every line: "
+      },
+      {
+        "style": "strong",
+        "text": "auto-accept"
+      },
+      {
+        "style": "",
+        "text": ", "
+      },
+      {
+        "style": "strong",
+        "text": "human review"
+      },
+      {
+        "style": "",
+        "text": " or "
+      },
+      {
+        "style": "strong",
+        "text": "ask the shipper"
+      },
+      {
+        "style": "",
+        "text": ". Check a file or a line on the shipment page; ask me about it here."
+      }
+    ]
+  },
+  "quick_actions": [
+    {
+      "id": "terms",
+      "label": "Which terms does customs reject?",
+      "hint": "The ICS2 unacceptable-terms lists",
+      "button": "Go"
+    }
+  ],
+  "statement": {
+    "title": "What I can and cannot do",
+    "segments": [
+      {
+        "style": "strong",
+        "text": "Can:"
+      },
+      {
+        "style": "",
+        "text": " check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it)."
+      },
+      {
+        "style": "",
+        "text": "\n\n"
+      },
+      {
+        "style": "strong",
+        "text": "Cannot:"
+      },
+      {
+        "style": "",
+        "text": " make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+      }
+    ]
+  },
+  "entries": [
+    {
+      "role": "user",
+      "text": "Which terms does customs reject?",
+      "file": null,
+      "pasted": null
+    },
+    {
+      "role": "assistant",
+      "kind": "terms",
+      "latest": true,
+      "label": null,
+      "steps": [],
+      "text": null,
+      "notes": null,
+      "error": null,
+      "counts": null,
+      "needs_you": null,
+      "terms": {
+        "segments": [
+          {
+            "style": "",
+            "text": "Customs rejects descriptions that are only a generic term. 38 ICS2 terms (→ "
+          },
+          {
+            "style": "em",
+            "text": "Vague"
+          },
+          {
+            "style": "",
+            "text": ") and 32 firm stop-words (→ "
+          },
+          {
+            "style": "em",
+            "text": "Stop-word"
+          },
+          {
+            "style": "",
+            "text": "). Search the table:"
+          }
+        ],
+        "columns": [
+          "Term",
+          "List",
+          "Source",
+          "Flag"
+        ],
+        "rows": [
+          [
+            "accessories",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "apparel",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "appliances",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "auto parts",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "bags",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "chemicals",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "clothing",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "decorations",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "electronics",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "equipment",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "fabric",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "foodstuffs",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "footwear",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "furniture",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "gift",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "gift box",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "hardware",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "household goods",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "machinery",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "metal goods",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "parts",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "plastic goods",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "samples",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "spare parts",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "supplies",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "tools",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "toys",
+            "ICS2 unacceptable terms",
+            "DG TAXUD Guidance on acceptable and unacceptable terms for t",
+            "Vague"
+          ],
+          [
+            "gift",
+            "ICS2 stop words",
+            "Introduction of Stop Words/Phrases in the Common Repository ",
+            "Vague"
+          ],
+          [
+            "gifts",
+            "ICS2 stop words",
+            "Introduction of Stop Words/Phrases in the Common Repository ",
+            "Vague"
+          ],
+          [
+            "samples",
+            "ICS2 stop words",
+            "Introduction of Stop Words/Phrases in the Common Repository ",
+            "Vague"
+          ],
+          [
+            "parts",
+            "ICS2 stop words",
+            "Introduction of Stop Words/Phrases in the Common Repository ",
+            "Vague"
+          ],
+          [
+            "goods",
+            "ICS2 stop words",
+            "Introduction of Stop Words/Phrases in the Common Repository ",
+            "Vague"
+          ],
+          [
+            "merchandise",
+            "ICS2 stop words",
+            "Introduction of Stop Words/Phrases in the Common Repository ",
+            "Vague"
+          ],
+          [
+            "general cargo",
+            "ICS2 stop words",
+            "Introduction of Stop Words/Phrases in the Common Repository ",
+            "Vague"
+          ],
+          [
+            "consolidated",
+            "ICS2 stop words",
+            "Introduction of Stop Words/Phrases in the Common Repository ",
+            "Vague"
+          ],
+          [
+            "personal effects",
+            "ICS2 stop words",
+            "Introduction of Stop Words/Phrases in the Common Repository ",
+            "Vague"
+          ],
+          [
+            "said to contain",
+            "ICS2 stop words",
+            "Introduction of Stop Words/Phrases in the Common Repository ",
+            "Vague"
+          ],
+          [
+            "no commercial value",
+            "ICS2 stop words",
+            "Introduction of Stop Words/Phrases in the Common Repository ",
+            "Vague"
+          ],
+          [
+            "gift",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "gifts",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "礼品",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "free gift",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "赠品",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "sample",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "samples",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "样品",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "no commercial value",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "无商业价值",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "personal effects",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "个人物品",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "general cargo",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "普货",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "misc",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "miscellaneous",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "杂货",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "sundries",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "stuff",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "merchandise",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "daily necessities",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "日用品",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "promotional items",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "promotional material",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "宣传品",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "household items",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "家居用品",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "consolidated cargo",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "拼箱货",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "assorted",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "various",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ],
+          [
+            "各种",
+            "Firm stop-words",
+            "CargoLint demo firm list (synthetic, written for the demo)",
+            "Stop-word"
+          ]
+        ]
+      },
+      "cards": null,
+      "sources": null,
+      "retrieval": null
+    }
+  ],
+  "progress": null,
+  "can_send": true,
+  "reason": null
+}

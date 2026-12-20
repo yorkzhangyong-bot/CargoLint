@@ -224,7 +224,7 @@ export function deleteQuestion(lineNo: number): string {
 // --------------------------------------------------------------------------- Admin (§5)
 export const ADMIN_HEADING = "Admin"
 export const ADMIN_LEAD = "For the operator. The clerk's work happens on Check shipment."
-export const SECTIONS = { rules: "Rules", data: "Data", cost: "Cost", quality: "Quality" } as const
+export const SECTIONS = { rules: "Rules", data: "Data", cost: "Cost", quality: "Quality", agent: "Ask the agent" } as const
 export const FLOOR_TITLE = "Auto-accept floor"
 export const FLOOR_TEXT =
   "Every auto-accept of an HS-6, by the ruling vote or the override, needs at least this confidence; below it the line goes to review. It is a setting of the installation and cannot be changed here."
@@ -250,3 +250,26 @@ export const COST_LINES = "Lines"
 export const COST_TIME = "Check time"
 export const NOT_OPEN = "—"
 export const EXPORT_AUDIT = "Export audit trail"
+
+// --------------------------------------------------------------------------- Admin: "Ask the agent" (feature 040)
+// The design reference's copy of the input and the label of the terms table's search field (contracts/ui.md §2).
+// Every other text of the chat is the API's, but one: the label of the
+// folded notes, which the answer does not carry; tests/web/test_chat_static.py keeps it equal to Python's
+// (ui.conversation.NOTES). The three functions only set the API's values side by side.
+export const CHAT_INPUT_LABEL = "Message the agent"
+export const CHAT_PLACEHOLDER = "Ask about a line…"
+export const CHAT_SEND = "Send"
+export const CHAT_NOTES = "Assistant notes"
+export const CHAT_SEARCH = "Search the table"
+
+export function cardLine(lineNo: number, text: string): string {
+  return `Line ${lineNo} · ${text}`
+}
+
+export function candidateLine(c: { code: string; label: string; confidence: number; extras: string[] }): string {
+  return [`${c.code} ${c.label} · ${c.confidence}%`, ...c.extras].join(" · ")
+}
+
+export function sourceLine(id: string, title: string): string {
+  return `${id} — ${title}`
+}

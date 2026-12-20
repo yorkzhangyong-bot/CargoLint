@@ -80,7 +80,10 @@ def test_reply_hook_passes_a_reference_not_the_text(small_index):
 def test_pasted_lines_are_summarised_in_the_history():
     src = (ROOT / "ui" / "chat.py").read_text(encoding="utf-8")
     assert "description" in src and '"raw": text' in src  # summary content, raw kept only for display
-    assert "history = [(m[\"role\"], m.get(\"agent_text\") or m[\"content\"])" in src
+    # 040/FR-021: the history line moved into agent/chat.py with history_of, which the page calls
+    rules = (ROOT / "agent" / "chat.py").read_text(encoding="utf-8")
+    assert "history = [(m[\"role\"], m.get(\"agent_text\") or m[\"content\"])" in rules
+    assert "history_of(" in src
 
 
 def test_only_documented_hosts_appear_in_runtime_code():

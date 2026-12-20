@@ -12,7 +12,7 @@ from typing import Any
 
 import streamlit as st
 
-from ui import jobs
+from ui import conversation, jobs
 from ui.jobs import activity, fail_pending  # noqa: F401 - the runner's names, pointing at the moved rules (feature 035)
 
 QUEUE = "job_queue"
@@ -57,13 +57,10 @@ def start_check(store: Any, kb: Any, *, file_ref: str | None = None, file_name: 
     chat = st.session_state.setdefault("chat", [])
     if file_ref:
         job = jobs.check_job_for_file(store, file_ref)
-        chat.append({"role": "user", "content": job.message, "file": file_name})
+        conversation.open_file_check(chat, job, file_name)   # feature 040: a file check empties the chat first
     else:
-        nos = line_nos or []
-        job = jobs.check_job_for_lines(nos)
-        chat.append({"role": "user", "content": f"[{len(nos)} description{'s' if len(nos) != 1 else ''} added as line"
-                                                f"{'s' if len(nos) != 1 else ''} {nos[0]}{'–' + str(nos[-1]) if len(nos) > 1 else ''}]",
-                     "raw": raw or ""})
+        job = jobs.check_job_for_lines(line_nos or [])
+        chat.append(conversation.check_entry(job, raw=raw or ""))
     st.session_state["job"] = jobs.start(job, store, kb)
 
 
@@ -123,31 +120,6 @@ def start_next(store: Any, kb: Any) -> None:
 
 
 # --------------------------------------------------------------------------- finishing
-def _chat_record(job: Any, store: Any) -> dict | None:
-    if job.kind == "finer_codes":
-        return None
-    label = jobs.finish_label(job, store)
-    if job.error:
-        content = f"I could not finish this: {job.error}"
-    else:
-        content = "\n\n".join(part for part in (job.note, job.result.text if job.result else "") if part)
-    msg = {"role": "assistant", "content": content, "agent_text": job.result.text if job.result else "", "label": label,
-           "steps": job.step_lines(), "line_nos": job.new_line_nos,
-           "counts": (job.result.counts if (job.result and job.is_check and (job.file_ref or len(job.new_line_nos or []) >= 3)) else None),
-           "is_check": job.is_check, "kind": job.kind, "error": bool(job.error)}
-    if job.kind == "check" and job.file_ref and store.has_shipment():
-        msg["source_lines"] = [l.line_no for l in store.lines]
-    if job.kind == "reply" and job.new_line_nos:
-        msg["trace_from"] = job.new_line_nos[0]
-        msg["source_lines"] = job.new_line_nos
-    if job.kind == "question":
-        msg["trace_from"] = job.selected_line_no
-    if job.kind == "recheck":   # feature 005: "Line {n} re-checked", with that line's sources and retrieval steps
-        msg["source_lines"] = [job.line_no]
-        msg["trace_from"] = job.line_no
-    return msg
-
-
 def finish(store: Any, kb: Any, rerun: bool = True) -> None:
     """The job is done: fail what it left pending, add its chat record, start the next queued entry, rerun the app.
     It never changes `selected_line_no`, so no row opens by itself."""
@@ -157,7 +129,7 @@ def finish(store: Any, kb: Any, rerun: bool = True) -> None:
     fail_pending(store, job)
     if job.error:
         note("error", jobs.error_text(job))
-    record = _chat_record(job, store)
+    record = conversation.record_of(job, store)
     if record is not None:
         st.session_state.setdefault("chat", []).append(record)
     start_next(store, kb)
