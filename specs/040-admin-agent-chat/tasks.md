@@ -458,7 +458,7 @@ the offline API.
 
 **Independent Test**: the runs of this phase.
 
-- [ ] T035 [US6] Run and record: `tests/api/test_guardrails.py` and `tests/web/test_web_static.py` cover the new
+- [x] T035 [US6] Run and record: `tests/api/test_guardrails.py` and `tests/web/test_web_static.py` cover the new
   files as they are (no markup sink in `web/src/features/admin/chat/`, no address of another host, no Streamlit or
   page module in `api/`); the whole offline suite, the component tests and both browser suites with no key in the
   environment, the offline API's `/__test__/state` reporting `{"has_key": false, "real_client_calls": 0}` after the
