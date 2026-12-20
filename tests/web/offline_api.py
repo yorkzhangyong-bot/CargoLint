@@ -31,6 +31,8 @@ from pydantic import BaseModel
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "web" / "test-results"
 FILE_REFERENCE = re.compile(r"FILE REFERENCE: (\S+)")
+PENDING_LINES = "PENDING LINES:"                  # the request of a check that has lines to check (agent.run_turn)
+QUESTION_ANSWER = "This is the offline API's scripted answer; no model was called."   # feature 040: any question's answer
 
 
 class Delays:
@@ -51,7 +53,9 @@ class DelayBody(BaseModel):
 
 def turn_script(messages: list) -> list:
     """The scripted agent's answers for one turn: the sample's six tool calls with the turn's file reference when the
-    request names one, else the five steps after parsing, for typed lines; then a closing answer."""
+    request names one, else the five steps after parsing, for typed lines; then a closing answer. A request that names
+    no file reference and no pending line is a question of the chat (feature 040): one fixed answer, no tool call. With
+    no message at all there is no request to read, and the five steps stay (feature 039's fixture generator asks so)."""
     from langchain_core.messages import AIMessage
 
     from tests.fakes import ai_tool_call
@@ -61,6 +65,8 @@ def turn_script(messages: list) -> list:
     found = FILE_REFERENCE.search(text)
     if found:
         return h.sample_script(found.group(1))
+    if messages and PENDING_LINES not in text:
+        return [AIMessage(content=QUESTION_ANSWER)]
     steps = [ai_tool_call(name, dict(args), f"c{i}") for i, (name, args) in enumerate(h.SAMPLE_SCRIPT[1:], 1)]
     return steps + [AIMessage(content="All lines checked.")]
 

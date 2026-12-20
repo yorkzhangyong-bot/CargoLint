@@ -1,0 +1,445 @@
+{
+  "compact": true,
+  "welcome": {
+    "segments": [
+      {
+        "style": "",
+        "text": "Ask about any line."
+      }
+    ]
+  },
+  "quick_actions": [
+    {
+      "id": "terms",
+      "label": "Which terms does customs reject?",
+      "hint": "The ICS2 unacceptable-terms lists",
+      "button": "Go"
+    }
+  ],
+  "statement": {
+    "title": "What I can and cannot do",
+    "segments": [
+      {
+        "style": "strong",
+        "text": "Can:"
+      },
+      {
+        "style": "",
+        "text": " check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it)."
+      },
+      {
+        "style": "",
+        "text": "\n\n"
+      },
+      {
+        "style": "strong",
+        "text": "Cannot:"
+      },
+      {
+        "style": "",
+        "text": " make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+      }
+    ]
+  },
+  "entries": [
+    {
+      "role": "user",
+      "text": "Check the packing list for <img src=x onerror=alert(1)> & PL.",
+      "file": "<img src=x onerror=alert(1)> & PL.xlsx",
+      "pasted": null
+    },
+    {
+      "role": "assistant",
+      "kind": "check",
+      "latest": false,
+      "label": "12 lines checked · 6 tools · 4 s",
+      "steps": [
+        {
+          "tool": "parse_packing_list",
+          "summary": "sheet “装箱单”, header row 3, 12 lines, 12 Chinese/English split, shipper Yiwu Hengfa Trading",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "check_description",
+          "summary": "12 lines → 3 vague, 1 stop-words (gift)",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "classify_hs6",
+          "summary": "hybrid search, 66 chunks → top-3 for 11 lines, 0 skipped",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "lookup_precedent",
+          "summary": "2 BTI rulings matched, none for 10 codes",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "classify_cn8",
+          "summary": "CN-8 for 2 lines: 2 written",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "lookup_taric",
+          "summary": "TARIC for 2 lines: 1 written, 1 to confirm",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        }
+      ],
+      "text": null,
+      "notes": "All 12 lines checked.",
+      "error": null,
+      "counts": [
+        {
+          "label": "Auto-accept",
+          "value": 2,
+          "help": null
+        },
+        {
+          "label": "Human review",
+          "value": 6,
+          "help": null
+        },
+        {
+          "label": "Ask the shipper",
+          "value": 5,
+          "help": null
+        },
+        {
+          "label": "CN-8 to confirm",
+          "value": 0,
+          "help": "Confirmations waiting for you, not a route"
+        },
+        {
+          "label": "TARIC-10 to confirm",
+          "value": 1,
+          "help": "Confirmations waiting for you, not a route"
+        }
+      ],
+      "needs_you": null,
+      "terms": null,
+      "cards": null,
+      "sources": {
+        "label": "Sources · 27 — ICS2 rules 3 · Nomenclature 20 · Shipper history 1 · Firm list 1 · BTI rulings 2",
+        "groups": [
+          {
+            "name": "ICS2 rules",
+            "items": [
+              {
+                "id": "ics2:parts",
+                "title": "DG TAXUD Guidance on acceptable and unacceptable terms for the description of goods, v4.10 (TAXUD b.1(2021)1688480) - TEST FIXTURE EXCERPT — \"parts\""
+              },
+              {
+                "id": "ics2:electronics",
+                "title": "DG TAXUD Guidance on acceptable and unacceptable terms for the description of goods, v4.10 (TAXUD b.1(2021)1688480) - TEST FIXTURE EXCERPT — \"electronics\""
+              },
+              {
+                "id": "ics2:furniture",
+                "title": "DG TAXUD Guidance on acceptable and unacceptable terms for the description of goods, v4.10 (TAXUD b.1(2021)1688480) - TEST FIXTURE EXCERPT — \"furniture\""
+              }
+            ],
+            "more": null
+          },
+          {
+            "name": "Nomenclature",
+            "items": [
+              {
+                "id": "hs:8487.90",
+                "title": "HS 2022 / CN 2026 chapter 84, subheading 8487.90 — Other machinery parts, not elsewhere specified"
+              },
+              {
+                "id": "hs:9617.00",
+                "title": "HS 2022 / CN 2026 chapter 96, subheading 9617.00 — Vacuum flasks and other vacuum vessels, complete with cases; parts thereof other than glass inners"
+              },
+              {
+                "id": "hs:9403.40",
+                "title": "HS 2022 / CN 2026 chapter 94, subheading 9403.40 — Wooden furniture of a kind used in the kitchen"
+              },
+              {
+                "id": "hs:8452.90",
+                "title": "HS 2022 / CN 2026 chapter 84, subheading 8452.90 — Parts of sewing machines"
+              },
+              {
+                "id": "hs:8708.99",
+                "title": "HS 2022 / CN 2026 chapter 87, subheading 8708.99 — Other parts and accessories of motor vehicles"
+              },
+              {
+                "id": "hs:8452.30",
+                "title": "HS 2022 / CN 2026 chapter 84, subheading 8452.30 — Sewing machine needles"
+              },
+              {
+                "id": "hs:9503.00",
+                "title": "<img src=x onerror=alert(1)> <script>alert(1)</script> **bold** [click](javascript:alert(1))"
+              },
+              {
+                "id": "hs:9405.21",
+                "title": "HS 2022 / CN 2026 chapter 94, subheading 9405.21 — Electric table, desk, bedside or floor-standing luminaires designed for use solely with light-emitting diode (LED) light sources"
+              },
+              {
+                "id": "hs:7318.15",
+                "title": "HS 2022 / CN 2026 chapter 73, subheading 7318.15 — Other screws and bolts, whether or not with their nuts or washers"
+              },
+              {
+                "id": "hs:8714.91",
+                "title": "HS 2022 / CN 2026 chapter 87, subheading 8714.91 — Frames and forks, and parts thereof, of bicycles"
+              },
+              {
+                "id": "hs:6109.10",
+                "title": "HS 2022 / CN 2026 chapter 61, subheading 6109.10 — T-shirts, singlets and other vests, knitted or crocheted, of cotton"
+              },
+              {
+                "id": "hs:6203.42",
+                "title": "HS 2022 / CN 2026 chapter 62, subheading 6203.42 — Men's or boys' trousers, bib and brace overalls, breeches and shorts, of cotton"
+              },
+              {
+                "id": "hs:4202.21",
+                "title": "HS 2022 / CN 2026 chapter 42, subheading 4202.21 — Handbags with outer surface of leather or of composition leather"
+              },
+              {
+                "id": "hs:3924.10",
+                "title": "HS 2022 / CN 2026 chapter 39, subheading 3924.10 — Tableware and kitchenware"
+              },
+              {
+                "id": "hs:6404.11",
+                "title": "HS 2022 / CN 2026 chapter 64, subheading 6404.11 — Sports footwear; tennis shoes, basketball shoes, gym shoes, training shoes and the like, with uppers of textile materials"
+              },
+              {
+                "id": "hs:8518.30",
+                "title": "HS 2022 / CN 2026 chapter 85, subheading 8518.30 — Headphones and earphones, whether or not combined with a microphone"
+              },
+              {
+                "id": "hs:9403.60",
+                "title": "HS 2022 / CN 2026 chapter 94, subheading 9403.60 — Other wooden furniture"
+              },
+              {
+                "id": "hs:9401.69",
+                "title": "HS 2022 / CN 2026 chapter 94, subheading 9401.69 — Other seats with wooden frames, not upholstered"
+              },
+              {
+                "id": "hs:8543.70",
+                "title": "HS 2022 / CN 2026 chapter 85, subheading 8543.70 — Other electrical machines and apparatus having individual functions"
+              },
+              {
+                "id": "hs:4016.93",
+                "title": "HS 2022 / CN 2026 chapter 40, subheading 4016.93 — Gaskets, washers and other seals of vulcanised rubber"
+              }
+            ],
+            "more": null
+          },
+          {
+            "name": "Shipper history",
+            "items": [
+              {
+                "id": "history:shipper",
+                "title": "Shipper's past filings"
+              }
+            ],
+            "more": null
+          },
+          {
+            "name": "Firm list",
+            "items": [
+              {
+                "id": "firm:gift",
+                "title": "CargoLint demo firm list (synthetic, written for the demo) — \"gift\""
+              }
+            ],
+            "more": null
+          },
+          {
+            "name": "BTI rulings",
+            "items": [
+              {
+                "id": "bti:DE-TOY-0001",
+                "title": "BTI DE DE-TOY-0001 → 9503.00"
+              },
+              {
+                "id": "bti:NL-BIKE-0002",
+                "title": "BTI NL NL-BIKE-0002 → 8714.91"
+              }
+            ],
+            "more": null
+          }
+        ]
+      },
+      "retrieval": null
+    },
+    {
+      "role": "user",
+      "text": "[1 description added as line 13]",
+      "file": null,
+      "pasted": "Ceramic coffee mugs <img src=x onerror=alert(1)> <script>alert(1)</script> **bold** [click](javascript:alert(1))"
+    },
+    {
+      "role": "assistant",
+      "kind": "check",
+      "latest": false,
+      "label": "13 lines checked · 5 tools · 4 s",
+      "steps": [
+        {
+          "tool": "check_description",
+          "summary": "1 lines → 1 vague, 0 stop-words",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "classify_hs6",
+          "summary": "hybrid search, 6 chunks → top-3 for 0 lines, 1 skipped",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "lookup_precedent",
+          "summary": "0 BTI rulings matched",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "classify_cn8",
+          "summary": "No line needed a CN-8",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "lookup_taric",
+          "summary": "No line needed a TARIC lookup",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        }
+      ],
+      "text": null,
+      "notes": "All lines checked.",
+      "error": null,
+      "counts": null,
+      "needs_you": null,
+      "terms": null,
+      "cards": {
+        "folded": true,
+        "label": "Line results · 1",
+        "estimate": "Confidence is a model estimate, not a calibrated probability.",
+        "items": [
+          {
+            "line_no": 13,
+            "text": "Ceramic coffee mugs <img src=x onerror=alert(1)> <script>alert(1)</script> **bold** [click](javascript:alert(1))",
+            "flag": {
+              "key": "vague",
+              "word": "Vague",
+              "colour": "orange"
+            },
+            "route": {
+              "key": "ask_shipper",
+              "word": "Ask shipper",
+              "colour": "blue"
+            },
+            "flag_note": "no recorded judgement. Ask the shipper for: material, product name, use.",
+            "failed_note": null,
+            "candidates": [],
+            "no_candidate": "No candidate (no valid candidate) — vague description — ask the shipper",
+            "route_note": "Ask the shipper — vague description — ask the shipper"
+          }
+        ]
+      },
+      "sources": {
+        "label": "Sources · 6 — Nomenclature 6",
+        "groups": [
+          {
+            "name": "Nomenclature",
+            "items": [
+              {
+                "id": "hs:9405.21",
+                "title": "HS 2022 / CN 2026 chapter 94, subheading 9405.21 — Electric table, desk, bedside or floor-standing luminaires designed for use solely with light-emitting diode (LED) light sources"
+              },
+              {
+                "id": "hs:8452.90",
+                "title": "HS 2022 / CN 2026 chapter 84, subheading 8452.90 — Parts of sewing machines"
+              },
+              {
+                "id": "hs:3924.90",
+                "title": "HS 2022 / CN 2026 chapter 39, subheading 3924.90 — Other household articles and hygienic or toilet articles of plastics"
+              },
+              {
+                "id": "hs:8487.90",
+                "title": "HS 2022 / CN 2026 chapter 84, subheading 8487.90 — Other machinery parts, not elsewhere specified"
+              },
+              {
+                "id": "hs:6404.11",
+                "title": "HS 2022 / CN 2026 chapter 64, subheading 6404.11 — Sports footwear; tennis shoes, basketball shoes, gym shoes, training shoes and the like, with uppers of textile materials"
+              },
+              {
+                "id": "hs:8452.30",
+                "title": "HS 2022 / CN 2026 chapter 84, subheading 8452.30 — Sewing machine needles"
+              }
+            ],
+            "more": null
+          }
+        ]
+      },
+      "retrieval": null
+    },
+    {
+      "role": "user",
+      "text": "<img src=x onerror=alert(1)> <script>alert(1)</script> **bold** [click](javascript:alert(1)) why is line 2 in review?",
+      "file": null,
+      "pasted": null
+    },
+    {
+      "role": "assistant",
+      "kind": "question",
+      "latest": true,
+      "label": "Answered · 0 tools · 4 s",
+      "steps": [],
+      "text": "<img src=x onerror=alert(1)> <script>alert(1)</script> **bold** [click](javascript:alert(1))\n\nsecond paragraph",
+      "notes": null,
+      "error": null,
+      "counts": null,
+      "needs_you": null,
+      "terms": null,
+      "cards": null,
+      "sources": null,
+      "retrieval": {
+        "label": "Retrieval steps · line 2",
+        "items": [
+          {
+            "name": "Original",
+            "qualifier": null,
+            "text": "LED台灯 USB供电 / LED desk lamp, USB powered"
+          },
+          {
+            "name": "Queries",
+            "qualifier": "(expansion off)",
+            "text": "LED台灯 USB供电 / LED desk lamp, USB powered"
+          },
+          {
+            "name": "Metadata filter",
+            "qualifier": null,
+            "text": "chapters 84 — shipper history (soft boost of chapters 84)"
+          },
+          {
+            "name": "Hits",
+            "qualifier": null,
+            "text": "BM25 1 + vectors 15 → RRF 9 → 6 chunks to the model (hybrid)"
+          }
+        ]
+      }
+    }
+  ],
+  "progress": null,
+  "can_send": true,
+  "reason": null
+}

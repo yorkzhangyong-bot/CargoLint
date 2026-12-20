@@ -26,6 +26,10 @@ The tests open `BASE_URL` or `APP_URL`, else `http://127.0.0.1:4173`; the React 
   industrial sewing machines".
 - Any other description comes out vague, with no code: that is the recorded client's answer when it has no
   recording.
+- A question in the chat of the Admin screen ("Ask the agent", feature 040), whatever its words: the scripted
+  answer `QUESTION_ANSWER` of `tests/web/offline_api.py`, "This is the offline API's scripted answer; no model was
+  called.", with no tool call. Pasted descriptions and a pasted reply get a pointer to Check shipment in the chat,
+  with no job.
 - An uploaded file must be a packing list that the parser accepts. A row is the header only when at least two
   known column names match, such as `description` and `quantity`. A file with the one column `description` gives no
   line.
@@ -79,8 +83,8 @@ and the session dropped; and by the import of `test` from `react-fixtures.ts` in
 6. No test runs a second time to pass: the settings retry nothing, and rule 2 keeps a test file from asking for a
    retry of its own.
 
-The suite runs in one worker, its tests in order. The offline API runs one check at a time for all sessions, and
-its delay and its password are shared by every session.
+The suite runs in one worker, its tests in order. The offline API runs one agent turn, a check or a question of the
+chat, at a time for all sessions, and its delay and its password are shared by every session.
 
 A kept test that fails is handled by hand in one of three ways:
 

@@ -1,0 +1,76 @@
+{
+  "compact": true,
+  "welcome": {
+    "segments": [
+      {
+        "style": "",
+        "text": "Ask about any line."
+      }
+    ]
+  },
+  "quick_actions": [
+    {
+      "id": "terms",
+      "label": "Which terms does customs reject?",
+      "hint": "The ICS2 unacceptable-terms lists",
+      "button": "Go"
+    }
+  ],
+  "statement": {
+    "title": "What I can and cannot do",
+    "segments": [
+      {
+        "style": "strong",
+        "text": "Can:"
+      },
+      {
+        "style": "",
+        "text": " check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it)."
+      },
+      {
+        "style": "",
+        "text": "\n\n"
+      },
+      {
+        "style": "strong",
+        "text": "Cannot:"
+      },
+      {
+        "style": "",
+        "text": " make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+      }
+    ]
+  },
+  "entries": [
+    {
+      "role": "user",
+      "text": "Why is line 2 in review?",
+      "file": null,
+      "pasted": null
+    }
+  ],
+  "progress": {
+    "job_id": "j1",
+    "state": "running",
+    "label": "Thinking · lookup_precedent… · 4 s",
+    "steps": [
+      {
+        "tool": "check_description",
+        "summary": "1 line checked: 1 clear, 0 flagged",
+        "elapsed_s": 0.3,
+        "ok": true,
+        "run_by": "agent"
+      },
+      {
+        "tool": "classify_hs6",
+        "summary": "TimeoutError: the model did not answer",
+        "elapsed_s": 0.3,
+        "ok": false,
+        "run_by": "app"
+      }
+    ],
+    "classified": null
+  },
+  "can_send": false,
+  "reason": "Wait for the running check"
+}

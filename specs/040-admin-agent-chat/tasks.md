@@ -297,12 +297,12 @@ tests pass unchanged.
 **Purpose**: the offline API answers a question; the chat's fixtures, types, reads and writes; the React suite knows
 the section. Blocks Phases 5 to 8.
 
-- [ ] T019 [P] Change `tests/web/offline_api.py` (answer 6e; research R-11): `turn_script` answers a turn whose
+- [x] T019 [P] Change `tests/web/offline_api.py` (answer 6e; research R-11): `turn_script` answers a turn whose
   messages name no file reference and no pending line ("PENDING LINES:") with `[AIMessage(content=QUESTION_ANSWER)]`,
   no tool call; `QUESTION_ANSWER = "This is the offline API's scripted answer; no model was called."`. Write
   `tests/web/test_offline_question.py` first: a question turn gets that one answer, a file turn the sample's script,
   a turn with pending lines the five steps; `tests/web/test_offline_api.py` passes unchanged (FR-017)
-- [ ] T020 Write `tests/web/test_chat_fixtures.py` first (as `tests/web/test_web_fixtures.py` checks its own: every
+- [x] T020 Write `tests/web/test_chat_fixtures.py` first (as `tests/web/test_web_fixtures.py` checks its own: every
   name written, the committed files current, no time, session reference or secret, LF, importing runs nothing), then
   `tests/web/chat_fixtures.py` (research R-10), reusing `tests/web/fixtures.py`'s helpers by import: `python -m
   tests.web.chat_fixtures --write` writes into `web/src/test/fixtures/chat/`: `chat.empty`, `chat.lines`,
@@ -318,16 +318,16 @@ the section. Blocks Phases 5 to 8.
   `chat.hostile` (markup in a question, an answer, a description, a file name and a source title), `sent.question`,
   `sent.pointer`, `refusal.chat-wait`, `refusal.chat-long`. `tests/web/fixtures.py` and
   `tests/web/test_web_fixtures.py` stay unchanged (answer 6d; FR-017, SC-006)
-- [ ] T021 [P] Write `web/src/api/chatTypes.test.ts` first (every chat fixture assigned to its wire type, as
+- [x] T021 [P] Write `web/src/api/chatTypes.test.ts` first (every chat fixture assigned to its wire type, as
   `types.test.ts` does for feature 039's), then add the chat's types to `web/src/api/types.ts` (`ChatView`,
   `ChatEntry`, `Segment`, `Badge`, `LineCard`, `SourcesPart`, `RetrievalPart`, `ChatProgress`, `TermsPart`,
   `MessageSent`) (FR-015, SC-006)
-- [ ] T022 Add `useChat()` to `web/src/api/queries.ts` (key `["chat"]`, `GET /session/chat`, enabled when ready,
+- [x] T022 Add `useChat()` to `web/src/api/queries.ts` (key `["chat"]`, `GET /session/chat`, enabled when ready,
   `refetchInterval` `POLL_MS` while the answer's `can_send` is false, else none) and `useSendMessage()` and
   `useTermsAction()` to `web/src/api/mutations.ts` through `useAction` (reads `["chat"]` and `["session"]`); their
   tests in `web/src/api/chatQueries.test.tsx` first (the poll on and off with `can_send`, a 202's job tracked, the
   reads after a refusal and after a failure) (FR-014, FR-015)
-- [ ] T023 [P] Change the React suite's page object `tests/e2e-react/pages/AdminPage.ts` (answer 6e): `section()`
+- [x] T023 [P] Change the React suite's page object `tests/e2e-react/pages/AdminPage.ts` (answer 6e): `section()`
   takes "Ask the agent"; locators for `agent-chat`, `chat-input`, `chat-send`, `chat-go`, `chat-entry`, `chat-reason`,
   `chat-refusal`, `chat-progress`, `chat-terms-search`; and `tests/e2e-react/README.md`: "The inputs that have recorded
   answers" names the question's scripted answer (`QUESTION_ANSWER`, for any question) and that pasted descriptions and

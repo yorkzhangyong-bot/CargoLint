@@ -1,0 +1,388 @@
+{
+  "compact": true,
+  "welcome": {
+    "segments": [
+      {
+        "style": "",
+        "text": "Ask about any line."
+      }
+    ]
+  },
+  "quick_actions": [
+    {
+      "id": "terms",
+      "label": "Which terms does customs reject?",
+      "hint": "The ICS2 unacceptable-terms lists",
+      "button": "Go"
+    }
+  ],
+  "statement": {
+    "title": "What I can and cannot do",
+    "segments": [
+      {
+        "style": "strong",
+        "text": "Can:"
+      },
+      {
+        "style": "",
+        "text": " check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it)."
+      },
+      {
+        "style": "",
+        "text": "\n\n"
+      },
+      {
+        "style": "strong",
+        "text": "Cannot:"
+      },
+      {
+        "style": "",
+        "text": " make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+      }
+    ]
+  },
+  "entries": [
+    {
+      "role": "user",
+      "text": "Check the packing list for HOL-2026-10-0472.",
+      "file": "sample_packing_list.xlsx",
+      "pasted": null
+    },
+    {
+      "role": "assistant",
+      "kind": "check",
+      "latest": true,
+      "label": "12 lines checked · 6 tools · 4 s",
+      "steps": [
+        {
+          "tool": "parse_packing_list",
+          "summary": "sheet “装箱单”, header row 3, 12 lines, 12 Chinese/English split, shipper Yiwu Hengfa Trading",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "check_description",
+          "summary": "12 lines → 3 vague, 1 stop-words (gift)",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "classify_hs6",
+          "summary": "hybrid search, 66 chunks → top-3 for 11 lines, 0 skipped",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "lookup_precedent",
+          "summary": "2 BTI rulings matched, none for 10 codes",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "classify_cn8",
+          "summary": "CN-8 for 2 lines: 2 written",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "lookup_taric",
+          "summary": "TARIC for 2 lines: 1 written, 1 to confirm",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        }
+      ],
+      "text": null,
+      "notes": "All 12 lines checked.",
+      "error": null,
+      "counts": [
+        {
+          "label": "Auto-accept",
+          "value": 2,
+          "help": null
+        },
+        {
+          "label": "Human review",
+          "value": 6,
+          "help": null
+        },
+        {
+          "label": "Ask the shipper",
+          "value": 4,
+          "help": null
+        },
+        {
+          "label": "CN-8 to confirm",
+          "value": 0,
+          "help": "Confirmations waiting for you, not a route"
+        },
+        {
+          "label": "TARIC-10 to confirm",
+          "value": 1,
+          "help": "Confirmations waiting for you, not a route"
+        }
+      ],
+      "needs_you": {
+        "title": "Lines that need you",
+        "items": [
+          {
+            "line_no": 1,
+            "text": "配件 / Parts",
+            "flag": {
+              "key": "vague",
+              "word": "Vague",
+              "colour": "orange"
+            },
+            "ask": " → ask for material, product name, use"
+          },
+          {
+            "line_no": 2,
+            "text": "LED台灯 USB供电 / LED desk lamp, USB powered",
+            "flag": {
+              "key": "ok",
+              "word": "OK",
+              "colour": "gray"
+            },
+            "ask": " → below the auto-accept floor (72 < 95)"
+          },
+          {
+            "line_no": 4,
+            "text": "礼品 / Gift",
+            "flag": {
+              "key": "stop_word",
+              "word": "Stop-word",
+              "colour": "red"
+            },
+            "ask": " → ask for material, product name, use"
+          },
+          {
+            "line_no": 5,
+            "text": "纯棉针织T恤 / Cotton T-shirts, knitted",
+            "flag": {
+              "key": "ok",
+              "word": "OK",
+              "colour": "gray"
+            },
+            "ask": " → below the auto-accept floor (94 < 95)"
+          },
+          {
+            "line_no": 6,
+            "text": "塑料玩具车 / Plastic toy cars",
+            "flag": {
+              "key": "ok",
+              "word": "OK",
+              "colour": "gray"
+            },
+            "ask": " → below the auto-accept floor (93 < 95)"
+          },
+          {
+            "line_no": 7,
+            "text": "电子产品 / Electronic products",
+            "flag": {
+              "key": "vague",
+              "word": "Vague",
+              "colour": "orange"
+            },
+            "ask": " → ask for material, product name, use"
+          },
+          {
+            "line_no": 8,
+            "text": "无线蓝牙耳机 / Wireless Bluetooth earphones",
+            "flag": {
+              "key": "ok",
+              "word": "OK",
+              "colour": "gray"
+            },
+            "ask": " → below the auto-accept floor (91 < 95)"
+          },
+          {
+            "line_no": 9,
+            "text": "家具 / Furniture",
+            "flag": {
+              "key": "vague",
+              "word": "Vague",
+              "colour": "orange"
+            },
+            "ask": " → ask for material, product name, use"
+          },
+          {
+            "line_no": 11,
+            "text": "橡胶密封圈 / Rubber O-ring gaskets, vulcanised",
+            "flag": {
+              "key": "ok",
+              "word": "OK",
+              "colour": "gray"
+            },
+            "ask": " → below the auto-accept floor (92 < 95)"
+          },
+          {
+            "line_no": 12,
+            "text": "硅胶手机壳 / Silicone mobile phone cases",
+            "flag": {
+              "key": "ok",
+              "word": "OK",
+              "colour": "gray"
+            },
+            "ask": " → below the auto-accept floor (88 < 95)"
+          }
+        ],
+        "more": null,
+        "none": null
+      },
+      "terms": null,
+      "cards": null,
+      "sources": {
+        "label": "Sources · 27 — ICS2 rules 3 · Nomenclature 20 · Shipper history 1 · Firm list 1 · BTI rulings 2",
+        "groups": [
+          {
+            "name": "ICS2 rules",
+            "items": [
+              {
+                "id": "ics2:parts",
+                "title": "DG TAXUD Guidance on acceptable and unacceptable terms for the description of goods, v4.10 (TAXUD b.1(2021)1688480) - TEST FIXTURE EXCERPT — \"parts\""
+              },
+              {
+                "id": "ics2:electronics",
+                "title": "DG TAXUD Guidance on acceptable and unacceptable terms for the description of goods, v4.10 (TAXUD b.1(2021)1688480) - TEST FIXTURE EXCERPT — \"electronics\""
+              },
+              {
+                "id": "ics2:furniture",
+                "title": "DG TAXUD Guidance on acceptable and unacceptable terms for the description of goods, v4.10 (TAXUD b.1(2021)1688480) - TEST FIXTURE EXCERPT — \"furniture\""
+              }
+            ],
+            "more": null
+          },
+          {
+            "name": "Nomenclature",
+            "items": [
+              {
+                "id": "hs:8487.90",
+                "title": "HS 2022 / CN 2026 chapter 84, subheading 8487.90 — Other machinery parts, not elsewhere specified"
+              },
+              {
+                "id": "hs:9617.00",
+                "title": "HS 2022 / CN 2026 chapter 96, subheading 9617.00 — Vacuum flasks and other vacuum vessels, complete with cases; parts thereof other than glass inners"
+              },
+              {
+                "id": "hs:9403.40",
+                "title": "HS 2022 / CN 2026 chapter 94, subheading 9403.40 — Wooden furniture of a kind used in the kitchen"
+              },
+              {
+                "id": "hs:8452.90",
+                "title": "HS 2022 / CN 2026 chapter 84, subheading 8452.90 — Parts of sewing machines"
+              },
+              {
+                "id": "hs:8708.99",
+                "title": "HS 2022 / CN 2026 chapter 87, subheading 8708.99 — Other parts and accessories of motor vehicles"
+              },
+              {
+                "id": "hs:8452.30",
+                "title": "HS 2022 / CN 2026 chapter 84, subheading 8452.30 — Sewing machine needles"
+              },
+              {
+                "id": "hs:9503.00",
+                "title": "HS 2022 / CN 2026 chapter 95, subheading 9503.00 — Tricycles, scooters, pedal cars and similar wheeled toys; dolls; other toys; reduced-size models; puzzles"
+              },
+              {
+                "id": "hs:9405.21",
+                "title": "HS 2022 / CN 2026 chapter 94, subheading 9405.21 — Electric table, desk, bedside or floor-standing luminaires designed for use solely with light-emitting diode (LED) light sources"
+              },
+              {
+                "id": "hs:7318.15",
+                "title": "HS 2022 / CN 2026 chapter 73, subheading 7318.15 — Other screws and bolts, whether or not with their nuts or washers"
+              },
+              {
+                "id": "hs:8714.91",
+                "title": "HS 2022 / CN 2026 chapter 87, subheading 8714.91 — Frames and forks, and parts thereof, of bicycles"
+              },
+              {
+                "id": "hs:6109.10",
+                "title": "HS 2022 / CN 2026 chapter 61, subheading 6109.10 — T-shirts, singlets and other vests, knitted or crocheted, of cotton"
+              },
+              {
+                "id": "hs:6203.42",
+                "title": "HS 2022 / CN 2026 chapter 62, subheading 6203.42 — Men's or boys' trousers, bib and brace overalls, breeches and shorts, of cotton"
+              },
+              {
+                "id": "hs:4202.21",
+                "title": "HS 2022 / CN 2026 chapter 42, subheading 4202.21 — Handbags with outer surface of leather or of composition leather"
+              },
+              {
+                "id": "hs:3924.10",
+                "title": "HS 2022 / CN 2026 chapter 39, subheading 3924.10 — Tableware and kitchenware"
+              },
+              {
+                "id": "hs:6404.11",
+                "title": "HS 2022 / CN 2026 chapter 64, subheading 6404.11 — Sports footwear; tennis shoes, basketball shoes, gym shoes, training shoes and the like, with uppers of textile materials"
+              },
+              {
+                "id": "hs:8518.30",
+                "title": "HS 2022 / CN 2026 chapter 85, subheading 8518.30 — Headphones and earphones, whether or not combined with a microphone"
+              },
+              {
+                "id": "hs:9403.60",
+                "title": "HS 2022 / CN 2026 chapter 94, subheading 9403.60 — Other wooden furniture"
+              },
+              {
+                "id": "hs:9401.69",
+                "title": "HS 2022 / CN 2026 chapter 94, subheading 9401.69 — Other seats with wooden frames, not upholstered"
+              },
+              {
+                "id": "hs:8543.70",
+                "title": "HS 2022 / CN 2026 chapter 85, subheading 8543.70 — Other electrical machines and apparatus having individual functions"
+              },
+              {
+                "id": "hs:4016.93",
+                "title": "HS 2022 / CN 2026 chapter 40, subheading 4016.93 — Gaskets, washers and other seals of vulcanised rubber"
+              }
+            ],
+            "more": null
+          },
+          {
+            "name": "Shipper history",
+            "items": [
+              {
+                "id": "history:shipper",
+                "title": "Shipper's past filings"
+              }
+            ],
+            "more": null
+          },
+          {
+            "name": "Firm list",
+            "items": [
+              {
+                "id": "firm:gift",
+                "title": "CargoLint demo firm list (synthetic, written for the demo) — \"gift\""
+              }
+            ],
+            "more": null
+          },
+          {
+            "name": "BTI rulings",
+            "items": [
+              {
+                "id": "bti:DE-TOY-0001",
+                "title": "BTI DE DE-TOY-0001 → 9503.00"
+              },
+              {
+                "id": "bti:NL-BIKE-0002",
+                "title": "BTI NL NL-BIKE-0002 → 8714.91"
+              }
+            ],
+            "more": null
+          }
+        ]
+      },
+      "retrieval": null
+    }
+  ],
+  "progress": null,
+  "can_send": true,
+  "reason": null
+}

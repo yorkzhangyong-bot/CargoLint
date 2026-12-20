@@ -1,6 +1,7 @@
 // The reads of the React UI and their polling (feature 039; data-model.md §2 to §4; research R-06). TanStack Query holds
 // the server state: one query per read, polled every second while the session's job slot is taken and not at all
-// otherwise; /api/health is read every 2 s while the API cannot be reached. A small store beside it holds what the shell
+// otherwise; /api/health is read every 2 s while the API cannot be reached. The chat (feature 040) is polled by its own
+// answer: every second while that says no message can be sent. A small store beside it holds what the shell
 // shows: the API cannot be reached, the session was lost, a read failed. Nothing here decides a route, a count, a lock,
 // an availability or a pre-selection: whether the slot is taken and whether a job covers a line are read from answers.
 import {
@@ -16,6 +17,7 @@ import { sentenceOf } from "@/lib/errors"
 
 import { ApiError, ApiUnreachable, api, onSessionLost } from "./client"
 import type {
+  ChatView,
   CostView,
   DataView,
   EmailView,
@@ -343,4 +345,17 @@ export function useData(enabled: boolean) {
 export function useQuality(enabled: boolean) {
   const ready = useReady()
   return useQuery<QualityView>({ queryKey: ["quality"], queryFn: () => api<QualityView>("/admin/quality"), enabled: ready && enabled })
+}
+
+// --------------------------------------------------------------------------- the chat (feature 040)
+/** The chat of the Admin screen (specs/040-admin-agent-chat/contracts/ui.md §3): read when its section opens, and again
+ * every second while its own answer says that no message can be sent; not otherwise. */
+export function useChat() {
+  const ready = useReady()
+  return useQuery<ChatView>({
+    queryKey: ["chat"],
+    queryFn: () => api<ChatView>("/session/chat"),
+    enabled: ready,
+    refetchInterval: (query) => (query.state.data?.can_send === false ? POLL_MS : false),
+  })
 }

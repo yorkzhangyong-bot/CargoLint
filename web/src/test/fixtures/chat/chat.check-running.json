@@ -1,0 +1,65 @@
+{
+  "compact": true,
+  "welcome": {
+    "segments": [
+      {
+        "style": "",
+        "text": "Ask about any line."
+      }
+    ]
+  },
+  "quick_actions": [
+    {
+      "id": "terms",
+      "label": "Which terms does customs reject?",
+      "hint": "The ICS2 unacceptable-terms lists",
+      "button": "Go"
+    }
+  ],
+  "statement": {
+    "title": "What I can and cannot do",
+    "segments": [
+      {
+        "style": "strong",
+        "text": "Can:"
+      },
+      {
+        "style": "",
+        "text": " check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it)."
+      },
+      {
+        "style": "",
+        "text": "\n\n"
+      },
+      {
+        "style": "strong",
+        "text": "Cannot:"
+      },
+      {
+        "style": "",
+        "text": " make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+      }
+    ]
+  },
+  "entries": [
+    {
+      "role": "user",
+      "text": "[1 description added as line 3]",
+      "file": null,
+      "pasted": "Ceramic coffee mugs"
+    }
+  ],
+  "progress": {
+    "job_id": "j1",
+    "state": "running",
+    "label": "Checking 3 lines… · 4 s",
+    "steps": [],
+    "classified": {
+      "done": 2,
+      "of": 3,
+      "text": "2 / 3 lines classified"
+    }
+  },
+  "can_send": false,
+  "reason": "Wait for the running check"
+}

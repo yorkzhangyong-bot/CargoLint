@@ -1,0 +1,363 @@
+{
+  "compact": true,
+  "welcome": {
+    "segments": [
+      {
+        "style": "",
+        "text": "Ask about any line."
+      }
+    ]
+  },
+  "quick_actions": [
+    {
+      "id": "terms",
+      "label": "Which terms does customs reject?",
+      "hint": "The ICS2 unacceptable-terms lists",
+      "button": "Go"
+    }
+  ],
+  "statement": {
+    "title": "What I can and cannot do",
+    "segments": [
+      {
+        "style": "strong",
+        "text": "Can:"
+      },
+      {
+        "style": "",
+        "text": " check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it)."
+      },
+      {
+        "style": "",
+        "text": "\n\n"
+      },
+      {
+        "style": "strong",
+        "text": "Cannot:"
+      },
+      {
+        "style": "",
+        "text": " make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+      }
+    ]
+  },
+  "entries": [
+    {
+      "role": "user",
+      "text": "[3 descriptions added as lines 1–3]",
+      "file": null,
+      "pasted": "Ceramic coffee mugs\nSpare parts\nGift"
+    },
+    {
+      "role": "assistant",
+      "kind": "check",
+      "latest": false,
+      "label": "3 lines checked · 5 tools · 4 s",
+      "steps": [
+        {
+          "tool": "check_description",
+          "summary": "3 lines → 1 vague, 1 stop-words (gift)",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "classify_hs6",
+          "summary": "hybrid search, 12 chunks → top-3 for 1 lines, 1 skipped",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "lookup_precedent",
+          "summary": "1 BTI rulings matched, none for 2 codes",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "classify_cn8",
+          "summary": "No line needed a CN-8",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        },
+        {
+          "tool": "lookup_taric",
+          "summary": "No line needed a TARIC lookup",
+          "elapsed_s": 0.3,
+          "ok": true,
+          "run_by": "agent"
+        }
+      ],
+      "text": null,
+      "notes": "All lines checked.",
+      "error": null,
+      "counts": [
+        {
+          "label": "Auto-accept",
+          "value": 0,
+          "help": null
+        },
+        {
+          "label": "Human review",
+          "value": 1,
+          "help": null
+        },
+        {
+          "label": "Ask the shipper",
+          "value": 2,
+          "help": null
+        },
+        {
+          "label": "CN-8 to confirm",
+          "value": 0,
+          "help": "Confirmations waiting for you, not a route"
+        },
+        {
+          "label": "TARIC-10 to confirm",
+          "value": 0,
+          "help": "Confirmations waiting for you, not a route"
+        }
+      ],
+      "needs_you": null,
+      "terms": null,
+      "cards": {
+        "folded": true,
+        "label": "Line results · 3",
+        "estimate": "Confidence is a model estimate, not a calibrated probability.",
+        "items": [
+          {
+            "line_no": 1,
+            "text": "Ceramic coffee mugs",
+            "flag": {
+              "key": "ok",
+              "word": "OK",
+              "colour": "gray"
+            },
+            "route": {
+              "key": "review",
+              "word": "Review",
+              "colour": "orange"
+            },
+            "flag_note": null,
+            "failed_note": null,
+            "candidates": [],
+            "no_candidate": "No candidate (no valid candidate) — no valid candidate — needs a human look",
+            "route_note": "Human review — no valid candidate — needs a human look"
+          },
+          {
+            "line_no": 2,
+            "text": "Spare parts",
+            "flag": {
+              "key": "vague",
+              "word": "Vague",
+              "colour": "orange"
+            },
+            "route": {
+              "key": "ask_shipper",
+              "word": "Ask shipper",
+              "colour": "blue"
+            },
+            "flag_note": "\"spare parts\" is listed by ICS2 as an unacceptable goods description. Ask the shipper for: material, product name, use.",
+            "failed_note": null,
+            "candidates": [
+              {
+                "code": "8714.91",
+                "label": "Frames and forks, and parts thereof, of bicycles",
+                "confidence": 41,
+                "extras": [
+                  "BTI NL NL-BIKE-0002"
+                ]
+              },
+              {
+                "code": "8487.90",
+                "label": "Other machinery parts, not elsewhere specified",
+                "confidence": 39,
+                "extras": []
+              },
+              {
+                "code": "8452.90",
+                "label": "Parts of sewing machines",
+                "confidence": 12,
+                "extras": [
+                  "history only"
+                ]
+              }
+            ],
+            "no_candidate": null,
+            "route_note": "Ask the shipper — vague description — ask the shipper"
+          },
+          {
+            "line_no": 3,
+            "text": "Gift",
+            "flag": {
+              "key": "stop_word",
+              "word": "Stop-word",
+              "colour": "red"
+            },
+            "route": {
+              "key": "ask_shipper",
+              "word": "Ask shipper",
+              "colour": "blue"
+            },
+            "flag_note": "\"gift\" is on the firm stop-word list. Ask the shipper for: material, product name, use.",
+            "failed_note": null,
+            "candidates": [],
+            "no_candidate": "No candidate — stop-word in the description — ask the shipper what the goods actually are",
+            "route_note": "Ask the shipper — stop-word in the description — ask the shipper what the goods actually are"
+          }
+        ]
+      },
+      "sources": {
+        "label": "Sources · 16 — Nomenclature 12 · ICS2 rules 1 · Shipper history 1 · BTI rulings 1 · Firm list 1",
+        "groups": [
+          {
+            "name": "Nomenclature",
+            "items": [
+              {
+                "id": "hs:9405.21",
+                "title": "HS 2022 / CN 2026 chapter 94, subheading 9405.21 — Electric table, desk, bedside or floor-standing luminaires designed for use solely with light-emitting diode (LED) light sources"
+              },
+              {
+                "id": "hs:6404.11",
+                "title": "HS 2022 / CN 2026 chapter 64, subheading 6404.11 — Sports footwear; tennis shoes, basketball shoes, gym shoes, training shoes and the like, with uppers of textile materials"
+              },
+              {
+                "id": "hs:3924.90",
+                "title": "HS 2022 / CN 2026 chapter 39, subheading 3924.90 — Other household articles and hygienic or toilet articles of plastics"
+              },
+              {
+                "id": "hs:6109.10",
+                "title": "HS 2022 / CN 2026 chapter 61, subheading 6109.10 — T-shirts, singlets and other vests, knitted or crocheted, of cotton"
+              },
+              {
+                "id": "hs:3924.10",
+                "title": "HS 2022 / CN 2026 chapter 39, subheading 3924.10 — Tableware and kitchenware"
+              },
+              {
+                "id": "hs:8518.30",
+                "title": "HS 2022 / CN 2026 chapter 85, subheading 8518.30 — Headphones and earphones, whether or not combined with a microphone"
+              },
+              {
+                "id": "hs:9403.60",
+                "title": "HS 2022 / CN 2026 chapter 94, subheading 9403.60 — Other wooden furniture"
+              },
+              {
+                "id": "hs:8708.99",
+                "title": "HS 2022 / CN 2026 chapter 87, subheading 8708.99 — Other parts and accessories of motor vehicles"
+              },
+              {
+                "id": "hs:9617.00",
+                "title": "HS 2022 / CN 2026 chapter 96, subheading 9617.00 — Vacuum flasks and other vacuum vessels, complete with cases; parts thereof other than glass inners"
+              },
+              {
+                "id": "hs:8487.90",
+                "title": "HS 2022 / CN 2026 chapter 84, subheading 8487.90 — Other machinery parts, not elsewhere specified"
+              },
+              {
+                "id": "hs:9403.40",
+                "title": "HS 2022 / CN 2026 chapter 94, subheading 9403.40 — Wooden furniture of a kind used in the kitchen"
+              },
+              {
+                "id": "hs:8714.91",
+                "title": "HS 2022 / CN 2026 chapter 87, subheading 8714.91 — Frames and forks, and parts thereof, of bicycles"
+              }
+            ],
+            "more": null
+          },
+          {
+            "name": "ICS2 rules",
+            "items": [
+              {
+                "id": "ics2:spare parts",
+                "title": "DG TAXUD Guidance on acceptable and unacceptable terms for the description of goods, v4.10 (TAXUD b.1(2021)1688480) - TEST FIXTURE EXCERPT — \"spare parts\""
+              }
+            ],
+            "more": null
+          },
+          {
+            "name": "Shipper history",
+            "items": [
+              {
+                "id": "history:shipper",
+                "title": "Shipper's past filings"
+              }
+            ],
+            "more": null
+          },
+          {
+            "name": "BTI rulings",
+            "items": [
+              {
+                "id": "bti:NL-BIKE-0002",
+                "title": "BTI NL NL-BIKE-0002 → 8714.91"
+              }
+            ],
+            "more": null
+          },
+          {
+            "name": "Firm list",
+            "items": [
+              {
+                "id": "firm:gift",
+                "title": "CargoLint demo firm list (synthetic, written for the demo) — \"gift\""
+              }
+            ],
+            "more": null
+          }
+        ]
+      },
+      "retrieval": null
+    },
+    {
+      "role": "user",
+      "text": "Why is line 2 in review?",
+      "file": null,
+      "pasted": null
+    },
+    {
+      "role": "assistant",
+      "kind": "question",
+      "latest": true,
+      "label": "Answered · 0 tools · 4 s",
+      "steps": [],
+      "text": "Line 2 is in review: the nearest rulings do not agree with the model.\n\nNothing was changed.",
+      "notes": null,
+      "error": null,
+      "counts": null,
+      "needs_you": null,
+      "terms": null,
+      "cards": null,
+      "sources": null,
+      "retrieval": {
+        "label": "Retrieval steps · line 2",
+        "items": [
+          {
+            "name": "Original",
+            "qualifier": null,
+            "text": "Spare parts"
+          },
+          {
+            "name": "Queries",
+            "qualifier": "(expansion off)",
+            "text": "Spare parts"
+          },
+          {
+            "name": "Metadata filter",
+            "qualifier": null,
+            "text": "none"
+          },
+          {
+            "name": "Hits",
+            "qualifier": null,
+            "text": "BM25 12 + vectors 12 → RRF 14 → 6 chunks to the model (hybrid)"
+          }
+        ]
+      }
+    }
+  ],
+  "progress": null,
+  "can_send": true,
+  "reason": null
+}

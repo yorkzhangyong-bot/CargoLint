@@ -452,3 +452,119 @@ export interface QualityView {
   empty: string | null
   history: string
 }
+
+// --------------------------------------------------------------------------- the chat (feature 040, contracts/api-chat.md)
+/** A piece of a text the API wrote: plain when `style` is "", else "strong" or "em". */
+export interface Segment {
+  style: string
+  text: string
+}
+
+export interface QuickAction {
+  id: string
+  label: string
+  hint: string
+  button: string
+}
+
+/** A status told by its word; `colour` picks the chip's look and an unknown one looks neutral. */
+export interface Badge {
+  key: string
+  word: string
+  colour: string
+}
+
+export interface CountPart {
+  label: string
+  value: number
+  help: string | null
+}
+
+export interface NeedsYouPart {
+  title: string
+  items: Array<{ line_no: number; text: string; flag: Badge | null; ask: string }>
+  more: string | null
+  none: string | null
+}
+
+export interface TermsPart {
+  segments: Segment[]
+  columns: string[]
+  rows: string[][]
+}
+
+export interface LineCard {
+  line_no: number
+  text: string
+  flag: Badge | null
+  route: Badge | null
+  flag_note: string | null
+  failed_note: string | null
+  candidates: Array<{ code: string; label: string; confidence: number; extras: string[] }>
+  no_candidate: string | null
+  route_note: string
+}
+
+export interface CardsPart {
+  folded: boolean
+  label: string | null
+  estimate: string
+  items: LineCard[]
+}
+
+export interface SourcesPart {
+  label: string
+  groups: Array<{ name: string; items: Array<{ id: string; title: string }>; more: string | null }>
+}
+
+export interface RetrievalPart {
+  label: string
+  items: Array<{ name: string; qualifier: string | null; text: string }>
+}
+
+/** One entry of the conversation. A clerk's entry (`role` "user") carries its text with the file's name or the pasted
+ * text; an agent's entry (`role` "assistant") carries the parts the API decided it shows, null where it shows none. */
+export interface ChatEntry {
+  role: string
+  text: string | null
+  file?: string | null
+  pasted?: string | null
+  kind?: string
+  latest?: boolean
+  label?: string | null
+  steps?: StepView[]
+  notes?: string | null
+  error?: string | null
+  counts?: CountPart[] | null
+  needs_you?: NeedsYouPart | null
+  terms?: TermsPart | null
+  cards?: CardsPart | null
+  sources?: SourcesPart | null
+  retrieval?: RetrievalPart | null
+}
+
+export interface ChatProgress {
+  job_id: string
+  state: string
+  label: string
+  steps: StepView[]
+  classified: { done: number; of: number; text: string } | null
+}
+
+export interface ChatView {
+  compact: boolean
+  welcome: { segments: Segment[] }
+  quick_actions: QuickAction[]
+  statement: { title: string; segments: Segment[] }
+  entries: ChatEntry[]
+  progress: ChatProgress | null
+  can_send: boolean
+  reason: string | null
+}
+
+/** The answer of POST /session/chat/message: a question's job, or the kind of a message that got a pointer. */
+export interface MessageSent {
+  kind: string
+  job_id: string | null
+  state: string | null
+}
