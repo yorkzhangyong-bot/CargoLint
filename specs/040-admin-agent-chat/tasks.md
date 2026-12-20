@@ -469,7 +469,7 @@ the offline API.
 
 ## Phase 9: Documents, traceability and the whole run
 
-- [ ] T036 [P] Update `README.md`, sentence by sentence: lines 226-228 ("At most one check job, an agent turn, runs in
+- [x] T036 [P] Update `README.md`, sentence by sentence: lines 226-228 ("At most one check job, an agent turn, runs in
   the process at a time: a second session's check waits …") name the question as the second kind of agent turn and its
   label "Queued: question, waiting for another session's turn"; lines 232-235 ("… a file or sample check and a shipper's
   reply are refused with "Wait for the running check" while a job runs, as the page disables the drop zone and the
@@ -481,7 +481,7 @@ the offline API.
   repository layout's `ui/` line (912) gains `conversation`, its `api/` line (913) names the process-wide slot and
   `routes/chat`, its `agent/` line gains `chat`, and its `tests/` line's "fixtures generator" becomes "fixtures
   generators". Lines 135 and 199 describe the Streamlit Admin page, which keeps its chat, and stay (FR-020)
-- [ ] T037 [P] Update `docs/backlog.md` (answer 8b, the author's addition and the author's answers to the spec review of
+- [x] T037 [P] Update `docs/backlog.md` (answer 8b, the author's addition and the author's answers to the spec review of
   rounds 1 and 2) with the texts below, word for word; the line breaks here are this file's wrapping, and each text is
   one line in the backlog, as the backlog writes its items (FR-020):
   - item 40: append to its paragraph "Built as feature 040 (`specs/040-admin-agent-chat/`, spec PR #{n}; the feature
@@ -513,13 +513,13 @@ the offline API.
     page, and with feature 040 in the React chat too, where a question is capped at 1,500 characters. A fix needs a
     design decision first, for example a stricter sorting rule or fencing pasted history. Stage 3 of item 33 must
     decide it before it retires Streamlit."
-- [ ] T038 Write `specs/040-admin-agent-chat/traceability.md`: the requirements no test marked for this feature can
+- [x] T038 Write `specs/040-admin-agent-chat/traceability.md`: the requirements no test marked for this feature can
   read: FR-019 (nothing paid: no live test, no evaluation, no QA generate run; the run's own record), FR-020 (the
   documents of T018, T036, T037 and the README changes of T023 and T025), FR-022 (the check itself), SC-008 (the plan's
   parity table, every row with the test files that reach it). Each justified id stands on a line of its own in the form
   `040/FR-019: <reason>`, a leading "- " allowed, the form `scripts/check_traceability.py: justified_ids` reads. SC-007
   is traced by T034's last test, and every other FR and SC is named by a test (FR-022)
-- [ ] T039 The whole run, each alone: `.venv/Scripts/python -m pytest -q`, `npm --prefix web run typecheck`, `npm
+- [x] T039 The whole run, each alone: `.venv/Scripts/python -m pytest -q`, `npm --prefix web run typecheck`, `npm
   --prefix web test`, `PYTHON=.venv/Scripts/python npm --prefix web run e2e`, the React suite (tests/e2e-react/README.md),
   `.venv/Scripts/python scripts/check_spec.py specs/040-admin-agent-chat`, and `scripts/check_traceability.py` as CI
   runs it (a temporary `origin/main` ref, `GITHUB_BASE_REF=main`, `GITHUB_HEAD_REF=040-admin-agent-chat`, a `PR_BODY`

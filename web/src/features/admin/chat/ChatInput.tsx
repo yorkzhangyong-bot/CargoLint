@@ -3,11 +3,13 @@
 // is composing (Chinese typed through an IME) is that method's and sends nothing. "Send" is disabled while the text
 // area holds no text other than white space; while the API says no message can be sent, both are disabled and its
 // reason shows under them. A refusal shows there too. The text is sent as it stands: the API sorts it.
-import { PRIMARY } from "@/features/check/styles"
 import { CHAT_INPUT_LABEL, CHAT_PLACEHOLDER, CHAT_SEND } from "@/lib/copy"
 
 const FIELD =
   "field-sizing-content max-h-40 min-h-10 min-w-0 flex-1 resize-none rounded-control border border-line-soft px-3 py-[9px] text-ink focus-visible:border-brand-ring focus-visible:shadow-focus focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+// The design reference's "Send": the accent, no border, 8 px by 16 px inside, at least 40 px high.
+const SEND =
+  "min-h-10 rounded-control bg-brand px-4 py-2 font-medium text-white focus-visible:shadow-focus focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 
 export function ChatInput({ value, onChange, onSend, canSend, reason, refusal, sending }: {
   value: string
@@ -33,7 +35,7 @@ export function ChatInput({ value, onChange, onSend, canSend, reason, refusal, s
             if (sendable) onSend()
           }}
           className={FIELD} />
-        <button type="button" data-testid="chat-send" disabled={!sendable} onClick={onSend} className={PRIMARY}>
+        <button type="button" data-testid="chat-send" disabled={!sendable} onClick={onSend} className={SEND}>
           {CHAT_SEND}
         </button>
       </div>
