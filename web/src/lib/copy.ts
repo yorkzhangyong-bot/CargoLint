@@ -224,7 +224,7 @@ export function deleteQuestion(lineNo: number): string {
 // --------------------------------------------------------------------------- Admin (§5)
 export const ADMIN_HEADING = "Admin"
 export const ADMIN_LEAD = "For the operator. The clerk's work happens on Check shipment."
-export const SECTIONS = { rules: "Rules", data: "Data", cost: "Cost", quality: "Quality" } as const
+export const SECTIONS = { rules: "Rules", data: "Data", cost: "Cost", quality: "Quality", agent: "Ask the agent" } as const
 export const FLOOR_TITLE = "Auto-accept floor"
 export const FLOOR_TEXT =
   "Every auto-accept of an HS-6, by the ruling vote or the override, needs at least this confidence; below it the line goes to review. It is a setting of the installation and cannot be changed here."
@@ -250,3 +250,9 @@ export const COST_LINES = "Lines"
 export const COST_TIME = "Check time"
 export const NOT_OPEN = "—"
 export const EXPORT_AUDIT = "Export audit trail"
+
+// --------------------------------------------------------------------------- Admin: "Ask the agent" (feature 040)
+// The design reference's copy of the input. Every other text of the chat is the API's.
+export const CHAT_INPUT_LABEL = "Message the agent"
+export const CHAT_PLACEHOLDER = "Ask about a line…"
+export const CHAT_SEND = "Send"

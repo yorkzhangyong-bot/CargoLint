@@ -98,8 +98,9 @@ A kept test that fails is handled by hand in one of three ways:
 A wait whose limit is itself the requirement the test asserts, such as the two seconds of feature 039's SC-007 in
 kept test 4, counts as an expectation: its limit is never raised. No assertion is removed or weakened, except kept
 test 4's exact count, which follows feature 039's SC-007's wording as "at least", by the author's answer of
-2026-12-16, and no test is taken out. `specs/038-qa-platform-react-ui/kept-tests.md` lists the 53 kept tests with
-their outcome.
+2026-12-16, and no test is taken out. Kept test 41's line 695 asserts one "Ask the agent" button since feature 040,
+where it asserted none (the author's answer 6b of 2026-12-19). `specs/038-qa-platform-react-ui/kept-tests.md` lists
+the 53 kept tests with their outcome.
 
 ## Running the suite by hand
 

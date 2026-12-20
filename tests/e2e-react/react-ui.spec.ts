@@ -692,7 +692,8 @@ test.describe('Admin (US5)', () => {
     for (const section of ['Rules', 'Data', 'Cost', 'Quality']) {
       await expect(admin.nav.getByRole('button', { name: section })).toBeVisible();
     }
-    await expect(admin.nav.getByRole('button', { name: /Ask the agent/i })).toHaveCount(0);
+    // 040/FR-012: the side list offers "Ask the agent" (the author's answer 6b of 2026-12-19)
+    await expect(admin.nav.getByRole('button', { name: /Ask the agent/i })).toHaveCount(1);
     await expect(admin.rulesThreshold).toContainText('85');
     await expect(admin.rulesThreshold.getByRole('slider')).toBeVisible();
     await expect(admin.rulesFloor).toContainText('95');

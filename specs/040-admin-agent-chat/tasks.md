@@ -346,18 +346,18 @@ states (contracts/ui.md §1-§3).
 **Independent Test**: the component tests of this phase on the fixtures, and `agent-chat.spec.ts`'s US3 tests against
 the offline API.
 
-- [ ] T024 [US3] Change `web/src/features/admin/AdminScreen.test.tsx` (answer 6a): line 32 expects `["Rules",
+- [x] T024 [US3] Change `web/src/features/admin/AdminScreen.test.tsx` (answer 6a): line 32 expects `["Rules",
   "Data", "Cost", "Quality", "Ask the agent"]`; line 35 asserts that the side list offers "Ask the agent" and that
   `agent-chat` shows only after it is chosen; the comment of line 2 and the test's name on line 20 say five sections
   and the chat; the test cites `040/FR-012`. Fails until T027 (FR-012)
-- [ ] T025 [US3] Change `tests/e2e-react/react-ui.spec.ts` line 695 in kept test 41 (answer 6b): `toHaveCount(1)`
+- [x] T025 [US3] Change `tests/e2e-react/react-ui.spec.ts` line 695 in kept test 41 (answer 6b): `toHaveCount(1)`
   for the "Ask the agent" button, with the comment `// 040/FR-012: the side list offers "Ask the agent" (the author's
   answer 6b of 2026-12-19)` on the line above; no assertion removed. Add to `tests/e2e-react/README.md`, after the
   sentence that ends "and no test is taken out.", the sentence "Kept test 41's line 695 asserts one "Ask the agent"
   button since feature 040, where it asserted none (the author's answer 6b of 2026-12-19)."
   `tests/unit/test_react_suite.py` passes. The line fails until T027; the React suite run of T028 shows it green
   (FR-018)
-- [ ] T026 [P] [US3] Write the component tests first: `web/src/features/admin/chat/AgentChat.test.tsx` (the welcome
+- [x] T026 [P] [US3] Write the component tests first: `web/src/features/admin/chat/AgentChat.test.tsx` (the welcome
   from `chat.empty` and `chat.lines`; the conversation's order; a clerk's bubble with its file's name or pasted text;
   an agent's text with its line breaks; `can_send` false → the text area, "Send" and "Go" disabled with the reason; a
   refusal from `refusal.chat-long` and `refusal.chat-wait` under the input, the text kept; a 202 empties the input and
@@ -373,7 +373,7 @@ the offline API.
   disabled for white space), `Segments.test.tsx` (strong and em drawn, the text otherwise as text); answers that
   contradict the usual rules (`can_send` true while `progress` is set; a record marked latest that is not last) shown
   as they come; every hostile string of `chat.hostile` as text (FR-012, FR-013, FR-014, FR-015, FR-016, SC-006)
-- [ ] T027 [US3] Implement the section: `SECTIONS.agent = "Ask the agent"`, `CHAT_INPUT_LABEL = "Message the agent"`,
+- [x] T027 [US3] Implement the section: `SECTIONS.agent = "Ask the agent"`, `CHAT_INPUT_LABEL = "Message the agent"`,
   `CHAT_PLACEHOLDER = "Ask about a line…"`, `CHAT_SEND = "Send"` in `web/src/lib/copy.ts`; the fifth section in
   `web/src/features/admin/AdminScreen.tsx`, whose top comment (lines 1-2, "… Rules, Data, Cost and Quality. The agent
   chat stays on the Streamlit Admin page at stage 2 (backlog item 40).") becomes "… Rules, Data, Cost, Quality and Ask
@@ -382,7 +382,7 @@ the offline API.
   `ChatProgress.tsx` and `StepsList.tsx` (this task owns the progress bubble, its steps and its bar), and
   `QuickAction.tsx` (this task owns the quick-action row and its "Go"), in the design reference's layout
   (contracts/ui.md §2). T024 and T026 pass; feature 039's component tests pass unchanged (FR-012 to FR-016)
-- [ ] T028 [US3] Write `tests/e2e-react/agent-chat.spec.ts` (`export const FEATURE = "040"`; `test` and `expect`
+- [x] T028 [US3] Write `tests/e2e-react/agent-chat.spec.ts` (`export const FEATURE = "040"`; `test` and `expect`
   from `./react-fixtures`; the suite's rules): the side list's five sections and the chat's welcome; on the checked
   sample (`checkSample`), "Why is line 2 in review?" and Enter → the clerk's bubble, then `QUESTION_ANSWER` when its job
   ends; while a check runs (`setDelay({ step: 1, call: 0 })` and a sample check), the text area, "Send" and "Go"
