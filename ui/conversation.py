@@ -92,6 +92,14 @@ def check_entry(job: Any, file_name: str | None = None, raw: str = "") -> dict:
             "raw": raw}
 
 
+def typed_check_entry(job: Any, descriptions: str | list[str]) -> dict:
+    """The clerk's entry for a typed check that starts from a queue entry `("check", texts)` (ui/jobs.py: start_entry),
+    as the API's does: the bracketed summary with the descriptions beside it, one per line. The entry holds one text or
+    a list of them."""
+    texts = [descriptions] if isinstance(descriptions, str) else list(descriptions)
+    return check_entry(job, raw="\n".join(texts))
+
+
 def open_file_check(entries: list[dict], job: Any, file_name: str | None) -> None:
     """A file or sample check opens a new shipment: the conversation is emptied, in place, then holds the clerk's entry
     (from ui/upload.begin and ui/runner.start_check)."""

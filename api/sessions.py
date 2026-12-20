@@ -254,8 +254,7 @@ class Registry:
             self.check_job = job
         self._record(session, ref, job)
         if entry[0] == "check":                                            # feature 040: the clerk's entry of a typed check
-            texts = [entry[1]] if isinstance(entry[1], str) else list(entry[1])
-            session.conversation.append(conversation.check_entry(job, raw="\n".join(texts)))
+            session.conversation.append(conversation.typed_check_entry(job, entry[1]))
 
     def _hand_on_locked(self) -> None:
         """Under the registry's lock: the slot passes to the first waiting session, or is cleared."""

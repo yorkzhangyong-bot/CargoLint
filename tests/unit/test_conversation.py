@@ -99,6 +99,24 @@ def test_the_clerks_entry_for_a_file_check_and_for_typed_lines():
     assert c.check_entry(jobs.check_job_for_lines([7, 8]))["raw"] == ""
 
 
+def test_the_clerks_entry_for_a_typed_check_from_the_queue_holds_its_descriptions_one_per_line():
+    """The API starts a typed check from a queue entry `("check", texts)`. What the entry shows of those texts is the
+    chat's rule, so it is put together here, beside check_entry, and not in api/ (the code review of round 1, finding 6;
+    the author's answer 6B of 2026-12-20)."""
+    from ui import conversation as c
+
+    three, one = jobs.check_job_for_lines([4, 5, 6]), jobs.check_job_for_lines([7])
+    assert c.typed_check_entry(three, ["Parts", "Gift", "LED desk lamp"]) == {
+        "role": "user", "content": "[3 descriptions added as lines 4–6]", "raw": "Parts\nGift\nLED desk lamp"}
+    assert c.typed_check_entry(three, ["Parts", "Gift", "LED desk lamp"]) == c.check_entry(three, raw="Parts\nGift\nLED desk lamp")
+    assert c.typed_check_entry(one, ["Ceramic coffee mugs"]) == {
+        "role": "user", "content": "[1 description added as line 7]", "raw": "Ceramic coffee mugs"}
+    # a queue entry may hold one text in place of a list (ui/jobs.py: start_entry): one description, not its letters
+    assert c.typed_check_entry(one, "Ceramic coffee mugs") == c.typed_check_entry(one, ["Ceramic coffee mugs"])
+    assert c.typed_check_entry(three, ("Parts", "Gift", "LED desk lamp"))["raw"] == "Parts\nGift\nLED desk lamp"
+    assert c.typed_check_entry(one, ["a description\nof two lines"])["raw"] == "a description\nof two lines"   # kept as typed
+
+
 def test_a_file_check_empties_the_conversation_in_place_then_adds_its_entry():
     from ui import conversation as c
 
