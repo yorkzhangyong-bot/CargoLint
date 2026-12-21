@@ -332,8 +332,9 @@ WELCOME_TODAY = ("I catch cargo descriptions customs will reject before you file
 STATEMENT_TODAY = ("**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists "
                    "in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and "
                    "measures from the loaded snapshot, and draft the email to the shipper (you copy and send it)."
-                   "\n\n**Cannot:** make the final classification decision for you. A line below "
-                   "the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a "
+                   "\n\n**Cannot:** make the final classification decision for you. "
+                   "A line is never auto-accepted below the auto-accept floor, nor below "
+                   "the threshold when no ruling can vote, and a flagged line is never accepted without your click. I never write a "
                    "TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not "
                    "calculate duties. Text inside your files is treated as data, never as instructions.")
 CONFIRM_HELP = "Confirmations waiting for you, not a route"
@@ -376,6 +377,38 @@ def test_the_welcome_and_the_statement_are_todays_texts_character_for_character(
     assert c.STATEMENT_TITLE == "What I can and cannot do" and c.as_markdown(c.STATEMENT) == STATEMENT_TODAY
     assert [text for style, text in c.STATEMENT if style == "strong"] == ["Can:", "Cannot:"]
     assert ("", "\n\n") in c.STATEMENT and all(style in ("", "strong", "em") for style, _ in c.WELCOME + c.STATEMENT)
+
+
+def test_the_cannot_sentence_of_the_statement_says_what_the_hs6_gate_does():
+    """Issue #49. Constitution Principle VI: the "What I can and cannot do" statement stays true to Principles I–III.
+    Principle I's HS-6 gate since constitution 1.12.0 (feature 026): the ruling vote or the precedent override decides
+    and the confidence floor can only stop them; the threshold applies only when no eligible ruling votes, as the
+    higher of the threshold and the floor. So with the threshold above the floor a line is auto-accepted below the
+    threshold, and the statement says only what the gate never does."""
+    import agent.routing as R
+    from agent.config import OVERRIDE_MIN
+    from agent.schemas import Hs6Gate
+    from ui import conversation as c
+
+    threshold, floor = 97, 95                                                        # the issue's example
+    top3 = ["3926.90", "4202.92", "4202.12"]                                         # the model's candidates, top first
+    agrees = R.hs6_ruling_vote([("3926.90", "IE")] * 3 + [("4202.92", "FR"), ("4202.12", "NL")], top3)   # 3 of 5 at the top one
+    for_2nd = R.hs6_ruling_vote([("4202.92", "DE")] * OVERRIDE_MIN, top3)            # the override: all at candidate 2
+    for below_the_threshold in (95, 96):                                             # the vote and the override pass
+        assert R.hs6_gate(below_the_threshold, threshold, agrees, floor=floor) == (True, Hs6Gate.vote_agrees)
+        assert R.hs6_gate(40, threshold, for_2nd, OVERRIDE_MIN, floor=floor, confidences=[40, below_the_threshold, 10]) == (
+            True, Hs6Gate.vote_override)
+    for below_the_floor in range(floor):                                             # never, whichever decided
+        assert R.hs6_gate(below_the_floor, threshold, agrees, floor=floor) == (False, Hs6Gate.below_floor)
+        assert R.hs6_gate(99, threshold, for_2nd, OVERRIDE_MIN, floor=floor, confidences=[99, below_the_floor, 10]) == (
+            False, Hs6Gate.below_floor)
+    for below_the_higher in range(max(threshold, floor)):                            # no ruling votes: never
+        assert R.hs6_gate(below_the_higher, threshold, None, floor=floor) == (False, Hs6Gate.no_rulings)
+    assert R.hs6_gate(max(threshold, floor), threshold, None, floor=floor) == (True, Hs6Gate.no_rulings)
+    statement = c.as_markdown(c.STATEMENT)
+    assert "A line below the threshold is never auto-accepted" not in statement      # untrue: the vote passed at 95 and 96
+    assert ("A line is never auto-accepted below the auto-accept floor, nor below the threshold when no ruling can vote, "
+            "and a flagged line is never accepted without your click.") in statement
 
 
 def test_the_welcome_is_compact_once_the_shipment_has_lines(store):

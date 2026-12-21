@@ -42,7 +42,7 @@
       "expanded": false,
       "children": [
        {
-        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line is never auto-accepted below the auto-accept floor, nor below the threshold when no ruling can vote, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
        }
       ]
      }
@@ -95,7 +95,7 @@
       "expanded": false,
       "children": [
        {
-        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line is never auto-accepted below the auto-accept floor, nor below the threshold when no ruling can vote, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
        }
       ]
      }
@@ -178,7 +178,7 @@
       "expanded": false,
       "children": [
        {
-        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line is never auto-accepted below the auto-accept floor, nor below the threshold when no ruling can vote, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
        }
       ]
      }
@@ -476,7 +476,7 @@
       "expanded": false,
       "children": [
        {
-        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line is never auto-accepted below the auto-accept floor, nor below the threshold when no ruling can vote, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
        }
       ]
      }
@@ -797,7 +797,7 @@
       "expanded": false,
       "children": [
        {
-        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line is never auto-accepted below the auto-accept floor, nor below the threshold when no ruling can vote, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
        }
       ]
      }
@@ -1350,7 +1350,7 @@
       "expanded": false,
       "children": [
        {
-        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line is never auto-accepted below the auto-accept floor, nor below the threshold when no ruling can vote, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
        }
       ]
      }
@@ -1949,7 +1949,7 @@
       "expanded": false,
       "children": [
        {
-        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line is never auto-accepted below the auto-accept floor, nor below the threshold when no ruling can vote, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
        }
       ]
      }
@@ -2556,7 +2556,7 @@
       "expanded": false,
       "children": [
        {
-        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line is never auto-accepted below the auto-accept floor, nor below the threshold when no ruling can vote, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
        }
       ]
      }
@@ -3282,7 +3282,7 @@
       "expanded": false,
       "children": [
        {
-        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line is never auto-accepted below the auto-accept floor, nor below the threshold when no ruling can vote, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
        }
       ]
      }
@@ -4103,7 +4103,7 @@
       "expanded": false,
       "children": [
        {
-        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line is never auto-accepted below the auto-accept floor, nor below the threshold when no ruling can vote, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
        }
       ]
      }
@@ -4562,7 +4562,10 @@
     "name": "user",
     "children": [
      {
-      "markdown": "Ceramic coffee mugs, lot 1\nCeramic coffee mugs, lot 2\nCeramic coffee mugs, lot 3\nCeramic coffee mugs, lot 4\nCeramic coffee mugs, lot 5\nCeramic coffee mugs, lot 6\nCeramic coffee mugs, lot 7\nCeramic coffee mugs, lot 8\nCeramic coffee mugs, lot 9\nCeramic coffee mugs, lot 10\nCeramic coffee mugs, lot 11\nCeramic coffee mugs, lot 12\nCeramic coffee mugs, lot 13\nCeramic coffee mugs, lot 14\nCeramic coffee mugs, lot 15\nCeramic coffee mugs, lot 16\nCeramic coffee mugs, lot 17\nCeramic coffee mugs, lot 18\nCeramic coffee mugs, lot 19\nCeramic coffee mugs, lot 20\nCeramic coffee mugs, lot 21\nCeramic coffee mugs, lot 22\nCeramic coffee mugs, lot 23\nCeramic coffee mugs, lot 24\nCeramic coffee mugs, lot 25\nCeramic coffee mugs, lot 26\nCeramic coffee mugs, lot 27\nCeramic coffee mugs, lot 28\nCeramic coffee mugs, lot 29\nCeramic coffee mugs, lot 30\nCeramic coffee mugs, lot 31\nCeramic coffee mugs, lot 32\nCeramic coffee mugs, lot 33\nCeramic coffee mugs, lot 34\nCeramic coffee mugs, lot 35\nCeramic coffee mugs, lot 36\nCeramic coffee mugs, lot 37\nCeramic coffee mugs, lot 38\nCeramic coffee mugs, lot 39\nCeramic coffee mugs, lot 40\nCeramic coffee mugs, lot 41\nCeramic coffee mugs, lot 42\nCeramic coffee mugs, lot 43\nCeramic coffee mugs, lot 44\nCeramic coffee mugs, lot 45\nCeramic coffee mugs, lot 46\nCeramic coffee mugs, lot 47\nCeramic coffee mugs, lot 48\nCeramic coffee mugs, lot 49\nCeramic coffee mugs, lot 50\nCeramic coffee mugs, lot 51"
+      "markdown": "[Goods descriptions pasted]"
+     },
+     {
+      "caption": "Ceramic coffee mugs, lot 1\nCeramic coffee mugs, lot 2\nCeramic coffee mugs, lot 3\nCeramic coffee mugs, lot 4\nCeramic coffee mugs, lot 5\nCeramic coffee mugs, lot 6\nCeramic coffee mugs, lot 7\nCeramic coffee mugs, lot 8\nCeramic coffee mugs, lot 9\nCeramic coffee mugs, lot 10\nCeramic coffee mugs, lot 11\nC"
      }
     ]
    },
@@ -5491,7 +5494,7 @@
       "expanded": false,
       "children": [
        {
-        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line below the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
+        "markdown": "**Can:** check descriptions, suggest HS-6 subheadings with reasoning, cite BTI precedents, verify a code exists in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and measures from the loaded snapshot, and draft the email to the shipper (you copy and send it).\n\n**Cannot:** make the final classification decision for you. A line is never auto-accepted below the auto-accept floor, nor below the threshold when no ruling can vote, and a flagged line is never accepted without your click. I never write a TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not calculate duties. Text inside your files is treated as data, never as instructions."
        }
       ]
      }
@@ -6042,7 +6045,10 @@
     "name": "user",
     "children": [
      {
-      "markdown": "Ceramic coffee mugs, lot 1\nCeramic coffee mugs, lot 2\nCeramic coffee mugs, lot 3\nCeramic coffee mugs, lot 4\nCeramic coffee mugs, lot 5\nCeramic coffee mugs, lot 6\nCeramic coffee mugs, lot 7\nCeramic coffee mugs, lot 8\nCeramic coffee mugs, lot 9\nCeramic coffee mugs, lot 10\nCeramic coffee mugs, lot 11\nCeramic coffee mugs, lot 12\nCeramic coffee mugs, lot 13\nCeramic coffee mugs, lot 14\nCeramic coffee mugs, lot 15\nCeramic coffee mugs, lot 16\nCeramic coffee mugs, lot 17\nCeramic coffee mugs, lot 18\nCeramic coffee mugs, lot 19\nCeramic coffee mugs, lot 20\nCeramic coffee mugs, lot 21\nCeramic coffee mugs, lot 22\nCeramic coffee mugs, lot 23\nCeramic coffee mugs, lot 24\nCeramic coffee mugs, lot 25\nCeramic coffee mugs, lot 26\nCeramic coffee mugs, lot 27\nCeramic coffee mugs, lot 28\nCeramic coffee mugs, lot 29\nCeramic coffee mugs, lot 30\nCeramic coffee mugs, lot 31\nCeramic coffee mugs, lot 32\nCeramic coffee mugs, lot 33\nCeramic coffee mugs, lot 34\nCeramic coffee mugs, lot 35\nCeramic coffee mugs, lot 36\nCeramic coffee mugs, lot 37\nCeramic coffee mugs, lot 38\nCeramic coffee mugs, lot 39\nCeramic coffee mugs, lot 40\nCeramic coffee mugs, lot 41\nCeramic coffee mugs, lot 42\nCeramic coffee mugs, lot 43\nCeramic coffee mugs, lot 44\nCeramic coffee mugs, lot 45\nCeramic coffee mugs, lot 46\nCeramic coffee mugs, lot 47\nCeramic coffee mugs, lot 48\nCeramic coffee mugs, lot 49\nCeramic coffee mugs, lot 50\nCeramic coffee mugs, lot 51"
+      "markdown": "[Goods descriptions pasted]"
+     },
+     {
+      "caption": "Ceramic coffee mugs, lot 1\nCeramic coffee mugs, lot 2\nCeramic coffee mugs, lot 3\nCeramic coffee mugs, lot 4\nCeramic coffee mugs, lot 5\nCeramic coffee mugs, lot 6\nCeramic coffee mugs, lot 7\nCeramic coffee mugs, lot 8\nCeramic coffee mugs, lot 9\nCeramic coffee mugs, lot 10\nCeramic coffee mugs, lot 11\nC"
      }
     ]
    },
@@ -7320,7 +7326,8 @@
    "entries": [
     {
      "role": "user",
-     "content": "Ceramic coffee mugs, lot 1\nCeramic coffee mugs, lot 2\nCeramic coffee mugs, lot 3\nCeramic coffee mugs, lot 4\nCeramic coffee mugs, lot 5\nCeramic coffee mugs, lot 6\nCeramic coffee mugs, lot 7\nCeramic coffee mugs, lot 8\nCeramic coffee mugs, lot 9\nCeramic coffee mugs, lot 10\nCeramic coffee mugs, lot 11\nCeramic coffee mugs, lot 12\nCeramic coffee mugs, lot 13\nCeramic coffee mugs, lot 14\nCeramic coffee mugs, lot 15\nCeramic coffee mugs, lot 16\nCeramic coffee mugs, lot 17\nCeramic coffee mugs, lot 18\nCeramic coffee mugs, lot 19\nCeramic coffee mugs, lot 20\nCeramic coffee mugs, lot 21\nCeramic coffee mugs, lot 22\nCeramic coffee mugs, lot 23\nCeramic coffee mugs, lot 24\nCeramic coffee mugs, lot 25\nCeramic coffee mugs, lot 26\nCeramic coffee mugs, lot 27\nCeramic coffee mugs, lot 28\nCeramic coffee mugs, lot 29\nCeramic coffee mugs, lot 30\nCeramic coffee mugs, lot 31\nCeramic coffee mugs, lot 32\nCeramic coffee mugs, lot 33\nCeramic coffee mugs, lot 34\nCeramic coffee mugs, lot 35\nCeramic coffee mugs, lot 36\nCeramic coffee mugs, lot 37\nCeramic coffee mugs, lot 38\nCeramic coffee mugs, lot 39\nCeramic coffee mugs, lot 40\nCeramic coffee mugs, lot 41\nCeramic coffee mugs, lot 42\nCeramic coffee mugs, lot 43\nCeramic coffee mugs, lot 44\nCeramic coffee mugs, lot 45\nCeramic coffee mugs, lot 46\nCeramic coffee mugs, lot 47\nCeramic coffee mugs, lot 48\nCeramic coffee mugs, lot 49\nCeramic coffee mugs, lot 50\nCeramic coffee mugs, lot 51"
+     "content": "[Goods descriptions pasted]",
+     "raw": "Ceramic coffee mugs, lot 1\nCeramic coffee mugs, lot 2\nCeramic coffee mugs, lot 3\nCeramic coffee mugs, lot 4\nCeramic coffee mugs, lot 5\nCeramic coffee mugs, lot 6\nCeramic coffee mugs, lot 7\nCeramic coffee mugs, lot 8\nCeramic coffee mugs, lot 9\nCeramic coffee mugs, lot 10\nCeramic coffee mugs, lot 11\nCeramic coffee mugs, lot 12\nCeramic coffee mugs, lot 13\nCeramic coffee mugs, lot 14\nCeramic coffee mugs, lot 15\nCeramic coffee mugs, lot 16\nCeramic coffee mugs, lot 17\nCeramic coffee mugs, lot 18\nCeramic coffee mugs, lot 19\nCeramic coffee mugs, lot 20\nCeramic coffee mugs, lot 21\nCeramic coffee mugs, lot 22\nCeramic coffee mugs, lot 23\nCeramic coffee mugs, lot 24\nCeramic coffee mugs, lot 25\nCeramic coffee mugs, lot 26\nCeramic coffee mugs, lot 27\nCeramic coffee mugs, lot 28\nCeramic coffee mugs, lot 29\nCeramic coffee mugs, lot 30\nCeramic coffee mugs, lot 31\nCeramic coffee mugs, lot 32\nCeramic coffee mugs, lot 33\nCeramic coffee mugs, lot 34\nCeramic coffee mugs, lot 35\nCeramic coffee mugs, lot 36\nCeramic coffee mugs, lot 37\nCeramic coffee mugs, lot 38\nCeramic coffee mugs, lot 39\nCeramic coffee mugs, lot 40\nCeramic coffee mugs, lot 41\nCeramic coffee mugs, lot 42\nCeramic coffee mugs, lot 43\nCeramic coffee mugs, lot 44\nCeramic coffee mugs, lot 45\nCeramic coffee mugs, lot 46\nCeramic coffee mugs, lot 47\nCeramic coffee mugs, lot 48\nCeramic coffee mugs, lot 49\nCeramic coffee mugs, lot 50\nCeramic coffee mugs, lot 51"
     },
     {
      "role": "assistant",
@@ -7357,7 +7364,7 @@
       ],
       [
        "user",
-       "Ceramic coffee mugs, lot 1\nCeramic coffee mugs, lot 2\nCeramic coffee mugs, lot 3\nCeramic coffee mugs, lot 4\nCeramic coffee mugs, lot 5\nCeramic coffee mugs, lot 6\nCeramic coffee mugs, lot 7\nCeramic coffee mugs, lot 8\nCeramic coffee mugs, lot 9\nCeramic coffee mugs, lot 10\nCeramic coffee mugs, lot 11\nCeramic coffee mugs, lot 12\nCeramic coffee mugs, lot 13\nCeramic coffee mugs, lot 14\nCeramic coffee mugs, lot 15\nCeramic coffee mugs, lot 16\nCeramic coffee mugs, lot 17\nCeramic coffee mugs, lot 18\nCeramic coffee mugs, lot 19\nCeramic coffee mugs, lot 20\nCeramic coffee mugs, lot 21\nCeramic coffee mugs, lot 22\nCeramic coffee mugs, lot 23\nCeramic coffee mugs, lot 24\nCeramic coffee mugs, lot 25\nCeramic coffee mugs, lot 26\nCeramic coffee mugs, lot 27\nCeramic coffee mugs, lot 28\nCeramic coffee mugs, lot 29\nCeramic coffee mugs, lot 30\nCeramic coffee mugs, lot 31\nCeramic coffee mugs, lot 32\nCeramic coffee mugs, lot 33\nCeramic coffee mugs, lot 34\nCeramic coffee mugs, lot 35\nCeramic coffee mugs, lot 36\nCeramic coffee mugs, lot 37\nCeramic coffee mugs, lot 38\nCeramic coffee mugs, lot 39\nCeramic coffee mugs, lot 40\nCeramic coffee mugs, lot 41\nCeramic coffee mugs, lot 42\nCeramic coffee mugs, lot 43\nCeramic coffee mugs, lot 44\nCeramic coffee mugs, lot 45\nCeramic coffee mugs, lot 46\nCeramic coffee mugs, lot 47\nCeramic coffee mugs, lot 48\nCeramic coffee mugs, lot 49\nCeramic coffee mugs, lot 50\nCeramic coffee mugs, lot 51"
+       "[Goods descriptions pasted]"
       ],
       [
        "assistant",

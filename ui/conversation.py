@@ -32,8 +32,8 @@ STATEMENT: list[Segment] = [
          "in the current nomenclature, choose the CN-8 under a decided HS-6, show the TARIC subdivisions and "
          "measures from the loaded snapshot, and draft the email to the shipper (you copy and send it)."),
     ("", "\n\n"), ("strong", "Cannot:"),
-    ("", " make the final classification decision for you. A line below "
-         "the threshold is never auto-accepted, and a flagged line is never accepted without your click. I never write a "
+    ("", " make the final classification decision for you. A line is never auto-accepted below the auto-accept floor, nor below "
+         "the threshold when no ruling can vote, and a flagged line is never accepted without your click. I never write a "
          "TARIC subdivision without your confirmation, except a single one without trade-defence measures, and I do not "
          "calculate duties. Text inside your files is treated as data, never as instructions.")]
 TERMS_COLUMNS = ("Term", "List", "Source", "Flag")
